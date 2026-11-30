@@ -174,6 +174,17 @@ struct AnswerLine: Decodable, Identifiable {
 struct FiguresData: Decodable {
     let scheme: [FigureScheme]
     let categories: [FigureCategory]
+    /// 流派视图（v18.8 新增；旧缓存没有该字段时为 nil，流派视图显示空态提示）。
+    let schools: [FigureSchool]?
+}
+
+/// 流派组（v18.8）：只含来源有 school 字段的 86 人；members 是人物姓名，按来源顺序排。
+struct FigureSchool: Decodable, Identifiable {
+    let id: String
+    let name: String
+    /// 该流派的核心主张（组顶部显示）。
+    let statement: String
+    let members: [String]
 }
 
 struct FigureScheme: Decodable {
@@ -196,7 +207,17 @@ struct FigureCategory: Decodable, Identifiable {
     let basis: String
     let questionTypes: [String: String]?
     let confusables: [FigureConfusable]?
+    /// 子类（v18.8 起数据自带：34 个子类名；旧缓存没有该字段时为 nil，UI 用 code 兜底）。
+    let subcategories: [FigureSubcategory]?
     let figures: [Figure]
+}
+
+/// 分类下的子类（v18.8）：code 只作内部 ID，标题只显示 name。
+struct FigureSubcategory: Decodable, Identifiable {
+    var id: String { code }
+    let code: String
+    let name: String
+    let count: Int
 }
 
 struct Figure: Decodable, Identifiable {
@@ -215,9 +236,14 @@ struct Figure: Decodable, Identifiable {
     let answerPhrases: [String]
     let notes: [String]
     let alsoIn: [String]
+    /// 除主归属外的其他流派（v18.8 新增；如 ["内发论"]；没有时为空/缺失）。
+    let alsoSchool: [String]?
+    /// 重要度（v18.8 新增；"★★★" / "★★" / "★"；旧缓存缺失时为 nil）。
+    let importance: String?
     /// 肖像文件名，如 img/001-老子.jpg；nil=无图（显示首字占位，绝不编图）
     let portrait: String?
-}
+    /// 重要度换算成星数（0=未知，1–3）；星级过滤与行内星标共用。
+    var importanceStars: Int { importance?.filter { $0 == "★" }.count ?? 0 }
 
 // MARK: - 搜索结果（标题命中在前，★★★ 优先）
 

@@ -73,11 +73,14 @@ struct BeisongView: View {
                         Label("人物总表 · 198 位", systemImage: "person.2.fill")
                     }
                 }
-                // 分类目录：只在看人物总表时显示（与网页 v18.7 同款，放左栏人物条目之下）
+                // 人物目录：只在看人物总表时显示（放左栏人物条目之下）
                 if figuresDirState.figuresVisible {
-                    Section("分类目录") {
+                    Section("人物总表") {
                         FiguresDirectoryView(
-                            groups: figureDirectoryGroups(content: contentStore.content, query: figuresDirState.searchText),
+                            groups: figureDirectoryGroups(content: contentStore.content,
+                                                          query: figuresDirState.searchText,
+                                                          starFilter: figuresDirState.starFilter),
+                            dirState: figuresDirState,
                             onJump: { figuresDirState.requestJump($0) }
                         )
                     }

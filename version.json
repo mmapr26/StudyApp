@@ -1,1 +1,1 @@
-{"ipa_url":"https://mmapr26.github.io/study-app/StudyApp-v1.0.ipa","notes":"首版：教基+学科体育+我的页。","version":"1.0"}
+{"ipa_url":"https://mmapr26.github.io/study-app/StudyApp-v2.0.2.ipa","notes":"v2.0.2：人物同步网页 v18.8——7 大类 34 子类 + 流派视图（17 组/86 人）+ 重要度星标；目录改成章节目录同款行式（默认折叠、当前高亮）；build.yml 不再发布 content.json，content.yml 推回仓库前摘 extraheader（修 403）。","version":"2.0.2"}
