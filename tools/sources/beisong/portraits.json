@@ -1,0 +1,1388 @@
+{
+ "老子": {
+  "file": "img/001-老子.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Zhang%20Lu-Laozi%20Riding%20an%20Ox%20%28cropped%29.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Laozi（Wikidata/中文维基P18）"
+ },
+ "孔子": {
+  "file": "img/002-孔子.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Confucius%2C%20fresco%20from%20a%20Western%20Han%20tomb%20of%20Dongping%20County%2C%20Shandong%20province%2C%20China.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Confucius（Wikidata/中文维基P18）"
+ },
+ "普罗泰哥拉": {
+  "file": "img/003-普罗泰哥拉.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Ribera_-_Protagoras%2C_1637.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "José de Ribera《普罗泰哥拉》1637年油画，单人肖像；v18.3起替换原两人同框油画（Salvator Rosa《德谟克利特与普罗泰哥拉》）"
+ },
+ "墨子": {
+  "file": "img/004-墨子.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:%D0%A4%D0%B8%D0%BB%D0%BE%D1%81%D0%BE%D1%84%20%D0%9C%D0%BE-%D0%A6%D0%B7%D1%8B.jpg",
+  "license": "CC0",
+  "status": "have",
+  "note": "传统画像（非真容），已目视核对为墨子标准画像"
+ },
+ "苏格拉底": {
+  "file": "img/005-苏格拉底.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Socrates%20Louvre.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Socrates（Wikidata/中文维基P18）"
+ },
+ "希波克拉底": {
+  "file": "img/006-希波克拉底.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Hippocrates%20rubens.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Hippocrates（Wikidata/中文维基P18）"
+ },
+ "柏拉图": {
+  "file": "img/007-柏拉图.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Plato%20Silanion%20Musei%20Capitolini%20MC1377.jpg",
+  "license": "CC BY 2.5",
+  "status": "have",
+  "note": "Plato（Wikidata/中文维基P18）"
+ },
+ "亚里士多德": {
+  "file": "img/008-亚里士多德.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Aristotle%20Altemps%20Inv8575.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Aristotle（Wikidata/中文维基P18）"
+ },
+ "孟子": {
+  "file": "img/009-孟子.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Half%20Portraits%20of%20the%20Great%20Sage%20and%20Virtuous%20Men%20of%20Old%20-%20Meng%20Ke%20%28%E5%AD%9F%E8%BB%BB%29.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Mencius（Wikidata/中文维基P18）"
+ },
+ "庄子": {
+  "file": "img/010-庄子.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Zhuangzi.png",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Zhuang Zhou（Wikidata/中文维基P18）"
+ },
+ "荀子": {
+  "file": "img/011-荀子.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Portrait%20of%20Xun%20Zi.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Xunzi（Wikidata/中文维基P18）"
+ },
+ "列子": {
+  "file": "img/012-列子.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Album%20of%2018%20Daoist%20Paintings%20-%207.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "传统道家人物画，已核实画中人物为列子"
+ },
+ "董仲舒": {
+  "file": "img/013-董仲舒.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Dong%20zhongshu.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Dong Zhongshu（Wikidata/中文维基P18）"
+ },
+ "王充": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "王充：无肖像；Commons仅有墓碑/墓地照片，非人物肖像"
+ },
+ "昆体良": {
+  "file": "img/015-昆体良.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Marcus%20Fabius%20Quintilianus%20%28par%20Jehandier%20Desrochers%29%20%28cropped%29.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Quintilian（Wikidata/中文维基P18）"
+ },
+ "颜之推": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "无历史画像；现代雕像照片（厦门园博苑）非教科书常用肖像，v18.3起改为空白"
+ },
+ "孔颖达": {
+  "file": "img/017-孔颖达.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Kong%20Yingda.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Kong Yingda（Wikidata/中文维基P18）"
+ },
+ "韩愈": {
+  "file": "img/018-韩愈.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Han%20Yu.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Han Yu（Wikidata/中文维基P18）"
+ },
+ "朱熹": {
+  "file": "img/019-朱熹.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:%E5%94%AF%E4%B8%80%E5%8F%AF%E9%9D%A0%E7%9A%84%E6%9C%B1%E7%86%B9%E7%94%BB%E5%83%8F.jpg",
+  "license": "CC BY-SA 4.0",
+  "status": "have",
+  "note": "Zhu Xi（Wikidata/中文维基P18）"
+ },
+ "伊拉斯谟": {
+  "file": "img/020-伊拉斯谟.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Holbein-erasmus.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Erasmus（Wikidata/中文维基P18）"
+ },
+ "王阳明": {
+  "file": "img/021-王阳明.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:%E8%94%A1%E4%B8%96%E6%96%B0%20%E7%8E%8B%E9%98%B3%E6%98%8E%E8%82%96%E5%83%8F%E8%BD%B4%20%28cropped%29.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Wang Yangming（Wikidata/中文维基P18）"
+ },
+ "培根": {
+  "file": "img/022-培根.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Somer%20Francis%20Bacon.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Francis Bacon（Wikidata/中文维基P18）"
+ },
+ "拉特克": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Wolfgang Ratke：无图片"
+ },
+ "夸美纽斯": {
+  "file": "img/024-夸美纽斯.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Jan%20Amos%20Comenius%20%28Komensky%29%20%281592-1670%29.%20Tsjechisch%20humanist%20en%20pedagoog.%20Als%20voorganger%20van%20de%20Moravische%20of%20Boheemse%20Broedergemeente%20verdreven%20en%20sedert%201656%20gevestigd%20te%20Amsterdam%20Rijksmuseum%20SK-A-2161.jpeg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "John Amos Comenius（Wikidata/中文维基P18）"
+ },
+ "黄宗羲": {
+  "file": "img/025-黄宗羲.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Huang%20Zong-Xi.jpg",
+  "license": "CC BY-SA 3.0",
+  "status": "have",
+  "note": "Huang Zongxi（Wikidata/中文维基P18）"
+ },
+ "王夫之": {
+  "file": "img/026-王夫之.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Wang%20Fuzhi.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Wang Fuzhi（Wikidata/中文维基P18）"
+ },
+ "洛克": {
+  "file": "img/027-洛克.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:JohnLocke.png",
+  "license": "Public domain",
+  "status": "have",
+  "note": "John Locke（Wikidata/中文维基P18）"
+ },
+ "卢梭": {
+  "file": "img/028-卢梭.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Jean-Jacques%20Rousseau%20%28painted%20portrait%29.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Jean-Jacques Rousseau（Wikidata/中文维基P18）"
+ },
+ "巴塞多": {
+  "file": "img/029-巴塞多.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:PPN663960185%20I.%20B.%20Basedow%20%281740%29.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Johann Bernhard Basedow，德国教育家"
+ },
+ "康德": {
+  "file": "img/030-康德.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Immanuel%20Kant%20-%20Gemaelde%202.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Immanuel Kant（Wikidata/中文维基P18）"
+ },
+ "特拉普": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Ernst Christian Trapp：Wikidata有条目但无图片，无英文条目"
+ },
+ "裴斯泰洛齐": {
+  "file": "img/032-裴斯泰洛齐.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Johann%20Heinrich%20Pestalozzi%20%28Real%20Academia%20de%20Bellas%20Artes%20de%20San%20Fernando%2C%20Madrid%29.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Johann Heinrich Pestalozzi（Wikidata/中文维基P18）"
+ },
+ "席勒": {
+  "file": "img/033-席勒.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Friedrich%20Schiller%20by%20Ludovike%20Simanowiz.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Friedrich Schiller（Wikidata/中文维基P18）"
+ },
+ "赫尔巴特": {
+  "file": "img/034-赫尔巴特.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Johann%20F%20Herbart.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Johann Friedrich Herbart（Wikidata/中文维基P18）"
+ },
+ "兰卡斯特": {
+  "file": "img/035-兰卡斯特.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Joseph%20Lancaster%20by%20John%20Hazlitt.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Joseph Lancaster，导生制"
+ },
+ "贝尔": {
+  "file": "img/036-贝尔.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Andrew%20Bell.%20Mezzotint%20by%20C.%20Turner%2C%201825%2C%20after%20W.%20Owen.%20Wellcome%20V0006447.jpg",
+  "license": "CC BY 4.0",
+  "status": "have",
+  "note": "Andrew Bell，苏格兰教育家（导生制/马德拉斯制）；1825年铜版画，NPG/Wellcome核实为教育家本人"
+ },
+ "福禄贝尔": {
+  "file": "img/037-福禄贝尔.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Friedrich%20Fr%C3%B6bel.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Friedrich Fröbel（Wikidata/中文维基P18）"
+ },
+ "第斯多惠": {
+  "file": "img/038-第斯多惠.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:1860er%20Jahre%20circa%20unbekannter%20Maler%2C%20%C3%96lgem%C3%A4lde%20Portr%C3%A4t%20Adolf%20Diesterweg.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Adolph Diesterweg（Wikidata/中文维基P18）"
+ },
+ "韦伯": {
+  "file": "img/039-韦伯.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Ernst%20Heinrich%20Weber.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Ernst Heinrich Weber，德国生理学家（韦伯定律）"
+ },
+ "赫拉斯·曼": {
+  "file": "img/040-赫拉斯·曼.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Horace%20Mann%20-%20Daguerreotype%20by%20Southworth%20%26%20Hawes%2C%20c1850.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Horace Mann，美国教育家"
+ },
+ "孔德": {
+  "file": "img/041-孔德.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Portrait%20dAuguste%20Comte%20%28maison%20dA.%20Comte%2C%20Paris%29%20%282424895050%29.jpg",
+  "license": "CC BY 2.0",
+  "status": "have",
+  "note": "Auguste Comte（Wikidata/中文维基P18）"
+ },
+ "费希纳": {
+  "file": "img/042-费希纳.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Gustav%20Theodor%20Fechner%20%281801-1887%29%20in%20old%20age%20%28cropped%29.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Gustav Fechner（Wikidata/中文维基P18）"
+ },
+ "贝恩": {
+  "file": "img/043-贝恩.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:AlexanderBain001.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Alexander Bain，苏格兰心理学家/教育家"
+ },
+ "斯宾塞": {
+  "file": "img/044-斯宾塞.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Herbert%20Spencer.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Herbert Spencer（Wikidata/中文维基P18）"
+ },
+ "高尔顿": {
+  "file": "img/045-高尔顿.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Sir%20Francis%20Galton%2C%201890s.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Francis Galton，优生学创始人（内发论）"
+ },
+ "乌申斯基": {
+  "file": "img/046-乌申斯基.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Konstantin%20Dmitrievich%20Ushinskii.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Konstantin Ushinsky（Wikidata/中文维基P18）"
+ },
+ "冯特": {
+  "file": "img/047-冯特.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Wilhelm%20Wundt.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Wilhelm Wundt（Wikidata/中文维基P18）"
+ },
+ "张之洞": {
+  "file": "img/048-张之洞.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Zhang%20Zhidong.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Zhang Zhidong（Wikidata/中文维基P18）"
+ },
+ "帕克": {
+  "file": "img/049-帕克.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Francis%20W%20Parker.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Francis Wayland Parker，美国教育家（昆西教学法）"
+ },
+ "詹姆斯": {
+  "file": "img/050-詹姆斯.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:William%20James%20by%20Alice%20M.%20Boughton%2C%20c.%201907%2C%20platinum%20print%2C%20from%20the%20National%20Portrait%20Gallery%20-%20NPG-NPG%2087%2037James-000001%20%28cropped%29.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "William James，美国心理学家/哲学家"
+ },
+ "霍尔": {
+  "file": "img/051-霍尔.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:G.%20Stanley%20Hall.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "G. Stanley Hall，美国心理学家"
+ },
+ "兰格": {
+  "file": "img/052-兰格.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Carl%20Georg%20Lange%20by%20Peter%20Most.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Carl Lange，丹麦生理学家（詹姆斯-兰格情绪理论）"
+ },
+ "巴甫洛夫": {
+  "file": "img/053-巴甫洛夫.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Ivan%20Pavlov%20NLM3.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Ivan Pavlov（Wikidata/中文维基P18）"
+ },
+ "艾宾浩斯": {
+  "file": "img/054-艾宾浩斯.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Ebbinghaus2.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Hermann Ebbinghaus（Wikidata/中文维基P18）"
+ },
+ "纳托普": {
+  "file": "img/055-纳托普.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Paul%20Natorp.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Paul Natorp（Wikidata/中文维基P18）"
+ },
+ "凯兴斯泰纳": {
+  "file": "img/056-凯兴斯泰纳.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Georg%20Kerschensteiner%20%28cropped%29.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Georg Michael Anton Kerschensteiner（Wikidata/中文维基P18）"
+ },
+ "弗洛伊德": {
+  "file": "img/057-弗洛伊德.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Sigmund%20Freud%2C%20by%20Max%20Halberstadt%20%28cropped%29.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Sigmund Freud（Wikidata/中文维基P18）"
+ },
+ "比纳": {
+  "file": "img/058-比纳.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Alfred%20Binet.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Alfred Binet，比纳-西蒙智力量表"
+ },
+ "涂尔干": {
+  "file": "img/059-涂尔干.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:%C3%89mile%20Durkheim.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Émile Durkheim（Wikidata/中文维基P18）"
+ },
+ "杜威": {
+  "file": "img/060-杜威.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:John%20Dewey%20in%201902.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "John Dewey（Wikidata/中文维基P18）"
+ },
+ "斯皮尔曼": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Charles Spearman：无肖像；Commons仅有墓地照片"
+ },
+ "铁钦纳": {
+  "file": "img/062-铁钦纳.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Edward%20Bradford%20Titchener.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Edward B. Titchener（Wikidata/中文维基P18）"
+ },
+ "蔡元培": {
+  "file": "img/063-蔡元培.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Cai%20Yuanpei-loc-nodate-crop.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Cai Yuanpei（Wikidata/中文维基P18）"
+ },
+ "克鲁普斯卡娅": {
+  "file": "img/064-克鲁普斯卡娅.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Nadezhda_Krupskaya_portrait_%28cropped%29.JPG",
+  "license": "Public domain",
+  "status": "have",
+  "note": "1895年单人肖像照；v18.3起替换原1922年与列宁合影裁切"
+ },
+ "武德沃斯": {
+  "file": "img/065-武德沃斯.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:PSM%20V74%20D211%20Robert%20Sessions%20Woodworth.png",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Robert S. Woodworth（Wikidata/中文维基P18）"
+ },
+ "安吉尔": {
+  "file": "img/066-安吉尔.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:James%20Rowland%20Angell.png",
+  "license": "Public domain",
+  "status": "have",
+  "note": "James Rowland Angell，美国心理学家"
+ },
+ "蒙台梭利": {
+  "file": "img/067-蒙台梭利.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Maria%20Montessori%20%28portrait%29.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Maria Montessori（Wikidata/中文维基P18）"
+ },
+ "阿德勒": {
+  "file": "img/068-阿德勒.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:AlfredAdler.jpg",
+  "license": "CC BY-SA 4.0",
+  "status": "have",
+  "note": "Alfred Adler，奥地利心理学家（个体心理学）"
+ },
+ "克伯屈": {
+  "file": "img/069-克伯屈.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:William%20Heard%20Kilpatrick.jpg",
+  "license": "CC BY-SA 4.0",
+  "status": "have",
+  "note": "William Heard Kilpatrick（Wikidata/中文维基P18）"
+ },
+ "坎农": {
+  "file": "img/070-坎农.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Walter%20Bradford%20Cannon.jpg",
+  "license": "CC BY 4.0",
+  "status": "have",
+  "note": "Walter Bradford Cannon，美国生理学家"
+ },
+ "梁启超": {
+  "file": "img/071-梁启超.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:MinistroDeJusticiaLiangQichao.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Liang Chi-chao（Wikidata/中文维基P18）"
+ },
+ "西蒙": {
+  "file": "img/072-西蒙.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Theodore%20Simon%20ACERVO%20CDPHA.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Théodore Simon，比纳—西蒙智力量表"
+ },
+ "邓拉普": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Knight Dunlap：Wikidata与英文维基均无图片，Commons无肖像"
+ },
+ "贾德": {
+  "file": "img/074-贾德.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Charles%20Hubbard%20Judd%20%281873-1946%29.jpg",
+  "license": "No restrictions",
+  "status": "have",
+  "note": "Charles Hubbard Judd，美国教育心理学家"
+ },
+ "沃特": {
+  "file": "img/075-沃特.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:William%20Albert%20Wirt%20%281874-1938%29%20in%201917.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "William Wirt，美国教育家（葛雷制/双校制）"
+ },
+ "桑代克": {
+  "file": "img/076-桑代克.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:PSM%20V80%20D211%20Edward%20Lee%20Thorndike.png",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Edward Thorndike（Wikidata/中文维基P18）"
+ },
+ "巴格莱": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "William Bagley：无图片"
+ },
+ "加里宁": {
+  "file": "img/078-加里宁.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:%D0%9C%D0%B8%D1%85%D0%B0%D0%B8%D0%BB%20%D0%9A%D0%B0%D0%BB%D0%B8%D0%BD%D0%B8%D0%BD.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Mikhail Ivanovich Kalinin（Wikidata/中文维基P18）"
+ },
+ "荣格": {
+  "file": "img/079-荣格.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:ETH-BIB-Jung%2C%20Carl%20Gustav%20%281875-1961%29-Portrait-Portr%2014163%20%28cropped%29.tif",
+  "license": "PDM-owner",
+  "status": "have",
+  "note": "Carl Jung（Wikidata/中文维基P18）"
+ },
+ "博比特": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Franklin Bobbitt：无图片"
+ },
+ "王国维": {
+  "file": "img/081-王国维.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:%E7%8E%8B%E9%9D%9C%E5%AE%89%E5%85%88%E7%94%9F%E6%9C%80%E8%BF%91%E5%B0%8F%E5%83%8F.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Wang Guowei（Wikidata/中文维基P18）"
+ },
+ "推孟": {
+  "file": "img/082-推孟.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Lewis%20Madison%20Terman.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Lewis Terman（Wikidata/中文维基P18）"
+ },
+ "华生": {
+  "file": "img/083-华生.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:John%20Broadus%20Watson.JPG",
+  "license": "Public domain",
+  "status": "have",
+  "note": "John B. Watson（Wikidata/中文维基P18）"
+ },
+ "黄炎培": {
+  "file": "img/084-黄炎培.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Huang%20Yanpei.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Huang Yanpei（Wikidata/中文维基P18）"
+ },
+ "巴德": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Philip Bard（坎农-巴德情绪理论）：Wikidata有条目但无图片，无英文条目"
+ },
+ "彪勒": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Karl Bühler：无图片；Commons同名照片是俄国将军Karl Yakovlevich Bühler，非心理学家"
+ },
+ "爱因斯坦": {
+  "file": "img/087-爱因斯坦.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Einstein%201921%20by%20F%20Schmutzer%20-%20restoration.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Albert Einstein（Wikidata/中文维基P18）"
+ },
+ "格赛尔": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Arnold Gesell：无图片（仅有著作扫描件）"
+ },
+ "韦特海默": {
+  "file": "img/089-韦特海默.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Max%20Werheimer%20%281880-1943%29.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Max Wertheimer（Wikidata/中文维基P18）"
+ },
+ "斯普朗格": {
+  "file": "img/090-斯普朗格.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Spranger.jpg",
+  "license": "CC BY-SA 4.0",
+  "status": "have",
+  "note": "Eduard Spranger，德国文化教育学家"
+ },
+ "耶克斯利": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Basil Yeaxlee：Wikidata有条目但无图片，无英文条目"
+ },
+ "雅斯贝尔斯": {
+  "file": "img/092-雅斯贝尔斯.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Karl%20Jaspers%201946.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Karl Jaspers（Wikidata/中文维基P18）"
+ },
+ "华虚朋": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Carleton Washburne（文纳特卡制）：无图片"
+ },
+ "托尔曼": {
+  "file": "img/094-托尔曼.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Tolman%2C%20E.C.%20portrait.jpg",
+  "license": "FAL",
+  "status": "have",
+  "note": "Edward C. Tolman（Wikidata/中文维基P18）"
+ },
+ "考夫卡": {
+  "file": "img/095-考夫卡.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Kurt%20Koffka.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Kurt Koffka（Wikidata/中文维基P18）"
+ },
+ "帕克赫斯特": {
+  "file": "img/096-帕克赫斯特.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Helen%20Parkhurst.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Helen Parkhurst，道尔顿制"
+ },
+ "瑟斯顿": {
+  "file": "img/097-瑟斯顿.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Louis%20Leon%20Thurstone%20%281887%201955%29.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Louis Leon Thurstone，群因素智力理论"
+ },
+ "苛勒": {
+  "file": "img/098-苛勒.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Wolfgang%20K%C3%B6hler.jpg",
+  "license": "CC BY-SA 2.5",
+  "status": "have",
+  "note": "Wolfgang Köhler（Wikidata/中文维基P18）"
+ },
+ "马卡连柯": {
+  "file": "img/099-马卡连柯.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Makarenko.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Anton Makarenko（Wikidata/中文维基P18）"
+ },
+ "晏阳初": {
+  "file": "img/100-晏阳初.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Y.%20C.%20James%20Yen.png",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Y. C. James Yen（Wikidata/中文维基P18）"
+ },
+ "勒温": {
+  "file": "img/101-勒温.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Kurt%20Lewin%20%28The%20Cedar%20Rapids%20Gazette%2C%201937%29.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Kurt Zadek Lewin（Wikidata/中文维基P18）"
+ },
+ "陶行知": {
+  "file": "img/102-陶行知.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Tao%20Xing-zhi.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Tao Xingzhi（Wikidata/中文维基P18）"
+ },
+ "陈鹤琴": {
+  "file": "img/103-陈鹤琴.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Chen%20Heqin%20%28cropped%29.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Heqin Chen（Wikidata/中文维基P18）"
+ },
+ "凯洛夫": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Ivan Kairov：无图片"
+ },
+ "杨贤江": {
+  "file": "img/105-杨贤江.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Yang%20Xianjiang.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "（Wikidata/中文维基P18）"
+ },
+ "梁漱溟": {
+  "file": "img/106-梁漱溟.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Liang%20Shuming.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Liang Shuming（Wikidata/中文维基P18）"
+ },
+ "毛泽东": {
+  "file": "img/107-毛泽东.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Mao%20Tse%20Tung.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Mao Zedong（Wikidata/中文维基P18）"
+ },
+ "叶圣陶": {
+  "file": "img/108-叶圣陶.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Ye%20Shengtao%20Portrait.jpg",
+  "license": "CC BY-SA 3.0",
+  "status": "have",
+  "note": "Ye Shengtao（Wikidata/中文维基P18）"
+ },
+ "皮亚杰": {
+  "file": "img/109-皮亚杰.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Jean%20Piaget%20in%20Ann%20Arbor%20%28cropped%29.png",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Jean Piaget（Wikidata/中文维基P18）"
+ },
+ "维果茨基": {
+  "file": "img/110-维果茨基.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Lev-Semyonovich-Vygotsky-1896-1934.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Lev Vygotsky（Wikidata/中文维基P18）"
+ },
+ "韦克斯勒": {
+  "file": "img/111-韦克斯勒.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Dr.%20David%20Wechsler.jpg",
+  "license": "CC BY 4.0",
+  "status": "have",
+  "note": "David Wechsler（Wikidata/中文维基P18）"
+ },
+ "海德": {
+  "file": "img/112-海德.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Heidegger%202%20%281960%29.jpg",
+  "license": "CC BY-SA 3.0",
+  "status": "have",
+  "note": "Martin Heidegger（Wikidata/中文维基P18）"
+ },
+ "瓦根舍因": {
+  "file": "img/113-瓦根舍因.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Martin%20Wagenschein%201983%20in%20Darmstadt%20beim%20Lehrstueck%20Pascals%20Barometer%20%28Dieter%20Hermann%29.jpg",
+  "license": "CC BY-SA 3.0",
+  "status": "have",
+  "note": "Martin Wagenschein（Wikidata/中文维基P18）"
+ },
+ "吉尔福特": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "J. P. Guilford：无图片"
+ },
+ "潘菽": {
+  "file": "img/115-潘菽.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Pan%20Shu%2C%201980s.png",
+  "license": "CC BY 4.0",
+  "status": "have",
+  "note": "潘菽，中国心理学家，1980年代照片"
+ },
+ "赫钦斯": {
+  "file": "img/116-赫钦斯.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Rob%27t.%20M.%20Hutchins%20LCCN2014715467.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Robert Maynard Hutchins，永恒主义"
+ },
+ "特朗普": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "J. Lloyd Trump：Wikidata有条目但无图片，无英文条目"
+ },
+ "戴尔": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Edgar Dale：无图片（仅有学习金字塔图）"
+ },
+ "巴特": {
+  "file": "img/119-巴特.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Roland%20Barthes%201969.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Roland Barthes（Wikidata/中文维基P18）"
+ },
+ "纽曼": {
+  "file": "img/120-纽曼.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:John%20Henry%20Newman%20by%20Sir%20John%20Everett%20Millais%2C%201st%20Bt.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "John Henry Newman，《大学的理想》作者；米莱油画肖像"
+ },
+ "怀特": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Ralph K. White（利皮特与怀特领导方式研究）：无英文条目，Commons无肖像"
+ },
+ "克伯杰": {
+  "file": "img/122-克伯杰.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:William%20Heard%20Kilpatrick.jpg",
+  "license": "CC BY-SA 4.0",
+  "status": "have",
+  "note": "即克伯屈，同一人（两种译名），美国教育家，设计教学法"
+ },
+ "雷兹兰": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Gregory Razran：无图片"
+ },
+ "查皮因": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "学习策略分类“查皮因与史密斯”中的Chapin：未找到可确认的英文身份，无法核验肖像"
+ },
+ "史密斯": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "学习策略分类“查皮因与史密斯”中的Smith：未找到可确认的英文身份，无法核验肖像"
+ },
+ "赞可夫": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Leonid Zankov：无图片（英文维基/Commons均无肖像）"
+ },
+ "泰勒": {
+  "file": "img/127-泰勒.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Photo%20of%20Ralph%20W.%20Tyler.jpg",
+  "license": "CC BY-SA 4.0",
+  "status": "have",
+  "note": "Ralph W. Tyler，课程目标模式（泰勒原理）"
+ },
+ "罗杰斯": {
+  "file": "img/128-罗杰斯.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Carl%20Ransom%20Rogers.jpg",
+  "license": "CC BY 2.5",
+  "status": "have",
+  "note": "Carl Rogers（Wikidata/中文维基P18）"
+ },
+ "埃里克森": {
+  "file": "img/129-埃里克森.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Erik%20Erikson.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Erik Erikson，心理社会发展理论"
+ },
+ "瑞文": {
+  "file": "img/130-瑞文.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:John%20C.%20Raven.jpg",
+  "license": "CC0",
+  "status": "have",
+  "note": "John C. Raven，瑞文推理测验"
+ },
+ "阿诺德": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Magda Arnold：无图片"
+ },
+ "劳伦兹": {
+  "file": "img/132-劳伦兹.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Konrad%20Lorenz.JPG",
+  "license": "CC BY-SA 3.0",
+  "status": "have",
+  "note": "Konrad Lorenz，动物行为学家（印刻）"
+ },
+ "斯金纳": {
+  "file": "img/133-斯金纳.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:B.F.%20Skinner%20at%20Harvard%20circa%201950%20%28cropped%29.jpg",
+  "license": "CC BY 3.0",
+  "status": "have",
+  "note": "B.F. Skinner（Wikidata/中文维基P18）"
+ },
+ "布拉梅尔德": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Theodore Brameld：无图片"
+ },
+ "卡特尔": {
+  "file": "img/135-卡特尔.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Raymond%20Cattell.jpg",
+  "license": "CC BY-SA 3.0",
+  "status": "have",
+  "note": "Raymond Cattell，流体/晶体智力"
+ },
+ "萨特": {
+  "file": "img/136-萨特.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Jean%20Paul%20Sartre%201967.jpg",
+  "license": "CC BY 3.0",
+  "status": "have",
+  "note": "Jean-Paul Sartre（Wikidata/中文维基P18）"
+ },
+ "阿希": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Solomon Asch：无图片（Commons仅有实验示意图）"
+ },
+ "李皮特": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Ronald Lippitt：Wikidata有条目但无图片，无英文条目"
+ },
+ "奈勒": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "George F. Kneller：Wikidata有条目但无图片，无英文条目"
+ },
+ "马斯洛": {
+  "file": "img/140-马斯洛.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Photo%20of%20Abraham%20Harold%20Maslow%20by%20William%20Carter%20%28cropped%29.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Abraham Maslow（Wikidata/中文维基P18）"
+ },
+ "富尔": {
+  "file": "img/141-富尔.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Faure1939%20%28cropped%29.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Edgar Faure，法国《学会生存》报告主持人"
+ },
+ "吉布森": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "James J. Gibson：无图片"
+ },
+ "朗格朗": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Paul Lengrand（终身教育）：Wikidata有条目但无图片，无英文条目"
+ },
+ "布鲁姆": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Benjamin Bloom（目标分类/掌握学习）：Wikidata无图片；Commons同名照片是他人"
+ },
+ "布鲁纳": {
+  "file": "img/145-布鲁纳.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Jerome%20Bruner%201936.png",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Jerome Bruner，认知心理学家"
+ },
+ "加涅": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Robert Gagné：无图片"
+ },
+ "威特金": {
+  "file": "img/147-威特金.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Herman%20Witkin%20%281977%29%2C%20Bestanddeelnr%20929-4540.jpg",
+  "license": "CC0",
+  "status": "have",
+  "note": "Herman Witkin（Wikidata/中文维基P18）"
+ },
+ "奥斯古德": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Charles Osgood：无图片；Commons一张1979年照片是CBS主播Charles Osgood，非心理学家"
+ },
+ "布朗芬布伦纳": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Urie Bronfenbrenner：无图片（仅有生态系统理论模型图）"
+ },
+ "苏霍姆林斯基": {
+  "file": "img/150-苏霍姆林斯基.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Coin%20of%20Ukraine%20Sukhomlin%20R.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "乌克兰纪念币上的肖像"
+ },
+ "奥苏贝尔": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "David Ausubel：无图片（仅有同化理论图）"
+ },
+ "古德莱德": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "John Goodlad：无图片"
+ },
+ "沃克": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Richard Walk（视觉悬崖实验）：无英文条目、无Wikidata实体"
+ },
+ "谢弗勒": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Israel Scheffler：无图片"
+ },
+ "戴斯": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "J. P. Das：无图片；Commons同名照片是奥里亚语作家Jagannath Prasad Das，非心理学家"
+ },
+ "弗莱雷": {
+  "file": "img/156-弗莱雷.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Paulo%20Freire%201977.jpg",
+  "license": "CC BY-SA 3.0",
+  "status": "have",
+  "note": "Paulo Freire（Wikidata/中文维基P18）"
+ },
+ "沙赫特": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Stanley Schachter：无图片"
+ },
+ "拉扎勒斯": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Richard Lazarus：英文维基首图是情绪理论示意图而非肖像，Commons无肖像"
+ },
+ "伊扎德": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Carroll Izard：无图片"
+ },
+ "凯利": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Harold Kelley（归因理论）：无图片；DPLA一张同名照片是明尼苏达大学行政人员，非心理学家"
+ },
+ "阿特金森": {
+  "file": "img/161-阿特金森.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:JohnWilliamAtkinson.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "John William Atkinson，成就动机理论"
+ },
+ "班杜拉": {
+  "file": "img/162-班杜拉.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Albert%20Bandura%20Psychologist.jpg",
+  "license": "CC BY-SA 4.0",
+  "status": "have",
+  "note": "Albert Bandura（Wikidata/中文维基P18）"
+ },
+ "麦克卡其": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Wilbert McKeachie：无图片"
+ },
+ "多伊奇": {
+  "file": "img/164-多伊奇.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Morton%20Deutsch%20Photo%202.jpg",
+  "license": "CC BY-SA 3.0",
+  "status": "have",
+  "note": "Morton Deutsch，社会心理学家（合作/竞争理论）"
+ },
+ "布罗德本特": {
+  "file": "img/165-布罗德本特.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Donald%20Broadbent.jpg",
+  "license": "CC BY-SA 3.0",
+  "status": "have",
+  "note": "Donald Broadbent（Wikidata/中文维基P18）"
+ },
+ "洛扎诺夫": {
+  "file": "img/166-洛扎诺夫.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Lozanov%202008%20at%20Viktorsberg.jpg",
+  "license": "CC BY-SA 3.0",
+  "status": "have",
+  "note": "Georgi Lozanov，暗示教学法"
+ },
+ "巴班斯基": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Yuri Babansky：无英文条目、无Wikidata实体"
+ },
+ "柯尔伯格": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Lawrence Kohlberg：无图片（仅有道德发展阶段图）"
+ },
+ "特瑞斯曼": {
+  "file": "img/169-特瑞斯曼.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Anne%20Treisman.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Anne Treisman，特征整合理论"
+ },
+ "图尔文": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Endel Tulving：无图片"
+ },
+ "奈瑟": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Ulric Neisser（认知心理学创始人）：Wikidata无图片，Commons无肖像"
+ },
+ "威尔逊": {
+  "file": "img/172-威尔逊.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Edward%20O.%20Wilson%2C%202003%20%28cropped%29.jpg",
+  "license": "CC BY 2.5",
+  "status": "have",
+  "note": "Edward O. Wilson（Wikidata/中文维基P18）"
+ },
+ "韦纳": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Bernard Weiner：无图片"
+ },
+ "波斯纳": {
+  "file": "img/174-波斯纳.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Michael%20I%20Posner.jpg",
+  "license": "CC BY-SA 4.0",
+  "status": "have",
+  "note": "Michael Posner，注意网络理论"
+ },
+ "津巴多": {
+  "file": "img/175-津巴多.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Professor%20Zimbardo%20%28cropped%29.jpg",
+  "license": "CC BY-SA 4.0",
+  "status": "have",
+  "note": "Philip Zimbardo（Wikidata/中文维基P18）"
+ },
+ "罗森塔尔": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Robert Rosenthal：无图片；Commons同名照片是记者Robert Jon Rosenthal，非心理学家"
+ },
+ "玛西娅": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "James Marcia：无图片"
+ },
+ "卡尼曼": {
+  "file": "img/178-卡尼曼.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Daniel%20Kahneman%20%283283955327%29%20%28cropped%29.jpg",
+  "license": "CC BY-SA 2.0",
+  "status": "have",
+  "note": "Daniel Kahneman（Wikidata/中文维基P18）"
+ },
+ "诺尔曼": {
+  "file": "img/179-诺尔曼.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Donald%20Norman%20at%20AWF05.jpg",
+  "license": "CC BY 2.0",
+  "status": "have",
+  "note": "Donald Norman，后期选择理论（注意）"
+ },
+ "舒尔曼": {
+  "file": "img/180-舒尔曼.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Lee%20Shulman.jpg",
+  "license": "CC BY-SA 4.0",
+  "status": "have",
+  "note": "Lee Shulman，教学内容知识（PCK）"
+ },
+ "丹塞罗": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Donald Dansereau（学习策略）：Wikidata有条目但无图片，无英文条目"
+ },
+ "温斯坦": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Claire Weinstein（学习策略）：无英文条目；Commons同名照片是美国游泳运动员，非心理学家"
+ },
+ "吉克": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Mary Gick：无英文条目、无Wikidata实体"
+ },
+ "约翰斯顿": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "William A. Johnston：无英文条目、无Wikidata实体"
+ },
+ "谢夫林": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "Richard Shiffrin：无图片（仅有记忆模型图）"
+ },
+ "多尔": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "William E. Doll Jr.：无图片"
+ },
+ "叶澜": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "叶澜（当代中国教育学者）：无英文/中文维基条目，无公开自由肖像"
+ },
+ "雷斯特": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "James Rest：无图片"
+ },
+ "加德纳": {
+  "file": "img/189-加德纳.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Howard%20Gardner.jpg",
+  "license": "CC BY-SA 2.0",
+  "status": "have",
+  "note": "Howard Gardner，多元智能理论"
+ },
+ "布兰斯福德": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "John D. Bransford：无图片"
+ },
+ "塞尔曼": {
+  "file": "img/191-塞尔曼.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Robert%20Selman.jpg",
+  "license": "CC BY-SA 4.0",
+  "status": "have",
+  "note": "Robert L. Selman，哈佛大学心理学家（观点采择）"
+ },
+ "巴昂": {
+  "file": "img/192-巴昂.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:ReuvenBaron.png",
+  "license": "CC BY-SA 4.0",
+  "status": "have",
+  "note": "Reuven Bar-On，情商理论"
+ },
+ "戈尔曼": {
+  "file": "img/193-戈尔曼.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Daniel%20Goleman%20-%20World%20Economic%20Forum%20Annual%20Meeting%202011.jpg",
+  "license": "CC BY-SA 2.0",
+  "status": "have",
+  "note": "Daniel Goleman，情商"
+ },
+ "安德森": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "John R. Anderson（ACT-R）：无图片"
+ },
+ "斯滕伯格": {
+  "file": "img/195-斯滕伯格.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Robert%20Sternberg%20author%20photo%20on%20The%20Triangle%20of%20Love%20%281988%29.jpg",
+  "license": "Public domain",
+  "status": "have",
+  "note": "Robert Sternberg，智力三元理论"
+ },
+ "梅耶": {
+  "file": "img/196-梅耶.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:John%20D.%20Mayer.jpg",
+  "license": "CC BY-SA 4.0",
+  "status": "have",
+  "note": "John D. Mayer，情商理论（梅耶-萨洛维）"
+ },
+ "萨洛维": {
+  "file": "img/197-萨洛维.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Yale%20University%20President%20Peter%20Salovey%20at%20the%20Yale%20University%20Reserve%20Officers%27%20Training%20Corps%20Commissioning%20Ceremony%20in%20New%20Haven%2C%20Conn%2C%20May%2023%2C%202016.jpg",
+  "license": "CC BY 2.0",
+  "status": "have",
+  "note": "Peter Salovey，情商理论（梅耶-萨洛维）"
+ },
+ "柴望昌山": {
+  "file": null,
+  "source_url": null,
+  "license": null,
+  "status": "missing",
+  "note": "当代中国学者（学校教育功能分析框架）：公开资料未找到可确认的身份，无法核验肖像"
+ }
+}

@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Build content.json for StudyApp v2.0 (native) from the canonical v18 sources.
 
-Canonical sources (read-only, never modified):
+Canonical sources (read-only, never modified) live in tools/sources/ inside
+this repo (snapshots of the v18 web data; see tools/sources/README.md for the
+origin of each file). If the repo snapshot is missing (local runs from an old
+checkout), fall back to the absolute ~/workspace paths.
+
   教基 628 卡: beisong-cards-v18-5-final.html 里的 FALLBACK_DATA（v17 正文）
                + MINDMAP_DATA（492 条长正文的分点版，页面实际渲染的就是这份）
   人物 198 位: figures_classified_v17.json + portraits.json（137 张有图）
@@ -24,14 +28,29 @@ from collections import Counter
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
-WS = Path("/home/hatch/workspace")
-BEISONG_HTML = WS / "goals/goal-6/files/jiaji-beisong-qingdan-jihua/beisong-cards-v18-5-final.html"
-FIGURES_JSON = WS / "goals/goal-6/files/jiaji-beisong-qingdan-jihua/figures_classified_v17.json"
-PORTRAITS_JSON = WS / "study-app/portraits/portraits.json"
-TIYU = WS / "tiyu-review"
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SOURCES_DIR = REPO_ROOT / "tools" / "sources"
+WS = Path("/home/hatch/workspace")  # 旧位置：本机 ~/workspace（快照缺失时 fallback）
+
+
+def _pick(repo_path: Path, ws_path: Path) -> Path:
+    """优先用仓库内的快照；没有快照时回落到本机绝对路径。"""
+    return repo_path if repo_path.exists() else ws_path
+
+
+BEISONG_HTML = _pick(
+    SOURCES_DIR / "beisong" / "beisong-cards-v18-5-final.html",
+    WS / "goals/goal-6/files/jiaji-beisong-qingdan-jihua/beisong-cards-v18-5-final.html")
+FIGURES_JSON = _pick(
+    SOURCES_DIR / "beisong" / "figures_classified_v17.json",
+    WS / "goals/goal-6/files/jiaji-beisong-qingdan-jihua/figures_classified_v17.json")
+PORTRAITS_JSON = _pick(
+    SOURCES_DIR / "beisong" / "portraits.json",
+    WS / "study-app/portraits/portraits.json")
+TIYU = _pick(SOURCES_DIR / "tiyu", WS / "tiyu-review")
 GEN_TIYU = TIYU / "build/gen_tiyu_fuxi.py"
-OUT = WS / "study-app/StudyApp/Resources/content.json"
-REPORT = WS / "study-app/tools/build_content_report.json"
+OUT = REPO_ROOT / "StudyApp" / "Resources" / "content.json"
+REPORT = Path(__file__).resolve().parent / "build_content_report.json"
 
 WARNINGS = []
 

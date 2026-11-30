@@ -7,8 +7,9 @@
 # 需要仓库 Secret：GH_PAGES_TOKEN（有 repo 写权限的 PAT，和 LUTix 推代码用的是同一枚）。
 # 版本规则：发新版时改 project.pbxproj 里的 MARKETING_VERSION（和 CURRENT_PROJECT_VERSION 一起改），
 #           否则 App 端比对版本号看不到新版。
-# 内容规则：改内容时改 tools/build_content.py 跑出来的 content.json 的 revision（只增），
-#           否则 App 端比对 revision 看不到新内容。
+# 内容规则：内容同步全交给 .github/workflows/content.yml（改 tools/sources/
+#           里的源数据并 push，它自动比对、只在内容真变时 revision+1 并发布；
+#           不要手改 StudyApp/Resources/content.json 或 tools/revision.txt）。
 name: Build 背诵助手 (unsigned ipa + 自动发布)
 
 on:

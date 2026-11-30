@@ -1,0 +1,120 @@
+# 内容自动同步：tools/sources/ 里的源数据一变，就自动重新生成 content.json。
+#
+# 触发：push 到 main 且改了 tools/sources/**、tools/build_content.py
+#       或本文件；也可以手动 workflow_dispatch。
+# 流程：重新生成 → 与线上已发布的 content.json 比对（忽略 revision /
+#       updatedAt 两个元数据字段）→ 内容真变了才 revision+1、提交回仓库
+#       并发布到 study-app/；内容没变（比如只改了注释）则什么都不做，
+#       绝不发空的 revision+1。
+# 提交回仓库用 GH_PAGES_TOKEN（PAT，push 会触发 build.yml 重编 IPA，
+# 用 GITHUB_TOKEN 则不会触发，所以不用它）。
+# 随后 build.yml 自动重编 IPA（内置快照同步更新）并发布。
+name: 内容自动同步 (content.json)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/sources/**'
+      - 'tools/build_content.py'
+      - '.github/workflows/content.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: content-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 拉取线上已发布的 content.json
+        run: |
+          set -e
+          curl -sfL -o /tmp/published.json https://mmapr26.github.io/study-app/content.json
+          echo "已发布 revision: $(python3 -c "import json;print(json.load(open('/tmp/published.json'))['revision'])")"
+          echo "已发布大小: $(wc -c < /tmp/published.json) 字节"
+
+      - name: 重新生成 content.json（用当前 revision.txt）
+        run: python3 tools/build_content.py
+
+      - name: 比对内容（忽略 revision / updatedAt）
+        id: compare
+        run: |
+          python3 - <<'EOF'
+          import json, os
+          pub = json.load(open('/tmp/published.json'))
+          gen = json.load(open('StudyApp/Resources/content.json'))
+          def canon(d):
+              d = dict(d)
+              d.pop('revision', None)
+              d.pop('updatedAt', None)
+              return json.dumps(d, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+          changed = canon(pub) != canon(gen)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write(f"changed={'true' if changed else 'false'}\n")
+              f.write(f"published_revision={int(pub.get('revision', 0))}\n")
+          print('内容是否变化:', changed)
+          print('已发布 revision:', pub.get('revision'), '本地 revision.txt:',
+                open('tools/revision.txt').read().strip())
+          EOF
+
+      - name: 内容变化时 revision+1 并重新生成
+        if: steps.compare.outputs.changed == 'true'
+        id: bump
+        run: |
+          NEW_REV=$(( ${{ steps.compare.outputs.published_revision }} + 1 ))
+          echo "$NEW_REV" > tools/revision.txt
+          echo "new_revision=$NEW_REV" >> "$GITHUB_OUTPUT"
+          echo "revision $((NEW_REV - 1)) → $NEW_REV"
+          python3 tools/build_content.py
+
+      - name: 提交回仓库（触发 build.yml 重编 IPA）
+        if: steps.compare.outputs.changed == 'true'
+        env:
+          GH_PAGES_TOKEN: ${{ secrets.GH_PAGES_TOKEN }}
+        run: |
+          set -e
+          if [ -z "$GH_PAGES_TOKEN" ]; then
+            echo "::error::仓库里没有配 GH_PAGES_TOKEN Secret，提交不回去。"
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git pull --rebase origin main || true
+          git add tools/revision.txt StudyApp/Resources/content.json tools/build_content_report.json
+          git commit -m "[auto] content.json revision ${{ steps.bump.outputs.new_revision }}"
+          git push "https://x-access-token:${GH_PAGES_TOKEN}@github.com/mmapr26/StudyApp.git" HEAD:main
+          echo "已提交回 main，build.yml 随后自动重编 IPA"
+
+      - name: 发布 content.json 到 github.io
+        if: steps.compare.outputs.changed == 'true'
+        env:
+          GH_PAGES_TOKEN: ${{ secrets.GH_PAGES_TOKEN }}
+        run: |
+          set -e
+          rm -rf pages
+          git clone --depth 1 "https://x-access-token:${GH_PAGES_TOKEN}@github.com/mmapr26/mmapr26.github.io.git" pages
+          mkdir -p pages/study-app
+          cp StudyApp/Resources/content.json pages/study-app/content.json
+          cd pages
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add study-app/content.json
+          if git diff --cached --quiet; then
+            echo "线上 content.json 已是最新，跳过提交"
+          else
+            git commit -m "[auto] content.json revision ${{ steps.bump.outputs.new_revision }}"
+            git push
+            echo "已发布：https://mmapr26.github.io/study-app/content.json"
+          fi
+
+      - name: 结果汇总
+        run: |
+          if [ "${{ steps.compare.outputs.changed }}" = "true" ]; then
+            echo "内容变化 → revision 已升到 ${{ steps.bump.outputs.new_revision }}，已提交并发布"
+          else
+            echo "内容无变化 → 未 bump revision，未提交，未发布"
+          fi

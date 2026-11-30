@@ -1,0 +1,51 @@
+{
+  "snapshot": "2026-11-30",
+  "note": "v18 数据快照：教基+人物+体育，与当时已发布的 content.json revision 1 完全对应。改内容时用新文件覆盖此处同名文件并 push，工作流自动比对、只在内容真变时 +1 revision 并发布。",
+  "files": {
+    "tools/sources/beisong/beisong-cards-v18-5-final.html": {
+      "sha256": "48ae8c9f40779ae30a3f9b0b96c33d0ead36248ffdf5801093dbcf53f7464329",
+      "origin": "/home/hatch/workspace/goals/goal-6/files/jiaji-beisong-qingdan-jihua/beisong-cards-v18-5-final.html",
+      "bytes": 2610850
+    },
+    "tools/sources/beisong/figures_classified_v17.json": {
+      "sha256": "796c1a0861971918f705f27f466ca53d3467adce0b9879fdf4da97c9e8dd910e",
+      "origin": "/home/hatch/workspace/goals/goal-6/files/jiaji-beisong-qingdan-jihua/figures_classified_v17.json",
+      "bytes": 307806
+    },
+    "tools/sources/beisong/portraits.json": {
+      "sha256": "8efece87fad3738d6cedbf9dadadfb0eb079125dc837b584778b72b868b466cc",
+      "origin": "/home/hatch/workspace/study-app/portraits/portraits.json",
+      "bytes": 47153
+    },
+    "tools/sources/tiyu/extract/zhuguan.json": {
+      "sha256": "6257f987d7fd4a6ee65a3b08edf9f3dde375b584b1971ed6839ea030594af75b",
+      "origin": "/home/hatch/workspace/tiyu-review/extract/zhuguan.json",
+      "bytes": 296838
+    },
+    "tools/sources/tiyu/extract/tiankong-annotated.json": {
+      "sha256": "2cd464fb6e8bcee3a49643e59f28ac1ba802196d7887ef08d72e937c4e56857b",
+      "origin": "/home/hatch/workspace/tiyu-review/extract/tiankong-annotated.json",
+      "bytes": 1025355
+    },
+    "tools/sources/tiyu/build/subchapters/panduant.json": {
+      "sha256": "362d0a1977c6576090c3ccb5d017eab9ea1b71f167aee85a7fd76bf63eb40e4a",
+      "origin": "/home/hatch/workspace/tiyu-review/build/subchapters/panduant.json",
+      "bytes": 98964
+    },
+    "tools/sources/tiyu/build/subchapters/merged.json": {
+      "sha256": "94cb92c8b0f41544a685325e4ee0cda821049f2d6ebf23108cb4ef923625d49c",
+      "origin": "/home/hatch/workspace/tiyu-review/build/subchapters/merged.json",
+      "bytes": 22701
+    },
+    "tools/sources/tiyu/build/mindmap/mindmap_all.json": {
+      "sha256": "11026914ba8a05d47cfaa0b7d95cd01e13fea2eea600c8a33515673360517629",
+      "origin": "/home/hatch/workspace/tiyu-review/build/mindmap/mindmap_all.json",
+      "bytes": 606091
+    },
+    "tools/sources/tiyu/build/gen_tiyu_fuxi.py": {
+      "sha256": "f59339640f935a00041cace3be4690d49286976efe2061261b5895462bfca319",
+      "origin": "/home/hatch/workspace/tiyu-review/build/gen_tiyu_fuxi.py",
+      "bytes": 89396
+    }
+  }
+}
