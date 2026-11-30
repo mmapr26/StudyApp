@@ -8,7 +8,10 @@
 | 本目录文件 | 原位置（本机 ~/workspace） | 内容 |
 |---|---|---|
 | beisong/beisong-cards-v18-5-final.html | goals/goal-6/files/jiaji-beisong-qingdan-jihua/ | 教基 628 卡：FALLBACK_DATA（v17 正文）+ MINDMAP_DATA（492 条分点版） |
-| beisong/figures_classified_v17.json | goals/goal-6/files/jiaji-beisong-qingdan-jihua/ | 人物 198 位（7 大类） |
+| beisong/figures_classified_v18_8.json | goals/goal-6/files/jiaji-beisong-qingdan-jihua/ | 人物 198 位（7 大类 / 34 子类，分类补充） |
+| beisong/figures_schools_v18_8.json | goals/goal-6/files/jiaji-beisong-qingdan-jihua/ | 人物流派 17 组（86 位有流派，主归属 + alsoSchool） |
+| beisong/figures_importance.json | 本仓库内生成（由 beisong-cards-v18-5-final.html 内嵌 FIGURES_DATA 提取，已核对与线上 v18.8 页面完全一致） | 人物重要度 ★★★ 102 / ★★ 82 / ★ 14 |
+| beisong/figures_classified_v17.json | goals/goal-6/files/jiaji-beisong-qingdan-jihua/ | 仅补人物生卒年与国别（v18.8 文件无此字段；已核对与网页 FIGURES_DATA 完全一致） |
 | beisong/portraits.json | study-app/portraits/portraits.json | 人物→肖像文件映射（137 张有图；图本身在 StudyApp/Portraits/） |
 | tiyu/extract/zhuguan.json | tiyu-review/extract/ | 体育主观题 410 |
 | tiyu/extract/tiankong-annotated.json | tiyu-review/extract/ | 体育填空/简答 1194 |

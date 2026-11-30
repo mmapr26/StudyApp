@@ -1,0 +1,475 @@
+[
+ {
+  "id": "neifa",
+  "name": "内发论",
+  "statement": "人的发展主要由遗传等先天因素决定，教育应顺应儿童天性。",
+  "figures": [
+   {
+    "name": "卢梭",
+    "alsoSchool": []
+   },
+   {
+    "name": "高尔顿",
+    "alsoSchool": []
+   },
+   {
+    "name": "霍尔",
+    "alsoSchool": []
+   },
+   {
+    "name": "格赛尔",
+    "alsoSchool": []
+   },
+   {
+    "name": "威尔逊",
+    "alsoSchool": []
+   }
+  ]
+ },
+ {
+  "id": "waishuo",
+  "name": "外铄论",
+  "statement": "人的发展主要由环境与教育等后天因素决定。",
+  "figures": [
+   {
+    "name": "墨子",
+    "alsoSchool": []
+   },
+   {
+    "name": "洛克",
+    "alsoSchool": []
+   }
+  ]
+ },
+ {
+  "id": "xingwei",
+  "name": "行为主义",
+  "statement": "学习是刺激与反应之间联结的建立，强化是行为改变的关键。",
+  "figures": [
+   {
+    "name": "巴甫洛夫",
+    "alsoSchool": []
+   },
+   {
+    "name": "桑代克",
+    "alsoSchool": []
+   },
+   {
+    "name": "华生",
+    "alsoSchool": [
+     "外铄论"
+    ]
+   },
+   {
+    "name": "托尔曼",
+    "alsoSchool": []
+   },
+   {
+    "name": "斯金纳",
+    "alsoSchool": []
+   }
+  ]
+ },
+ {
+  "id": "renzhi",
+  "name": "认知心理学",
+  "statement": "学习与心理活动是信息的加工过程，强调内部认知结构的作用。",
+  "figures": [
+   {
+    "name": "皮亚杰",
+    "alsoSchool": []
+   },
+   {
+    "name": "布鲁纳",
+    "alsoSchool": []
+   },
+   {
+    "name": "加涅",
+    "alsoSchool": [
+     "行为主义"
+    ]
+   },
+   {
+    "name": "奥苏贝尔",
+    "alsoSchool": []
+   },
+   {
+    "name": "多伊奇",
+    "alsoSchool": []
+   },
+   {
+    "name": "布罗德本特",
+    "alsoSchool": []
+   },
+   {
+    "name": "特瑞斯曼",
+    "alsoSchool": []
+   },
+   {
+    "name": "奈瑟",
+    "alsoSchool": []
+   },
+   {
+    "name": "卡尼曼",
+    "alsoSchool": []
+   },
+   {
+    "name": "诺尔曼",
+    "alsoSchool": []
+   },
+   {
+    "name": "约翰斯顿",
+    "alsoSchool": []
+   },
+   {
+    "name": "谢夫林",
+    "alsoSchool": []
+   }
+  ]
+ },
+ {
+  "id": "jingshen",
+  "name": "精神分析",
+  "statement": "人格与行为受无意识驱力支配，重视早期经验对发展的影响。",
+  "figures": [
+   {
+    "name": "弗洛伊德",
+    "alsoSchool": [
+     "内发论"
+    ]
+   },
+   {
+    "name": "阿德勒",
+    "alsoSchool": []
+   },
+   {
+    "name": "荣格",
+    "alsoSchool": []
+   },
+   {
+    "name": "埃里克森",
+    "alsoSchool": []
+   }
+  ]
+ },
+ {
+  "id": "renben",
+  "name": "人本主义",
+  "statement": "强调人的自我实现与内在需要，教学应以学生为中心、非指导性。",
+  "figures": [
+   {
+    "name": "罗杰斯",
+    "alsoSchool": []
+   },
+   {
+    "name": "马斯洛",
+    "alsoSchool": []
+   }
+  ]
+ },
+ {
+  "id": "geshita",
+  "name": "格式塔",
+  "statement": "心理活动是整体的组织，学习是顿悟与关系转换。",
+  "figures": [
+   {
+    "name": "韦特海默",
+    "alsoSchool": []
+   },
+   {
+    "name": "考夫卡",
+    "alsoSchool": []
+   },
+   {
+    "name": "苛勒",
+    "alsoSchool": []
+   },
+   {
+    "name": "勒温",
+    "alsoSchool": []
+   }
+  ]
+ },
+ {
+  "id": "gouzao",
+  "name": "构造主义",
+  "statement": "用内省法分析意识的元素与结构，是科学心理学的开端。",
+  "figures": [
+   {
+    "name": "冯特",
+    "alsoSchool": []
+   },
+   {
+    "name": "铁钦纳",
+    "alsoSchool": []
+   }
+  ]
+ },
+ {
+  "id": "jineng",
+  "name": "机能主义",
+  "statement": "研究意识的功能与适应作用，强调心理活动服务于有机体适应环境。",
+  "figures": [
+   {
+    "name": "詹姆斯",
+    "alsoSchool": []
+   },
+   {
+    "name": "杜威",
+    "alsoSchool": []
+   },
+   {
+    "name": "安吉尔",
+    "alsoSchool": []
+   }
+  ]
+ },
+ {
+  "id": "makesi",
+  "name": "马克思主义",
+  "statement": "以马克思主义观点论述教育，强调教育与社会发展、人的全面发展的关系。",
+  "figures": [
+   {
+    "name": "克鲁普斯卡娅",
+    "alsoSchool": []
+   },
+   {
+    "name": "加里宁",
+    "alsoSchool": []
+   },
+   {
+    "name": "马卡连柯",
+    "alsoSchool": []
+   },
+   {
+    "name": "凯洛夫",
+    "alsoSchool": []
+   },
+   {
+    "name": "杨贤江",
+    "alsoSchool": []
+   },
+   {
+    "name": "毛泽东",
+    "alsoSchool": []
+   },
+   {
+    "name": "赞可夫",
+    "alsoSchool": []
+   },
+   {
+    "name": "苏霍姆林斯基",
+    "alsoSchool": []
+   },
+   {
+    "name": "巴班斯基",
+    "alsoSchool": []
+   }
+  ]
+ },
+ {
+  "id": "rujia",
+  "name": "儒家",
+  "statement": "以仁、礼为核心，主张通过教育培养君子与大儒，重视师道与修养。",
+  "figures": [
+   {
+    "name": "孔子",
+    "alsoSchool": []
+   },
+   {
+    "name": "孟子",
+    "alsoSchool": [
+     "内发论"
+    ]
+   },
+   {
+    "name": "荀子",
+    "alsoSchool": [
+     "外铄论"
+    ]
+   },
+   {
+    "name": "董仲舒",
+    "alsoSchool": []
+   },
+   {
+    "name": "颜之推",
+    "alsoSchool": []
+   },
+   {
+    "name": "韩愈",
+    "alsoSchool": []
+   },
+   {
+    "name": "朱熹",
+    "alsoSchool": []
+   },
+   {
+    "name": "王阳明",
+    "alsoSchool": []
+   }
+  ]
+ },
+ {
+  "id": "daojia",
+  "name": "道家",
+  "statement": "主张道法自然，任其自然便是最好的教育。",
+  "figures": [
+   {
+    "name": "老子",
+    "alsoSchool": []
+   },
+   {
+    "name": "庄子",
+    "alsoSchool": []
+   },
+   {
+    "name": "列子",
+    "alsoSchool": []
+   }
+  ]
+ },
+ {
+  "id": "cunzai",
+  "name": "存在主义",
+  "statement": "强调人的自由、选择与自我实现，教育应尊重个体存在。",
+  "figures": [
+   {
+    "name": "雅斯贝尔斯",
+    "alsoSchool": []
+   },
+   {
+    "name": "萨特",
+    "alsoSchool": []
+   },
+   {
+    "name": "奈勒",
+    "alsoSchool": []
+   }
+  ]
+ },
+ {
+  "id": "shegaizao",
+  "name": "社会改造主义/批判教育学",
+  "statement": "教育应改造社会、解放被压迫者。",
+  "figures": [
+   {
+    "name": "布拉梅尔德",
+    "alsoSchool": []
+   },
+   {
+    "name": "弗莱雷",
+    "alsoSchool": []
+   }
+  ]
+ },
+ {
+  "id": "guiyin",
+  "name": "归因理论",
+  "statement": "用原因解释行为结果，归因方式影响动机与期望。",
+  "figures": [
+   {
+    "name": "海德",
+    "alsoSchool": []
+   },
+   {
+    "name": "凯利",
+    "alsoSchool": []
+   },
+   {
+    "name": "韦纳",
+    "alsoSchool": []
+   }
+  ]
+ },
+ {
+  "id": "shexuexi",
+  "name": "社会学习理论",
+  "statement": "学习通过观察模仿获得，自我效能感决定行为。",
+  "figures": [
+   {
+    "name": "班杜拉",
+    "alsoSchool": []
+   }
+  ]
+ },
+ {
+  "id": "qita",
+  "name": "其他流派",
+  "statement": "其余有流派记载但同派不足以单独立组的人物，仍按各自流派备考。",
+  "figures": [
+   {
+    "name": "孔德",
+    "alsoSchool": []
+   },
+   {
+    "name": "贝恩",
+    "alsoSchool": []
+   },
+   {
+    "name": "张之洞",
+    "alsoSchool": []
+   },
+   {
+    "name": "纳托普",
+    "alsoSchool": []
+   },
+   {
+    "name": "凯兴斯泰纳",
+    "alsoSchool": []
+   },
+   {
+    "name": "梁启超",
+    "alsoSchool": []
+   },
+   {
+    "name": "巴格莱",
+    "alsoSchool": []
+   },
+   {
+    "name": "黄炎培",
+    "alsoSchool": []
+   },
+   {
+    "name": "斯普朗格",
+    "alsoSchool": []
+   },
+   {
+    "name": "晏阳初",
+    "alsoSchool": []
+   },
+   {
+    "name": "陶行知",
+    "alsoSchool": []
+   },
+   {
+    "name": "陈鹤琴",
+    "alsoSchool": []
+   },
+   {
+    "name": "梁漱溟",
+    "alsoSchool": []
+   },
+   {
+    "name": "维果茨基",
+    "alsoSchool": []
+   },
+   {
+    "name": "赫钦斯",
+    "alsoSchool": []
+   },
+   {
+    "name": "布朗芬布伦纳",
+    "alsoSchool": []
+   },
+   {
+    "name": "谢弗勒",
+    "alsoSchool": []
+   },
+   {
+    "name": "多尔",
+    "alsoSchool": []
+   }
+  ]
+ }
+]

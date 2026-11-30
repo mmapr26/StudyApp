@@ -1,6 +1,6 @@
 {
   "snapshot": "2026-11-30",
-  "note": "v18 数据快照：教基+人物+体育，与当时已发布的 content.json revision 1 完全对应。改内容时用新文件覆盖此处同名文件并 push，工作流自动比对、只在内容真变时 +1 revision 并发布。",
+  "note": "v18.8 数据快照：人物升级为 7 大类 / 34 子类 + 17 流派组 + 重要度；教基+体育与已发布的 content.json revision 1 完全对应（人物部分除外，待 revision 2）。",
   "files": {
     "tools/sources/beisong/beisong-cards-v18-5-final.html": {
       "sha256": "48ae8c9f40779ae30a3f9b0b96c33d0ead36248ffdf5801093dbcf53f7464329",
@@ -46,6 +46,21 @@
       "sha256": "f59339640f935a00041cace3be4690d49286976efe2061261b5895462bfca319",
       "origin": "/home/hatch/workspace/tiyu-review/build/gen_tiyu_fuxi.py",
       "bytes": 89396
+    },
+    "tools/sources/beisong/figures_classified_v18_8.json": {
+      "sha256": "1f8eb717c5ba489406a07cc68fac06932a241f9e609eb2a7ae8731a2f827b626",
+      "origin": "/home/hatch/workspace/goals/goal-6/files/jiaji-beisong-qingdan-jihua/figures_classified_v18_8.json",
+      "bytes": 295099
+    },
+    "tools/sources/beisong/figures_schools_v18_8.json": {
+      "sha256": "384b1fbf456183d27eb97a23e59255206b0b4ddc92953839a6b6f77105fb8ff6",
+      "origin": "/home/hatch/workspace/goals/goal-6/files/jiaji-beisong-qingdan-jihua/figures_schools_v18_8.json",
+      "bytes": 7822
+    },
+    "tools/sources/beisong/figures_importance.json": {
+      "sha256": "f6fa1a5e46ba1ee8a244b2ccfe1c54ecd6a60fd40a875041ef699231c059421e",
+      "origin": "extracted from tools/sources/beisong/beisong-cards-v18-5-final.html embedded FIGURES_DATA; verified identical to live v18.8 page",
+      "bytes": 9599
     }
   }
 }

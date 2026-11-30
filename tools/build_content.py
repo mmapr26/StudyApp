@@ -8,7 +8,13 @@ checkout), fall back to the absolute ~/workspace paths.
 
   教基 628 卡: beisong-cards-v18-5-final.html 里的 FALLBACK_DATA（v17 正文）
                + MINDMAP_DATA（492 条长正文的分点版，页面实际渲染的就是这份）
-  人物 198 位: figures_classified_v17.json + portraits.json（137 张有图）
+  人物 198 位: figures_classified_v18_8.json（7 大类 / 34 子类）+
+               figures_schools_v18_8.json（17 流派组，86 位有流派）+
+               figures_importance.json（每位重要度 ★★★/★★/★，由
+               beisong-cards-v18-5-final.html 内嵌 FIGURES_DATA 提取，
+               已核对与线上 v18.8 页面完全一致）+
+               figures_classified_v17.json（仅补生卒年与国别，v18.8 无此字段）+
+               portraits.json（137 张有图）
   体育 1830 卡: tiyu-review/extract/{zhuguan,tiankong-annotated}.json
                + build/subchapters/{merged,panduant}.json
                + build/mindmap/mindmap_all.json（421 条长答案）
@@ -42,8 +48,16 @@ BEISONG_HTML = _pick(
     SOURCES_DIR / "beisong" / "beisong-cards-v18-5-final.html",
     WS / "goals/goal-6/files/jiaji-beisong-qingdan-jihua/beisong-cards-v18-5-final.html")
 FIGURES_JSON = _pick(
+    SOURCES_DIR / "beisong" / "figures_classified_v18_8.json",
+    WS / "goals/goal-6/files/jiaji-beisong-qingdan-jihua/figures_classified_v18_8.json")
+FIGURES_V17_JSON = _pick(
     SOURCES_DIR / "beisong" / "figures_classified_v17.json",
     WS / "goals/goal-6/files/jiaji-beisong-qingdan-jihua/figures_classified_v17.json")
+SCHOOLS_JSON = _pick(
+    SOURCES_DIR / "beisong" / "figures_schools_v18_8.json",
+    WS / "goals/goal-6/files/jiaji-beisong-qingdan-jihua/figures_schools_v18_8.json")
+# 重要度只有仓库内有（由 beisong 快照内嵌 FIGURES_DATA 提取），无本机回落
+IMPORTANCE_JSON = SOURCES_DIR / "beisong" / "figures_importance.json"
 PORTRAITS_JSON = _pick(
     SOURCES_DIR / "beisong" / "portraits.json",
     WS / "study-app/portraits/portraits.json")
@@ -263,48 +277,117 @@ def parse_sort_year(years: str):
 
 
 def build_figures():
-    data = json.loads(FIGURES_JSON.read_text(encoding="utf-8"))
+    """人物 v18.8：分类结构（34 子类）+ 流派（17 组）+ 重要度（★★★/★★/★）。
+
+    数据来源（四份，缺一不可，全部以姓名对齐）：
+      figures_classified_v18_8.json：7 大类 / 34 子类 / 198 位的分类补充
+        （identity/points/keywords/examAngles/answerPhrases/notes/alsoIn）
+      figures_classified_v17.json：仅补生卒年（years）与国别（country），
+        v18.8 文件里没有这两个字段；已核对与网页 FIGURES_DATA 完全一致
+      figures_schools_v18_8.json：17 流派组；主归属 = 该人物所在的组，
+        alsoSchool = 组内 alsoSchool 名单（5 位）；112 位无流派字段的不进流派视图
+      figures_importance.json：每位人物的重要度（★★★ 102 / ★★ 82 / ★ 14），
+        由 beisong-cards-v18-5-final.html 内嵌 FIGURES_DATA 提取，
+        已核对与线上 v18.8 页面完全一致
+    """
+    data18 = json.loads(FIGURES_JSON.read_text(encoding="utf-8"))
+    data17 = json.loads(FIGURES_V17_JSON.read_text(encoding="utf-8"))
+    schools = json.loads(SCHOOLS_JSON.read_text(encoding="utf-8"))
+    importance = {f["name"]: f.get("importance", "")
+                  for f in json.loads(IMPORTANCE_JSON.read_text(encoding="utf-8"))}
     portraits = json.loads(PORTRAITS_JSON.read_text(encoding="utf-8"))
-    scheme = {s["name"]: s for s in data["scheme"]}
+    assert isinstance(data18, list) and len(data18) == 7, "v18.8 分类不是 7 大类"
+    assert isinstance(schools, list) and len(schools) == 17, "流派不是 17 组"
+
+    # v17：姓名 -> 整条（只取 years / country）
+    base17 = {}
+    for cat in data17["categories"]:
+        for f in cat["figures"]:
+            base17[f["name"]] = f
+    # 流派：姓名 -> 主归属；姓名 -> alsoSchool 名单
+    primary = {}
+    also_school = {}
+    for grp in schools:
+        for m in grp["figures"]:
+            assert m["name"] not in primary, f"人物 {m['name']} 在两个流派组出现"
+            primary[m["name"]] = grp["name"]
+            also_school[m["name"]] = list(m.get("alsoSchool") or [])
+    school_names = {g["name"] for g in schools}
+    for name, extras in also_school.items():
+        for e in extras:
+            assert e in school_names, f"{name} 的 alsoSchool {e} 不是流派组名"
+
+    scheme = []
     categories = []
     total = 0
     with_img = 0
-    for cat in data["categories"]:
-        sch = scheme.get(cat["name"], {})
-        figs = []
-        for f in cat["figures"]:
-            total += 1
-            p = portraits.get(f["name"], {})
-            img = p.get("file") if p.get("status") == "have" else None
-            if img:
-                with_img += 1
-            figs.append({
-                "name": f.get("name", ""),
-                "years": f.get("years", ""),
-                "sortYear": parse_sort_year(f.get("years", "")),
-                "country": f.get("country", ""),
-                "school": f.get("school", ""),
-                "subcategory": f.get("subcategory", ""),
-                "identity": f.get("identity", ""),
-                "points": f.get("points", []),
-                "keywords": f.get("keywords", []),
-                "examAngles": f.get("examAngles", []),
-                "answerPhrases": f.get("answerPhrases", []),
-                "notes": f.get("notes", []),
-                "alsoIn": f.get("alsoIn", []),
-                "portrait": img,
-            })
-        categories.append({
-            "categoryId": cat.get("categoryId") or sch.get("id", ""),
+    subcat_total = 0
+    for cat in data18:
+        scheme.append({
+            "id": cat.get("id", ""),
             "name": cat["name"],
-            "basis": sch.get("basis", ""),
-            "questionTypes": sch.get("questionTypes", {}),
-            "confusables": sch.get("confusables", []),
+            "basis": cat.get("basis", ""),
+            "questionTypes": cat.get("questionTypes", {}),
+            "confusables": cat.get("confusables", []),
+        })
+        subs_out = []
+        figs = []
+        for sc in cat["subcats"]:
+            subcat_total += 1
+            subs_out.append({"code": sc["code"], "name": sc["name"], "count": len(sc["figures"])})
+            for f in sc["figures"]:
+                total += 1
+                name = f.get("name", "")
+                b17 = base17.get(name)
+                if b17 is None:
+                    warn(f"人物 {name} 在 v17 文件里没有生卒年/国别")
+                years = b17.get("years", "") if b17 else ""
+                p = portraits.get(name, {})
+                img = p.get("file") if p.get("status") == "have" else None
+                if img:
+                    with_img += 1
+                imp = importance.get(name, "")
+                if imp not in ("★★★", "★★", "★"):
+                    warn(f"人物 {name} 没有重要度")
+                figs.append({
+                    "name": name,
+                    "years": years,
+                    "sortYear": parse_sort_year(years),
+                    "country": b17.get("country", "") if b17 else "",
+                    "school": primary.get(name, ""),
+                    "alsoSchool": also_school.get(name, []),
+                    "importance": imp,
+                    "subcategory": sc["code"],
+                    "identity": f.get("identity", ""),
+                    "points": f.get("points", []),
+                    "keywords": f.get("keywords", []),
+                    "examAngles": f.get("examAngles", []),
+                    "answerPhrases": f.get("answerPhrases", []),
+                    "notes": f.get("notes", []),
+                    "alsoIn": f.get("alsoIn", []),
+                    "portrait": img,
+                })
+        categories.append({
+            "categoryId": cat.get("id", ""),
+            "name": cat["name"],
+            "basis": cat.get("basis", ""),
+            "questionTypes": cat.get("questionTypes", {}),
+            "confusables": cat.get("confusables", []),
+            "subcategories": subs_out,
             "figures": figs,
         })
     assert total == 198, f"人物数={total}，不是 198"
-    print(f"人物: {total} 位，7 类，有肖像 {with_img} 位，无肖像 {total - with_img} 位")
-    return {"scheme": data["scheme"], "categories": categories}
+    assert subcat_total == 34, f"子类数={subcat_total}，不是 34"
+    assert len(primary) == 86, f"有流派人物={len(primary)}，不是 86"
+    all_names = {f["name"] for c in categories for f in c["figures"]}
+    missing = [n for n in primary if n not in all_names]
+    assert not missing, f"流派成员不在分类数据里: {missing}"
+    schools_out = [{
+        "id": g["id"], "name": g["name"], "statement": g.get("statement", ""),
+        "members": [m["name"] for m in g["figures"]],
+    } for g in schools]
+    print(f"人物: {total} 位，7 类，34 子类，17 流派组（86 位有流派），有肖像 {with_img} 位，无肖像 {total - with_img} 位")
+    return {"scheme": scheme, "categories": categories, "schools": schools_out}
 
 # ---------- 体育 ----------
 def load_k18():
@@ -445,7 +528,7 @@ def main():
         "revision": revision,
         "schemaVersion": 1,
         "updatedAt": now,
-        "source": "beisong-cards-v18-5-final.html (FALLBACK_DATA+MINDMAP_DATA) + tiyu JSON inputs + figures_classified_v17.json",
+        "source": "beisong-cards-v18-5-final.html (FALLBACK_DATA+MINDMAP_DATA) + tiyu JSON inputs + figures_classified_v18_8.json + figures_schools_v18_8.json + figures_importance.json (FIGURES_DATA) + figures_classified_v17.json (years/country only)",
         "beisong": beisong,
         "tiyu": tiyu,
         "figures": figures,
