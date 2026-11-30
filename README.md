@@ -1,18 +1,26 @@
 # 背诵助手 StudyApp
 
 教基背诵清单 + 学科体育复习，做进一个原生 iOS App 里。
-SwiftUI + WKWebView，零第三方依赖；最低 iOS 16.0； iPhone + iPad 通用。
+**v2.0：全原生 SwiftUI，不包网页**，零第三方依赖；最低 iOS 16.0； iPhone + iPad 通用。
 
-- **教基**：WKWebView 加载 https://mmapr26.loc.cc/beisong.html（628 条）
-- **学科体育**：WKWebView 加载 https://mmapr26.loc.cc/tiyu-fuxi.html（1830 张）
-- **我的**：原生页——头像（相册选，存沙盒）、昵称、学习进度（从网页实时读）、账号、三维肌肉图/人体图谱入口、检查更新
+- **教基**：原生界面，4 部分 / 32 章 / 628 卡（总括 + 分层分点，易混 / 口诀，单卡自测，导图大纲，人物总表 198 位）
+- **学科体育**：原生界面，21 科 / 116 子章节 / 1830 卡（18考点 / 客观题 / 判断 / 问答，单卡自测）
+- **我的**：头像（相册选，存沙盒）、昵称、学习进度（本机勾选）、内容更新、工具入口、检查更新
 
-## 内容同步（全自动）
+## 内容同步（content.json）
 
-App 直接加载线上页面。网页改完，打开 App 就是新内容，不用重新装、不用用户动手。
-保证新鲜的手段：首次加载和每次刷新都忽略本地缓存（`reloadIgnoringLocalCacheData`），
-外加下拉刷新和右下角悬浮刷新按钮。勾选进度存在网页本地（教基 `beisong-v1`、
-体育 `tiyu-fuxi-v1`），App 和浏览器是同一份。
+内容不在代码里，在 `content.json` 里：
+- App 内置一份快照（`StudyApp/Resources/content.json`），首装离线也能全量背，不是示例内容。
+- 网页/资料改了 → 把 `tools/revision.txt` 里的数字 +1 → 重新跑 `tools/build_content.py` 生成新 `content.json` → 推 main 发布。
+- App 启动时静默查一次，「我的」页点一下「检查内容更新」，有新 revision 就下载替换，旧版留作回滚；失败静默，继续用本地版。
+- 改代码、改功能才需要下新安装包。
+
+数据源（只读，不改原文件）：
+- 教基：`beisong-cards-v18-5-final.html` 里的 FALLBACK_DATA + MINDMAP_DATA
+- 体育：`tiyu-review/extract/` + `build/subchapters/` + `build/mindmap/mindmap_all.json`
+- 人物：`figures_classified_v17.json` + 肖像（137 张，`StudyApp/Portraits/`）
+
+生成器：`tools/build_content.py`（跑完自带校验：628 / 1830 / 198，缺一不可）。
 
 ## App 更新（半自动）
 
@@ -22,21 +30,24 @@ App 直接加载线上页面。网页改完，打开 App 就是新内容，不�
 
 ## 发布流程（全自动）
 
-推 `main` → GitHub Actions 云端编译（免签名 .ipa）→ 自动把 `.ipa` + `version.json`
+推 `main` → GitHub Actions 云端编译（免签名 .ipa）→ 自动把 `.ipa` + `version.json` + `content.json`
 推到公开仓库 `mmapr26.github.io` 的 `study-app/` 目录。不用手动拿包、不用手动上传。
 
 需要仓库 Secret：`GH_PAGES_TOKEN`（有 repo 写权限的 PAT）。
 
 ## 发新版
 
-1. 改 `StudyApp.xcodeproj/project.pbxproj` 里的 `MARKETING_VERSION`（和 `CURRENT_PROJECT_VERSION` 一起改），否则 App 端比对版本号看不到新版。
-2. 提交并推 `main`，等 Actions 跑完（约几分钟）。
-3. 核对 https://mmapr26.github.io/study-app/version.json 里的版本号和 .ipa 链接。
+1. 只改内容：改数据源 → 把 `tools/revision.txt` 里的数字 +1 → 跑 `tools/build_content.py` → 提交推 `main`。
+2. 改代码：改 `StudyApp.xcodeproj/project.pbxproj` 里的 `MARKETING_VERSION`（和 `CURRENT_PROJECT_VERSION` 一起改），否则 App 端比对版本号看不到新版。
+3. 提交并推 `main`，等 Actions 跑完（约几分钟）。
+4. 核对 https://mmapr26.github.io/study-app/version.json 里的版本号和 .ipa 链接，
+   以及 https://mmapr26.github.io/study-app/content.json 的 revision。
 
 ## iPhone / iPad
 
-- iPhone：单列；iPad：我的页内容居中、最大宽 680pt、字号间距稍大。
-- 两个网页用自己的响应式 CSS：iPad 横屏时显示桌面固定左栏布局，这是对的、不用改。
+- iPhone：单列 + 底部标签栏。
+- iPad：双栏（左侧目录 + 右侧内容），用 `horizontalSizeClass` 分支；我的页内容居中、最大宽 680pt。
+- 两套布局分别验收，不要指望自动适配。
 - 同步规则（用户立规）：以后改网页的同时，按软件兼容性同步到软件上，必须兼容 iPad 尺寸，相当于手机和平板两个版本。
 
 ## 文件
@@ -45,13 +56,20 @@ App 直接加载线上页面。网页改完，打开 App 就是新内容，不�
 | --- | --- |
 | `StudyApp/StudyAppApp.swift` | App 入口、三个共享 Store 的组装 |
 | `StudyApp/ContentView.swift` | 底部 3 个 tab |
-| `StudyApp/WebViewStore.swift` | 两个常驻 WKWebView、缓存策略、站外链接走 Safari |
-| `StudyApp/ProgressStore.swift` | 学习进度：读顶栏「已勾 x / 总数」，兜底数 localStorage |
-| `StudyApp/WebViewContainer.swift` | WebView 包装、下拉刷新、悬浮刷新按钮、站内小网页 |
+| `StudyApp/Models.swift` | content.json 的全部数据模型 |
+| `StudyApp/ContentStore.swift` | 内容加载（内置快照 / 缓存 / 远端拉取 / 回滚） |
+| `StudyApp/ProgressStore.swift` | 学习进度：本机勾选，存 Documents/progress.json |
+| `StudyApp/BeisongView.swift` | 教基：章节列表、卡片列表、卡片详情、导图大纲、搜索 |
+| `StudyApp/TiyuView.swift` | 体育：科目、子章节、卡片列表、卡片详情、搜索 |
+| `StudyApp/FiguresView.swift` | 人物总表：时间线 / 分类、人物详情、肖像 |
+| `StudyApp/CardViews.swift` | 共享小组件：星级、勾选、分点答案、易错点、肖像 |
 | `StudyApp/ProfileView.swift` | 我的页 |
 | `StudyApp/AvatarStore.swift` / `PhotoPicker.swift` | 头像存取、相册选图 |
 | `StudyApp/UpdateChecker.swift` | 检查更新（手动 + 启动自动一次） |
-| `StudyApp/Theme.swift` | 白底蓝字配色 |
+| `StudyApp/Theme.swift` | 配色（浅色白底蓝字 / 深色自动变深灰） |
+| `StudyApp/Resources/content.json` | 内置内容快照（生成器产物，不要手改） |
+| `StudyApp/Portraits/` | 137 张人物肖像（有可靠来源的才有，没有的不编） |
+| `tools/build_content.py` | 内容生成器（教基 + 体育 + 人物 → content.json） |
 | `.github/workflows/build.yml` | 云端编译 + 自动发布到 github.io |
 | `version.json` | 版本文件模板（发布时由工作流重写） |
 | `USER_GUIDE.md` | 给用户的操作说明（装机、更新、同步） |
@@ -60,5 +78,8 @@ App 直接加载线上页面。网页改完，打开 App 就是新内容，不�
 
 - 本机没有 Mac/Xcode，工程没有在本地编译过；云端编译结果才是能不能编过的证明。
   编译失败时按 Actions 日志改。
-- App 自己不能替换自己：更新安装那一步必须由 SideStore（或 TestFlight）做。
+- App 自己不能替换自己：更新安装那一步必须由 SideStore（或 Sideloadly）做。
 - 免费 Apple ID 签名 7 天过期，续期在 SideStore 里点刷新。
+- 免费号最多同时装 3 个 App：LUTix + StudyApp + SideStore 已占满，没有余量。
+- 勾选进度存在 App 本机，和网页 localStorage 不是同一份；覆盖安装保留，删除重装清空。
+- 体育有 5 张卡的答案在原资料里就是空的（和网页上一样），App 里照实显示，不编答案。

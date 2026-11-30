@@ -1,80 +1,56 @@
-import WebKit
+import Foundation
 
-/// 学习进度：从两个网页里实时读。
-/// 首选读页面顶栏的「已勾 x / 总数」；读不到时兜底数 localStorage 勾选集合。
-/// 教基键 beisong-v1（628 条）；体育键 tiyu-fuxi-v1（1830 张，旧键 tiyu-v1 也试一下）。
+// MARK: - 学习进度（本机勾选）
+///
+/// 原生版进度存在 App 沙盒 Documents/progress.json，删 App 才丢；
+/// 和网页 localStorage 不是同一份（网页勾选不会自动同步过来，也不会被覆盖）。
+/// 卡片 id：教基 bs-<章>-<序号>，体育用原题号（zg-1 / TK-0001 / PD-0001 / t1）。
+/// 覆盖安装保留 Documents，进度跟着走；删除重装会清空。
 @MainActor
 final class ProgressStore: ObservableObject {
     static let beisongTotal = 628
     static let tiyuTotal = 1830
 
-    /// nil = 还没读到（页面没加载完）；读到后为已勾数量
-    @Published var beisongChecked: Int?
-    @Published var tiyuChecked: Int?
+    @Published private(set) var checked: Set<String> = []
+    @Published var selfTest = false
 
-    func refreshAll(from store: WebViewStore) {
-        readProgress(
-            webView: store.beisongWebView,
-            storageKeys: ["beisong-v1"],
-            total: Self.beisongTotal
-        ) { [weak self] n in self?.beisongChecked = n }
-        readProgress(
-            webView: store.tiyuWebView,
-            storageKeys: ["tiyu-fuxi-v1", "tiyu-v1"],
-            total: Self.tiyuTotal
-        ) { [weak self] n in self?.tiyuChecked = n }
+    private let fileManager = FileManager.default
+
+    var fileURL: URL {
+        fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("progress.json")
     }
 
-    private func readProgress(
-        webView: WKWebView,
-        storageKeys: [String],
-        total: Int,
-        done: @escaping (Int?) -> Void
-    ) {
-        // 1) 顶栏文字：页面里本来就有「已勾 0 / 628 · 0%」
-        let headerJS = """
-        (function(){
-          var t = document.body ? document.body.innerText : '';
-          var m = t.match(/已勾\\s*(\\d+)\\s*\\/\\s*(\\d+)/);
-          return m ? m[1] : '';
-        })()
-        """
-        webView.evaluateJavaScript(headerJS) { result, _ in
-            if let s = result as? String, let n = Int(s) {
-                Task { @MainActor in done(n) }
-                return
-            }
-            // 2) 兜底：localStorage 里勾选集合的长度（数组或对象两种格式都认）
-            let keys = storageKeys.map { "'\($0)'" }.joined(separator: ",")
-            let lsJS = """
-            (function(){
-              try {
-                var keys = [\(keys)];
-                for (var i = 0; i < keys.length; i++) {
-                  var raw = localStorage.getItem(keys[i]);
-                  if (!raw) continue;
-                  var v = JSON.parse(raw);
-                  if (Array.isArray(v)) return String(v.length);
-                  if (v && typeof v === 'object') {
-                    var c = 0;
-                    for (var k in v) { if (v[k]) c++; }
-                    return String(c);
-                  }
-                  if (typeof v === 'number') return String(v);
-                }
-                return '';
-              } catch (e) { return ''; }
-            })()
-            """
-            webView.evaluateJavaScript(lsJS) { result2, _ in
-                Task { @MainActor in
-                    if let s2 = result2 as? String, let n2 = Int(s2) {
-                        done(n2)
-                    } else {
-                        done(nil)
-                    }
-                }
-            }
+    init() {
+        load()
+    }
+
+    var beisongChecked: Int { checked.filter { $0.hasPrefix("bs-") }.count }
+    var tiyuChecked: Int { checked.count - beisongChecked }
+
+    func isChecked(_ id: String) -> Bool { checked.contains(id) }
+
+    func toggle(_ id: String) {
+        if checked.contains(id) {
+            checked.remove(id)
+        } else {
+            checked.insert(id)
         }
+        save()
+    }
+
+    func checkedCount(in ids: [String]) -> Int {
+        ids.reduce(0) { $0 + (checked.contains($1) ? 1 : 0) }
+    }
+
+    private func load() {
+        guard let data = try? Data(contentsOf: fileURL),
+              let ids = try? JSONDecoder().decode([String].self, from: data) else { return }
+        checked = Set(ids)
+    }
+
+    private func save() {
+        guard let data = try? JSONEncoder().encode(checked.sorted()) else { return }
+        try? data.write(to: fileURL, options: .atomic)
     }
 }

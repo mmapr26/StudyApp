@@ -1,11 +1,14 @@
-# 背诵助手：推 main 就全自动编译 + 发布（不用人手动拿包、手动传）
+# 背诵助手 v2.0：推 main 就全自动编译 + 发布（不用人手动拿包、手动传）
 #
 # 流程：push main → macOS 云端编译（免签名，产未签名 ipa）
-#      → 自动把 .ipa + version.json 推到公开仓库 mmapr26.github.io 的 study-app/ 目录
-#      → App 里「我的」页检查更新 / 启动自动检查，都能查到新版。
+#      → 自动把 .ipa + version.json + content.json 推到公开仓库 mmapr26.github.io 的 study-app/ 目录
+#      → App 里「我的」页检查更新 / 启动自动检查，都能查到新版；
+#        内容更新走 content.json（revision 比对），不用重装 App。
 # 需要仓库 Secret：GH_PAGES_TOKEN（有 repo 写权限的 PAT，和 LUTix 推代码用的是同一枚）。
 # 版本规则：发新版时改 project.pbxproj 里的 MARKETING_VERSION（和 CURRENT_PROJECT_VERSION 一起改），
 #           否则 App 端比对版本号看不到新版。
+# 内容规则：改内容时改 tools/build_content.py 跑出来的 content.json 的 revision（只增），
+#           否则 App 端比对 revision 看不到新内容。
 name: Build 背诵助手 (unsigned ipa + 自动发布)
 
 on:
@@ -51,6 +54,28 @@ jobs:
           zip -r -q StudyApp-unsigned.ipa Payload
           ls -lh StudyApp-unsigned.ipa
           unzip -l StudyApp-unsigned.ipa | head -20
+
+      - name: 核对包内资源（content.json + 137 张肖像必须在包里）
+        run: |
+          APP="build/Release-iphoneos/StudyApp.app"
+          echo "== content.json =="
+          find "$APP" -name "content.json" | head -5
+          test -n "$(find "$APP" -name 'content.json' -print -quit)" || { echo "::error::包里没有 content.json（内置快照丢了）"; exit 1; }
+          echo "== 肖像 =="
+          N=$(find "$APP" -name "*.jpg" | wc -l | tr -d ' ')
+          echo "包内 jpg 数量：$N"
+          test "$N" -ge 130 || { echo "::error::包内肖像只有 $N 张，应为 137 张"; exit 1; }
+          echo "== 内容校验 =="
+          python3 - "$APP" <<'EOF'
+          import json, subprocess, sys
+          out = subprocess.run(["find", sys.argv[1], "-name", "content.json"], capture_output=True, text=True).stdout.strip().split("\n")[0]
+          d = json.load(open(out))
+          bs = sum(len(c["cards"]) for c in d["beisong"]["chapters"])
+          ty = len(d["tiyu"]["cards"])
+          fg = sum(len(c["figures"]) for c in d["figures"]["categories"])
+          print(f"revision={d['revision']} 教基={bs} 体育={ty} 人物={fg}")
+          assert bs == 628 and ty == 1830 and fg == 198, "内容数量不对"
+          EOF
 
       - name: 读版本号
         id: ver
@@ -99,6 +124,7 @@ jobs:
           mkdir -p pages/study-app
           cp "$IPA" "pages/study-app/"
           cp version.json "pages/study-app/version.json"
+          cp StudyApp/Resources/content.json "pages/study-app/content.json"
           cd pages
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -110,4 +136,5 @@ jobs:
             git push
             echo "已发布：https://mmapr26.github.io/study-app/${IPA}"
             echo "版本文件：https://mmapr26.github.io/study-app/version.json"
+            echo "内容文件：https://mmapr26.github.io/study-app/content.json"
           fi

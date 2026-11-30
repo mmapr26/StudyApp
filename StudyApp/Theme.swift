@@ -1,17 +1,60 @@
 import SwiftUI
 
-/// 配色：按用户发的参考图（粉笔风）：白底为主、蓝色为辅。
+// MARK: - 配色：白底蓝字（浅色）/ 深灰底（深色），跟随系统
 enum AppTheme {
     /// 主蓝 #1677FF（按钮、图标、选中态、进度条）
     static let blue = Color(red: 0.09, green: 0.47, blue: 1.0)
-    /// 页面底色 #F5F7FA（浅灰蓝）
-    static let pageBackground = Color(red: 0.96, green: 0.97, blue: 0.98)
-    /// 卡片白
-    static let cardBackground = Color.white
+    /// 页面底色：浅色 #F5F7FA / 深色 #000000
+    static let pageBackground = Color(UIColor { trait in
+        trait.userInterfaceStyle == .dark
+            ? UIColor.black
+            : UIColor(red: 0.96, green: 0.97, blue: 0.98, alpha: 1)
+    })
+    /// 卡片底色：浅色白 / 深色 #1C1C1E
+    static let cardBackground = Color(UIColor { trait in
+        trait.userInterfaceStyle == .dark
+            ? UIColor(red: 0.11, green: 0.11, blue: 0.12, alpha: 1)
+            : UIColor.white
+    })
     /// 次要文字
-    static let secondaryText = Color(red: 0.45, green: 0.48, blue: 0.55)
+    static let secondaryText = Color(UIColor { trait in
+        trait.userInterfaceStyle == .dark
+            ? UIColor(red: 0.62, green: 0.64, blue: 0.68, alpha: 1)
+            : UIColor(red: 0.45, green: 0.48, blue: 0.55, alpha: 1)
+    })
     /// 分隔线
-    static let divider = Color(red: 0.90, green: 0.92, blue: 0.95)
+    static let divider = Color(UIColor { trait in
+        trait.userInterfaceStyle == .dark
+            ? UIColor(red: 0.22, green: 0.22, blue: 0.24, alpha: 1)
+            : UIColor(red: 0.90, green: 0.92, blue: 0.95, alpha: 1)
+    })
+    /// ★★★ 红底
+    static let star3Background = Color(red: 0.85, green: 0.20, blue: 0.25)
+    /// ★★ 蓝底
+    static let star2Background = Color(red: 0.10, green: 0.45, blue: 0.95)
+    /// ★ 白底黑字
+    static let star1Background = Color(UIColor { trait in
+        trait.userInterfaceStyle == .dark
+            ? UIColor(red: 0.28, green: 0.28, blue: 0.30, alpha: 1)
+            : UIColor.white
+    })
+    static let star1Text = Color(UIColor { trait in
+        trait.userInterfaceStyle == .dark
+            ? UIColor.white
+            : UIColor.black
+    })
+    /// 警示底色（易错点 / 勘误）
+    static let warnBackground = Color(UIColor { trait in
+        trait.userInterfaceStyle == .dark
+            ? UIColor(red: 0.35, green: 0.25, blue: 0.08, alpha: 1)
+            : UIColor(red: 1.0, green: 0.96, blue: 0.85, alpha: 1)
+    })
+    /// 口诀 / 例子底色
+    static let noteBackground = Color(UIColor { trait in
+        trait.userInterfaceStyle == .dark
+            ? UIColor(red: 0.10, green: 0.22, blue: 0.38, alpha: 1)
+            : UIColor(red: 0.92, green: 0.96, blue: 1.0, alpha: 1)
+    })
 }
 
 extension View {
@@ -24,7 +67,7 @@ extension View {
         }
     }
 
-    /// 白卡片样式（参考图：圆角 16、白底、轻阴影）
+    /// 白卡片样式（圆角 16、白底、轻阴影；深色下自动变深灰）
     func studyCard() -> some View {
         self
             .background(AppTheme.cardBackground)

@@ -1,10 +1,11 @@
 import SwiftUI
+import UIKit
 
-/// 「我的」页（原生）：头像、昵称、学习进度、账号、工具链接、检查更新。
-/// 配色按用户参考图：白卡片 + 蓝色主色，底色浅灰蓝。
+/// 「我的」页（原生）：头像、昵称、学习进度（本机勾选）、内容更新、工具链接、检查更新。
+/// 配色按用户参考图：白卡片 + 蓝色主色，底色浅灰蓝；深色模式自动变深灰。
 /// iPad：内容居中，最大宽 680pt，字号间距稍大； iPhone：单列满宽。
 struct ProfileView: View {
-    @EnvironmentObject var webStore: WebViewStore
+    @EnvironmentObject var contentStore: ContentStore
     @EnvironmentObject var progressStore: ProgressStore
     @EnvironmentObject var avatarStore: AvatarStore
     @EnvironmentObject var updateChecker: UpdateChecker
@@ -13,7 +14,6 @@ struct ProfileView: View {
     @AppStorage("nickname") private var nickname = ""
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var showPicker = false
-    @State private var webSheet: WebSheet?
 
     private var isPad: Bool { sizeClass == .regular }
     private var contentMaxWidth: CGFloat { isPad ? 680 : .infinity }
@@ -23,6 +23,7 @@ struct ProfileView: View {
             VStack(spacing: 16) {
                 profileCard
                 progressCard
+                contentUpdateCard
                 toolsCard
                 versionCard
             }
@@ -32,24 +33,9 @@ struct ProfileView: View {
             .padding(.vertical, 16)
         }
         .background(AppTheme.pageBackground)
-        .onAppear {
-            progressStore.refreshAll(from: webStore)
-        }
         .sheet(isPresented: $showPicker) {
             PhotoPicker { image in
                 avatarStore.save(image)
-            }
-        }
-        .sheet(item: $webSheet) { sheet in
-            NavigationView {
-                SimpleWebView(url: sheet.url)
-                    .navigationTitle(sheet.title)
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .navigationBarTrailing) {
-                            Button("完成") { webSheet = nil }
-                        }
-                    }
             }
         }
     }
@@ -111,26 +97,18 @@ struct ProfileView: View {
         }
     }
 
-    // MARK: - 学习进度：从两个网页实时读
+    // MARK: - 学习进度：本机勾选
 
     private var progressCard: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text("学习进度")
-                    .font(.system(size: isPad ? 19 : 17, weight: .bold))
-                Spacer()
-                Button(action: { progressStore.refreshAll(from: webStore) }) {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 14, weight: .semibold))
-                }
-                .accessibilityLabel("刷新进度")
-            }
+            Text("学习进度")
+                .font(.system(size: isPad ? 19 : 17, weight: .bold))
 
             progressRow(
                 title: "教基背诵清单",
                 subtitle: "教育学 · 心理学 · 教育心理学 · 小四门",
                 checked: progressStore.beisongChecked,
-                total: ProgressStore.beisongTotal,
+                total: contentStore.beisongTotal,
                 tab: 0
             )
             Divider().background(AppTheme.divider)
@@ -138,11 +116,11 @@ struct ProfileView: View {
                 title: "学科体育",
                 subtitle: "21 科 · 116 子章节",
                 checked: progressStore.tiyuChecked,
-                total: ProgressStore.tiyuTotal,
+                total: contentStore.tiyuTotal,
                 tab: 1
             )
 
-            Text("点一行跳到对应页面继续背；勾选存在网页本地，进度和网页上是同一份。")
+            Text("点一行跳到对应页面继续背；勾选存在 App 本机，和网页 localStorage 不是同一份。")
                 .font(.system(size: 12))
                 .foregroundColor(AppTheme.secondaryText)
         }
@@ -150,7 +128,7 @@ struct ProfileView: View {
         .studyCard()
     }
 
-    private func progressRow(title: String, subtitle: String, checked: Int?, total: Int, tab: Int) -> some View {
+    private func progressRow(title: String, subtitle: String, checked: Int, total: Int, tab: Int) -> some View {
         Button(action: { selectedTab = tab }) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline) {
@@ -163,23 +141,15 @@ struct ProfileView: View {
                             .foregroundColor(AppTheme.secondaryText)
                     }
                     Spacer()
-                    if let checked {
-                        Text("已勾 \(checked) / \(total)")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundColor(AppTheme.blue)
-                    } else {
-                        Text("读取中…")
-                            .font(.system(size: 14))
-                            .foregroundColor(AppTheme.secondaryText)
-                    }
+                    Text("已勾 \(checked) / \(total)")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(AppTheme.blue)
                 }
-                ProgressView(value: Double(checked ?? 0), total: Double(total))
+                ProgressView(value: Double(checked), total: Double(total))
                     .tint(AppTheme.blue)
-                if let checked {
-                    Text("已完成 \(percent(checked, total))")
-                        .font(.system(size: 12))
-                        .foregroundColor(AppTheme.secondaryText)
-                }
+                Text("已完成 \(percent(checked, total))")
+                    .font(.system(size: 12))
+                    .foregroundColor(AppTheme.secondaryText)
             }
         }
         .buttonStyle(.plain)
@@ -190,7 +160,88 @@ struct ProfileView: View {
         return "\(Int(round(Double(checked) / Double(total) * 100)))%"
     }
 
-    // MARK: - 工具链接（原来大首页上的入口）
+    // MARK: - 内容更新（content.json，点一下就更新，不用重装 App）
+
+    private var contentUpdateCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("内容更新")
+                .font(.system(size: isPad ? 19 : 17, weight: .bold))
+            HStack {
+                Text("当前内容版本")
+                Spacer()
+                Text("revision \(contentStore.revision)")
+                    .foregroundColor(AppTheme.secondaryText)
+            }
+            .font(.system(size: 15))
+            if !contentStore.updatedAt.isEmpty {
+                HStack {
+                    Text("更新时间")
+                    Spacer()
+                    Text(contentStore.updatedAt)
+                        .foregroundColor(AppTheme.secondaryText)
+                }
+                .font(.system(size: 13))
+            }
+            Button("检查内容更新") {
+                Task { await contentStore.checkForUpdate() }
+            }
+            .disabled(contentStore.updateState == .checking)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundColor(AppTheme.blue)
+
+            switch contentStore.updateState {
+            case .upToDate:
+                Text("内容已经是最新版")
+                    .font(.system(size: 14))
+                    .foregroundColor(AppTheme.secondaryText)
+            case .available(let rev):
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("发现新内容 revision \(rev)")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(AppTheme.blue)
+                    Button("下载内容更新") {
+                        Task { await contentStore.applyUpdate() }
+                    }
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                    .background(AppTheme.blue)
+                    .cornerRadius(10)
+                }
+            case .applied(let rev):
+                Text("内容已更新到 revision \(rev)")
+                    .font(.system(size: 14))
+                    .foregroundColor(AppTheme.secondaryText)
+            case .failed(let message):
+                Text(message)
+                    .font(.system(size: 14))
+                    .foregroundColor(AppTheme.secondaryText)
+            case .checking:
+                Text("正在检查…")
+                    .font(.system(size: 14))
+                    .foregroundColor(AppTheme.secondaryText)
+            case .idle:
+                EmptyView()
+            }
+
+            if FileManager.default.fileExists(atPath: contentStore.prevURL.path) {
+                Button("回滚到上一版内容") {
+                    contentStore.rollback()
+                }
+                .font(.system(size: 14))
+                .foregroundColor(AppTheme.secondaryText)
+            }
+
+            Text("内容只换 JSON，不用重装 App；改代码、改功能才需要下新安装包。")
+                .font(.system(size: 12))
+                .foregroundColor(AppTheme.secondaryText)
+        }
+        .padding(16)
+        .studyCard()
+    }
+
+    // MARK: - 工具链接（原来大首页上的入口，Safari 打开）
 
     private var toolsCard: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -216,7 +267,7 @@ struct ProfileView: View {
     }
 
     private func toolRow(icon: String, title: String, subtitle: String, url: URL) -> some View {
-        Button(action: { webSheet = WebSheet(title: title, url: url) }) {
+        Button(action: { UIApplication.shared.open(url) }) {
             HStack(spacing: 12) {
                 Image(systemName: icon)
                     .font(.system(size: 20))
@@ -233,7 +284,7 @@ struct ProfileView: View {
                         .foregroundColor(AppTheme.secondaryText)
                 }
                 Spacer()
-                Image(systemName: "chevron.right")
+                Image(systemName: "arrow.up.forward.app")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(AppTheme.secondaryText)
             }
@@ -242,7 +293,7 @@ struct ProfileView: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - 版本与更新
+    // MARK: - 版本与更新（安装包）
 
     private var versionCard: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -294,11 +345,5 @@ struct ProfileView: View {
         }
         .padding(16)
         .studyCard()
-    }
-
-    private struct WebSheet: Identifiable {
-        let id = UUID()
-        let title: String
-        let url: URL
     }
 }
