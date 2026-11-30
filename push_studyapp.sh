@@ -36,5 +36,6 @@ git commit -m "v1.0: 背诵助手首版：教基+学科体育+我的页，启动
 git remote remove origin 2>/dev/null || true
 git remote add origin https://github.com/mmapr26/StudyApp.git
 # 用 credential helper 传 token（不写进 .git/config；Bearer 头对 git 端口会被 401 打回）
-GIT_TERMINAL_PROMPT=0 git -c credential.helper='!f() { echo username=x-access-token; echo password=$TOKEN; }; f' push -u origin main
+# 注意：helper 是子进程，必须用已 export 的 GH_TOKEN
+GIT_TERMINAL_PROMPT=0 git -c credential.helper='!f() { echo username=x-access-token; echo password=$GH_TOKEN; }; f' push -u origin main
 echo "已推 main，云端编译自动开始。看进度：https://github.com/mmapr26/StudyApp/actions"
