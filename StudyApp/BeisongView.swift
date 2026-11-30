@@ -10,6 +10,8 @@ struct BeisongView: View {
     @State private var searchText = ""
     @State private var selectedChapterId: String?
     @State private var selectedPart = "全部"
+    /// 人物分类目录共享状态：iPad 上目录放左栏人物条目之下，点目录行让右侧人物页跳转
+    @StateObject private var figuresDirState = FiguresDirectoryState()
 
     private var isPad: Bool { sizeClass == .regular }
 
@@ -67,8 +69,17 @@ struct BeisongView: View {
                     }
                 }
                 Section("附录") {
-                    NavigationLink(destination: FiguresView()) {
+                    NavigationLink(destination: FiguresView().environmentObject(figuresDirState)) {
                         Label("人物总表 · 198 位", systemImage: "person.2.fill")
+                    }
+                }
+                // 分类目录：只在看人物总表时显示（与网页 v18.7 同款，放左栏人物条目之下）
+                if figuresDirState.figuresVisible {
+                    Section("分类目录") {
+                        FiguresDirectoryView(
+                            groups: figureDirectoryGroups(content: contentStore.content, query: figuresDirState.searchText),
+                            onJump: { figuresDirState.requestJump($0) }
+                        )
                     }
                 }
             }
@@ -93,7 +104,7 @@ struct BeisongView: View {
                     }
                 }
                 Section("附录") {
-                    NavigationLink(destination: FiguresView()) {
+                    NavigationLink(destination: FiguresView().environmentObject(figuresDirState)) {
                         Label("人物总表 · 198 位", systemImage: "person.2.fill")
                     }
                 }
