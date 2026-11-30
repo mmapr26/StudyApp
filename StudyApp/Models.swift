@@ -244,6 +244,7 @@ struct Figure: Decodable, Identifiable {
     let portrait: String?
     /// 重要度换算成星数（0=未知，1–3）；星级过滤与行内星标共用。
     var importanceStars: Int { importance?.filter { $0 == "★" }.count ?? 0 }
+}
 
 // MARK: - 搜索结果（标题命中在前，★★★ 优先）
 
