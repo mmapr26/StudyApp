@@ -23,7 +23,7 @@ git config user.name "mmapr26"
 git config user.email "mmmapr26@gmail.com"
 # 只加本工程的文件（根目录 portraits/ 是兄弟任务的工作目录，不进本仓库；
 # 肖像进仓库的是 StudyApp/Portraits/ 那 137 张）
-git add .github StudyApp tools README.md USER_GUIDE.md version.json .gitignore push_studyapp.sh push_studyapp_v2.sh
+git add .github StudyApp StudyApp.xcodeproj tools README.md USER_GUIDE.md version.json .gitignore push_studyapp.sh push_studyapp_v2.sh
 git status --short | head -40
 git commit -m "v2.0: 全原生 SwiftUI 版：教基628+体育1830+人物198，content.json 内容更新" || echo "没有新改动可提交"
 git remote remove origin 2>/dev/null || true
