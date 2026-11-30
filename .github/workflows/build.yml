@@ -1,0 +1,113 @@
+# 背诵助手：推 main 就全自动编译 + 发布（不用人手动拿包、手动传）
+#
+# 流程：push main → macOS 云端编译（免签名，产未签名 ipa）
+#      → 自动把 .ipa + version.json 推到公开仓库 mmapr26.github.io 的 study-app/ 目录
+#      → App 里「我的」页检查更新 / 启动自动检查，都能查到新版。
+# 需要仓库 Secret：GH_PAGES_TOKEN（有 repo 写权限的 PAT，和 LUTix 推代码用的是同一枚）。
+# 版本规则：发新版时改 project.pbxproj 里的 MARKETING_VERSION（和 CURRENT_PROJECT_VERSION 一起改），
+#           否则 App 端比对版本号看不到新版。
+name: Build 背诵助手 (unsigned ipa + 自动发布)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 确认环境
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos
+
+      - name: 诊断工程文件
+        run: |
+          git log -1 --format=%H
+          ls -laR StudyApp.xcodeproj/ || true
+          cat StudyApp.xcodeproj/project.xcworkspace/contents.xcworkspacedata || echo "MISSING workspace!"
+
+      - name: 编译（免签名，产出真机 arm64 包）
+        run: |
+          xcodebuild \
+            -project StudyApp.xcodeproj \
+            -target StudyApp \
+            -configuration Release \
+            -sdk iphoneos \
+            SYMROOT="$(pwd)/build" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_ENTITLEMENTS=""
+
+      - name: 打包成未签名 ipa
+        run: |
+          mkdir -p Payload
+          cp -R "build/Release-iphoneos/StudyApp.app" Payload/
+          zip -r -q StudyApp-unsigned.ipa Payload
+          ls -lh StudyApp-unsigned.ipa
+          unzip -l StudyApp-unsigned.ipa | head -20
+
+      - name: 读版本号
+        id: ver
+        run: |
+          VER=$(grep -m1 'MARKETING_VERSION =' StudyApp.xcodeproj/project.pbxproj | sed 's/.*= *//;s/;.*//;s/ //g')
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "MARKETING_VERSION=$VER"
+
+      - name: 生成 version.json
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          MSG=$(git log -1 --pretty=%s)
+          python3 - "$VER" "$MSG" <<'EOF'
+          import json, sys
+          ver, msg = sys.argv[1], sys.argv[2]
+          data = {
+              "version": ver,
+              "notes": msg or "背诵助手更新。",
+              "ipa_url": f"https://mmapr26.github.io/study-app/StudyApp-v{ver}.ipa",
+          }
+          open("version.json", "w").write(json.dumps(data, ensure_ascii=False))
+          print(open("version.json").read())
+          EOF
+
+      - name: 上传构建产物（备份，30 天）
+        uses: actions/upload-artifact@v4
+        with:
+          name: StudyApp-unsigned-ipa
+          path: StudyApp-unsigned.ipa
+          retention-days: 30
+
+      - name: 发布到 github.io（全自动，不用手动传）
+        env:
+          GH_PAGES_TOKEN: ${{ secrets.GH_PAGES_TOKEN }}
+        run: |
+          set -e
+          if [ -z "$GH_PAGES_TOKEN" ]; then
+            echo "::error::仓库里没有配 GH_PAGES_TOKEN Secret，发布不了。请在仓库 Settings → Secrets 里加一个。"
+            exit 1
+          fi
+          VER="${{ steps.ver.outputs.version }}"
+          IPA="StudyApp-v${VER}.ipa"
+          cp StudyApp-unsigned.ipa "$IPA"
+          rm -rf pages
+          git clone --depth 1 "https://x-access-token:${GH_PAGES_TOKEN}@github.com/mmapr26/mmapr26.github.io.git" pages
+          mkdir -p pages/study-app
+          cp "$IPA" "pages/study-app/"
+          cp version.json "pages/study-app/version.json"
+          cd pages
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add study-app
+          if git diff --cached --quiet; then
+            echo "study-app 无变化，跳过提交"
+          else
+            git commit -m "[auto] StudyApp v${VER}"
+            git push
+            echo "已发布：https://mmapr26.github.io/study-app/${IPA}"
+            echo "版本文件：https://mmapr26.github.io/study-app/version.json"
+          fi
