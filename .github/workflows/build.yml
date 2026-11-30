@@ -1,9 +1,12 @@
 # 背诵助手 v2.0：推 main 就全自动编译 + 发布（不用人手动拿包、手动传）
 #
 # 流程：push main → macOS 云端编译（免签名，产未签名 ipa）
-#      → 自动把 .ipa + version.json + content.json 推到公开仓库 mmapr26.github.io 的 study-app/ 目录
+#      → 自动把 .ipa + version.json 推到公开仓库 mmapr26.github.io 的 study-app/ 目录
 #      → App 里「我的」页检查更新 / 启动自动检查，都能查到新版；
 #        内容更新走 content.json（revision 比对），不用重装 App。
+#        注意：content.json 只由 content.yml 发布，build.yml 绝不覆盖它——
+#        否则数据 push 时 build.yml 会先把未 bump 的 content.json 推出去，
+#        content.yml 再比对就看不到变化，revision 永远涨不上去（2026-11-30 实测教训）。
 # 需要仓库 Secret：GH_PAGES_TOKEN（有 repo 写权限的 PAT，和 LUTix 推代码用的是同一枚）。
 # 版本规则：发新版时改 project.pbxproj 里的 MARKETING_VERSION（和 CURRENT_PROJECT_VERSION 一起改），
 #           否则 App 端比对版本号看不到新版。
@@ -125,7 +128,7 @@ jobs:
           mkdir -p pages/study-app
           cp "$IPA" "pages/study-app/"
           cp version.json "pages/study-app/version.json"
-          cp StudyApp/Resources/content.json "pages/study-app/content.json"
+          # content.json 不在这里发布（只由 content.yml 发布，见文件头注释）。
           cd pages
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
