@@ -1,0 +1,2084 @@
+{
+ "items": [
+  {
+   "answer": true,
+   "explanation": "人体可做三个互相垂直的切面：额状面、水平面、矢状面（TK-0718）。",
+   "id": "PD-0001",
+   "source": "TK-0718",
+   "statement": "按照人体解剖学方法，可将人体做三个互相垂直的切面，即额状面、水平面、矢状面。",
+   "subchapter": "人体基本结构",
+   "subject": "运动解剖学",
+   "wrong_from": ""
+  },
+  {
+   "answer": false,
+   "explanation": "错。冠状轴呈左右方向；呈前后方向的是矢状轴（TK-0772）。",
+   "id": "PD-0002",
+   "source": "TK-0762",
+   "statement": "冠状轴呈前后方向，并与垂直轴和矢状轴垂直。",
+   "subchapter": "人体基本结构",
+   "subject": "运动解剖学",
+   "wrong_from": "TK-0772"
+  },
+  {
+   "answer": true,
+   "explanation": "成人骨共206块，其中中轴骨80块、附肢骨126块（TK-0719）。",
+   "id": "PD-0003",
+   "source": "TK-0719",
+   "statement": "成人骨共206块，分中轴骨80块和附肢骨126块。",
+   "subchapter": "骨与骨生长",
+   "subject": "运动解剖学",
+   "wrong_from": ""
+  },
+  {
+   "answer": false,
+   "explanation": "错。青少年骨骼有机物含量多、可塑性大（TK-0790）；成年人骨有机物约占1/3、无机物约占2/3（zg-5）。",
+   "id": "PD-0004",
+   "source": "TK-0790",
+   "statement": "青少年骨骼正处于骨化阶段，无机物含量多、可塑性大。",
+   "subchapter": "骨与骨生长",
+   "subject": "运动解剖学",
+   "wrong_from": "zg-5"
+  },
+  {
+   "answer": true,
+   "explanation": "上肢与躯干之间连结的唯一关节就是胸锁关节（TK-0720）。",
+   "id": "PD-0005",
+   "source": "TK-0720",
+   "statement": "上肢与躯干之间连结的唯一关节是胸锁关节。",
+   "subchapter": "关节与骨连结",
+   "subject": "运动解剖学",
+   "wrong_from": ""
+  },
+  {
+   "answer": false,
+   "explanation": "错。人体最复杂的关节是膝关节（TK-0758）；肩关节是由肱骨头与肩胛骨关节盂构成的典型球窝关节（TK-0777），不是最复杂的关节。",
+   "id": "PD-0006",
+   "source": "TK-0758",
+   "statement": "人体最长的骨是股骨，最复杂的关节是肩关节，最长的肌肉是缝匠肌。",
+   "subchapter": "关节与骨连结",
+   "subject": "运动解剖学",
+   "wrong_from": "TK-0777"
+  },
+  {
+   "answer": true,
+   "explanation": "骨骼肌收缩的基本结构单位是肌小节（TK-0721）。",
+   "id": "PD-0007",
+   "source": "TK-0721",
+   "statement": "骨骼肌收缩的基本结构单位是肌小节。",
+   "subchapter": "骨骼肌",
+   "subject": "运动解剖学",
+   "wrong_from": ""
+  },
+  {
+   "answer": false,
+   "explanation": "错。维持身体直立的肌肉是股四头肌、臀大肌、小腿三头肌（TK-0748）；缝匠肌是人体下肢最长的肌肉（TK-0732）。",
+   "id": "PD-0008",
+   "source": "TK-0748",
+   "statement": "维持身体直立的肌肉是股四头肌、臀大肌和缝匠肌。",
+   "subchapter": "骨骼肌",
+   "subject": "运动解剖学",
+   "wrong_from": "TK-0732"
+  },
+  {
+   "answer": true,
+   "explanation": "呼吸道为中空性器官，是传送气体的通道，由鼻、咽、喉、气管和支气管及其分支组成（TK-0730）。",
+   "id": "PD-0009",
+   "source": "TK-0730",
+   "statement": "呼吸道是传送气体的通道，由鼻、咽、喉、气管和支气管及其分支组成。",
+   "subchapter": "消化呼吸与泌尿",
+   "subject": "运动解剖学",
+   "wrong_from": ""
+  },
+  {
+   "answer": false,
+   "explanation": "错。食物消化和吸收的主要场所是小肠（TK-0753）；胃只是消化管的组成部分之一（TK-0750）。",
+   "id": "PD-0010",
+   "source": "TK-0753",
+   "statement": "食物消化和吸收的主要场所是胃。",
+   "subchapter": "消化呼吸与泌尿",
+   "subject": "运动解剖学",
+   "wrong_from": "TK-0750"
+  },
+  {
+   "answer": true,
+   "explanation": "血液循环按途径和功能分为体循环和肺循环（TK-0755）。",
+   "id": "PD-0011",
+   "source": "TK-0755",
+   "statement": "根据血液循环的途径和功能的不同，血液循环可分为体循环和肺循环。",
+   "subchapter": "心血管与血液",
+   "subject": "运动解剖学",
+   "wrong_from": ""
+  },
+  {
+   "answer": false,
+   "explanation": "错。肺循环又称小循环（TK-0781）；体循环才称大循环（zg-19）。",
+   "id": "PD-0012",
+   "source": "TK-0781",
+   "statement": "肺循环又称大循环。",
+   "subchapter": "心血管与血液",
+   "subject": "运动解剖学",
+   "wrong_from": "zg-19"
+  },
+  {
+   "answer": true,
+   "explanation": "神经系统活动的基本形式是反射，其结构基础是反射弧（TK-0729）。",
+   "id": "PD-0013",
+   "source": "TK-0729",
+   "statement": "神经系统活动的基本形式是反射，反射活动的结构基础是反射弧。",
+   "subchapter": "神经感觉与内分泌",
+   "subject": "运动解剖学",
+   "wrong_from": ""
+  },
+  {
+   "answer": false,
+   "explanation": "错。中枢神经系统由脊髓和脑组成（TK-0724）；小脑只是脑的组成部分，负责协调身体活动、调节肌紧张和维持身体平衡（TK-0738）。",
+   "id": "PD-0014",
+   "source": "TK-0724",
+   "statement": "中枢神经系统由脊髓和小脑组成。",
+   "subchapter": "神经感觉与内分泌",
+   "subject": "运动解剖学",
+   "wrong_from": "TK-0738"
+  },
+  {
+   "answer": true,
+   "explanation": "儿童少年力量练习负荷不宜过重，并应尽可能减少憋气动作（TK-0743）。",
+   "id": "PD-0015",
+   "source": "TK-0743",
+   "statement": "儿童少年在进行力量练习时，应注意负荷不宜过重，并应尽可能减少憋气动作。",
+   "subchapter": "运动系统与锻炼",
+   "subject": "运动解剖学",
+   "wrong_from": ""
+  },
+  {
+   "answer": false,
+   "explanation": "错。骨是运动的结构基础，起着杠杆的作用（TK-0782）；运动系统由骨、骨连结和骨骼肌三部分组成（TK-0741）。",
+   "id": "PD-0016",
+   "source": "TK-0782",
+   "statement": "运动系统中，骨骼肌是运动的结构基础，起着杠杆的作用。",
+   "subchapter": "运动系统与锻炼",
+   "subject": "运动解剖学",
+   "wrong_from": "TK-0741"
+  },
+  {
+   "answer": true,
+   "explanation": "维持内环境稳态的调节过程一般属于负反馈（TK-0797）。",
+   "id": "PD-0017",
+   "source": "TK-0797",
+   "statement": "在维持内环境稳态中，机体进行的调节过程一般属于负反馈过程。",
+   "subchapter": "生理调节与反射",
+   "subject": "运动生理学",
+   "wrong_from": ""
+  },
+  {
+   "answer": false,
+   "explanation": "错。反射分为条件反射和非条件反射两种（TK-0810）；正反馈是一种调控过程，不是反射的类型（TK-0801）。",
+   "id": "PD-0018",
+   "source": "TK-0810",
+   "statement": "反射可以分为条件反射、非条件反射和正反馈反射三种。",
+   "subchapter": "生理调节与反射",
+   "subject": "运动生理学",
+   "wrong_from": "TK-0801"
+  },
+  {
+   "answer": true,
+   "explanation": "心脏功能好的人心率较慢，恢复到安静心率的速度较快（TK-0813）。",
+   "id": "PD-0019",
+   "source": "TK-0813",
+   "statement": "心脏功能好的人心率就较慢，恢复到安静心率的速度就较快。",
+   "subchapter": "血液与心血管",
+   "subject": "运动生理学",
+   "wrong_from": ""
+  },
+  {
+   "answer": false,
+   "explanation": "错。一侧心室每分钟射出的血总量才称每分输出量（TK-0821）；每次收缩射出的血量是每搏输出量（TK-0850）。",
+   "id": "PD-0020",
+   "source": "TK-0821",
+   "statement": "一侧心室在每次收缩时射出的血量，称为每分输出量，简称心输出量。",
+   "subchapter": "血液与心血管",
+   "subject": "运动生理学",
+   "wrong_from": "TK-0850"
+  },
+  {
+   "answer": true,
+   "explanation": "有氧耐力运动时，最大摄氧量反映机体呼吸和循环系统氧的运输工作能力（TK-0812）。",
+   "id": "PD-0021",
+   "source": "TK-0812",
+   "statement": "人体进行有氧耐力运动时，最大摄氧量反映了机体呼吸和循环系统氧的运输工作能力。",
+   "subchapter": "呼吸与摄氧",
+   "subject": "运动生理学",
+   "wrong_from": ""
+  },
+  {
+   "answer": false,
+   "explanation": "错。安静状态下每一呼吸周期吸入或呼出的气量是潮气量（TK-0838）；肺活量是最大吸气后竭尽全力所能呼出的气体量（TK-0831）。",
+   "id": "PD-0022",
+   "source": "TK-0831",
+   "statement": "肺活量是指安静状态下每一呼吸周期中吸入或呼出的气量。",
+   "subchapter": "呼吸与摄氧",
+   "subject": "运动生理学",
+   "wrong_from": "TK-0838"
+  },
+  {
+   "answer": true,
+   "explanation": "体内合成ATP的系统有无氧供能系统和有氧供能系统两种（TK-0807）。",
+   "id": "PD-0023",
+   "source": "TK-0807",
+   "statement": "在体内有两种系统可以合成ATP，一种叫无氧供能系统，另一种叫有氧供能系统。",
+   "subchapter": "供能与能量代谢",
+   "subject": "运动生理学",
+   "wrong_from": ""
+  },
+  {
+   "answer": false,
+   "explanation": "错。30秒–2分钟是酵解能系统的供能高峰；磷酸原系统供能在6–8秒达最大值，一般10秒内耗尽（t4）。",
+   "id": "PD-0024",
+   "source": "TK-0833",
+   "statement": "磷酸原系统是持续30秒–2分钟的高强度运动的主要供能系统。",
+   "subchapter": "供能与能量代谢",
+   "subject": "运动生理学",
+   "wrong_from": "t4"
+  },
+  {
+   "answer": true,
+   "explanation": "运动技能形成的规律是泛化、分化、巩固与自动化（TK-0815）。",
+   "id": "PD-0025",
+   "source": "TK-0815",
+   "statement": "运动技能形成分为泛化、分化、巩固与自动化三个阶段。",
+   "subchapter": "运动技能形成",
+   "subject": "运动生理学",
+   "wrong_from": ""
+  },
+  {
+   "answer": false,
+   "explanation": "错。动作生疏、不协调、多余动作多是泛化阶段的特点（TK-0852、zg-34）；分化阶段多余动作开始减少，动力定型初步形成（TK-0852）。",
+   "id": "PD-0026",
+   "source": "TK-0852",
+   "statement": "分化阶段动作生疏、不协调、多余动作多，技术动作不定形。",
+   "subchapter": "运动技能形成",
+   "subject": "运动生理学",
+   "wrong_from": "zg-34"
+  },
+  {
+   "answer": true,
+   "explanation": "人体五大素质为力量、速度、耐力、灵敏、柔韧（TK-0818）。",
+   "id": "PD-0027",
+   "source": "TK-0818",
+   "statement": "人体的五大素质包括力量、速度、耐力、灵敏、柔韧。",
+   "subchapter": "身体素质",
+   "subject": "运动生理学",
+   "wrong_from": ""
+  },
+  {
+   "answer": false,
+   "explanation": "错。迅速改变体位、转换动作及随机应变的能力是灵敏素质（TK-0826）；柔韧素质是关节在不同方向上的运动能力及肌肉、韧带等软组织的伸展能力（TK-0828）。",
+   "id": "PD-0028",
+   "source": "TK-0828",
+   "statement": "柔韧素质是指人体迅速改变体位、转换动作及随机应变的能力。",
+   "subchapter": "身体素质",
+   "subject": "运动生理学",
+   "wrong_from": "TK-0826"
+  },
+  {
+   "answer": true,
+   "explanation": "运动过程按生理反应分为赛前状态、进入工作状态、稳定工作状态、运动疲劳与恢复5个过程（TK-0792）。",
+   "id": "PD-0029",
+   "source": "TK-0792",
+   "statement": "依据人体在运动过程中不同的生理反应，可将其分为赛前状态、进入工作状态、稳定工作状态、运动疲劳与恢复5个过程。",
+   "subchapter": "运动过程与恢复",
+   "subject": "运动生理学",
+   "wrong_from": ""
+  },
+  {
+   "answer": false,
+   "explanation": "错。这种现象叫极点（TK-0795）；第二次呼吸是极点出现后继续坚持运动、机体调整后呼吸变得均匀自如、动作轻松有力的状态（TK-0837）。",
+   "id": "PD-0030",
+   "source": "TK-0795",
+   "statement": "参加长跑时出现呼吸困难、胸闷、四肢无力甚至不想再跑下去的现象，我们把这种现象叫第二次呼吸。",
+   "subchapter": "运动过程与恢复",
+   "subject": "运动生理学",
+   "wrong_from": "TK-0817"
+  },
+  {
+   "answer": true,
+   "explanation": "运动处方的基本要素包括运动目的、运动类型、运动强度、运动时间、注意事项等（TK-0798）。",
+   "id": "PD-0031",
+   "source": "TK-0798",
+   "statement": "运动处方的基本要素包括运动目的、运动类型、运动强度、运动时间、注意事项等。",
+   "subchapter": "特殊人群与处方",
+   "subject": "运动生理学",
+   "wrong_from": ""
+  },
+  {
+   "answer": false,
+   "explanation": "错。运动强度、持续时间、练习次数是构成运动量的三大要素（TK-0806）；运动处方的要素是运动目的、运动类型、运动强度、运动时间、注意事项等（TK-0798）。",
+   "id": "PD-0032",
+   "source": "TK-0806",
+   "statement": "运动强度、持续时间、练习次数是构成运动处方的三大要素。",
+   "subchapter": "特殊人群与处方",
+   "subject": "运动生理学",
+   "wrong_from": "TK-0798"
+  },
+  {
+   "answer": true,
+   "explanation": "健康四大基石是合理膳食、适度运动、规律生活和心理平衡（TK-0872）。",
+   "id": "PD-0033",
+   "source": "TK-0872",
+   "statement": "1992年世界卫生组织提出的健康四大基石为合理膳食、适度运动、规律生活和心理平衡。",
+   "subchapter": "健康与健康行为",
+   "subject": "体育保健学",
+   "wrong_from": ""
+  },
+  {
+   "answer": false,
+   "explanation": "错。心脑血管病、糖尿病、癌症被称为生活方式病（TK-0877）；传染病流行有传染源、传播途径、易感人群三个环节（TK-0903）。",
+   "id": "PD-0034",
+   "source": "TK-0877",
+   "statement": "心脑血管病、糖尿病、癌症号称人类健康大杀手，又被称为传染病。",
+   "subchapter": "健康与健康行为",
+   "subject": "体育保健学",
+   "wrong_from": "TK-0903"
+  },
+  {
+   "answer": true,
+   "explanation": "七大营养素为蛋白质、脂类、碳水化合物、水、膳食纤维、维生素、无机盐（TK-0875）。",
+   "id": "PD-0035",
+   "source": "TK-0875",
+   "statement": "七大营养素指的是蛋白质、脂类、碳水化合物、水、膳食纤维、维生素、无机盐。",
+   "subchapter": "营养与合理膳食",
+   "subject": "体育保健学",
+   "wrong_from": ""
+  },
+  {
+   "answer": false,
+   "explanation": "错。营养素一般分为六大类（蛋白质、糖、脂肪、维生素、无机盐和水），不包括膳食纤维（TK-0886）；包括膳食纤维的是七大营养素（TK-0875）。",
+   "id": "PD-0036",
+   "source": "TK-0886",
+   "statement": "营养素一般分为七大类，即蛋白质、糖、脂肪、维生素、无机盐、水和膳食纤维。",
+   "subchapter": "营养与合理膳食",
+   "subject": "体育保健学",
+   "wrong_from": "TK-0875"
+  },
+  {
+   "answer": true,
+   "explanation": "运动处方一般包括运动项目、运动次数、运动强度、运动时间、注意事项五个要素（TK-0874）。",
+   "id": "PD-0037",
+   "source": "TK-0874",
+   "statement": "运动处方一般包括五个要素，即运动项目、运动次数、运动强度、运动时间和注意事项。",
+   "subchapter": "医务监督与分组",
+   "subject": "体育保健学",
+   "wrong_from": ""
+  },
+  {
+   "answer": false,
+   "explanation": "错。锻炼计划构成的要素是运动强度、运动频率、运动形式、锻炼时间（TK-0880）；运动项目是运动处方五要素之一（TK-0874）。",
+   "id": "PD-0038",
+   "source": "TK-0880",
+   "statement": "科学合理的锻炼计划构成的要素有运动强度、运动频率、运动形式和运动项目。",
+   "subchapter": "医务监督与分组",
+   "subject": "体育保健学",
+   "wrong_from": "TK-0874"
+  },
+  {
+   "answer": true,
+   "explanation": "骨折的原因有直接暴力、传达暴力、牵拉暴力、积累性暴力（TK-0900）。",
+   "id": "PD-0039",
+   "source": "TK-0900",
+   "statement": "骨折的原因有直接暴力、传达暴力、牵拉暴力、积累性暴力。",
+   "subchapter": "运动损伤与预防",
+   "subject": "体育保健学",
+   "wrong_from": ""
+  },
+  {
+   "answer": false,
+   "explanation": "错。皮肤或黏膜完整、无裂口与外界相通是闭合性损伤（zg-92）；开放性软组织损伤是皮肤或黏膜破裂、伤口与外界相通（TK-0913）。",
+   "id": "PD-0040",
+   "source": "TK-0913",
+   "statement": "开放性软组织损伤是指受伤部位皮肤或黏膜完整、无裂口与外界相通。",
+   "subchapter": "运动损伤与预防",
+   "subject": "体育保健学",
+   "wrong_from": "zg-92"
+  },
+  {
+   "answer": true,
+   "explanation": "疾跑后突然停止引起的晕厥称重力性休克（TK-0896）。",
+   "id": "PD-0041",
+   "source": "TK-0896",
+   "statement": "疾跑后突然停止而引起的晕厥称为重力性休克。",
+   "subchapter": "运动性病症",
+   "subject": "体育保健学",
+   "wrong_from": ""
+  },
+  {
+   "answer": false,
+   "explanation": "错。长时间站立不动或久蹲后突然起立引起的晕厥是直立性低血压（TK-0908）；重力性休克是疾跑后突然停止引起的晕厥（TK-0906）。",
+   "id": "PD-0042",
+   "source": "TK-0906",
+   "statement": "长时间站立不动或久蹲后突然起立引起的晕厥称为重力性休克。",
+   "subchapter": "运动性病症",
+   "subject": "体育保健学",
+   "wrong_from": "TK-0908"
+  },
+  {
+   "answer": true,
+   "explanation": "现场心肺复苏ABC三步是开放气道、人工呼吸、胸外心脏按压（TK-0878）。",
+   "id": "PD-0043",
+   "source": "TK-0878",
+   "statement": "现场心肺复苏术主要分为三个步骤（简称ABC），即开放气道、人工呼吸、胸外心脏按压。",
+   "subchapter": "急救",
+   "subject": "体育保健学",
+   "wrong_from": ""
+  },
+  {
+   "answer": false,
+   "explanation": "错。环形包扎法适用于粗细均匀的部位，螺旋形包扎法适用于粗细相差不大的部位（TK-0897、t6）。",
+   "id": "PD-0044",
+   "source": "TK-0897",
+   "statement": "环形包扎法适用于肢体粗细相差不大的部位，螺旋形包扎法适用于肢体粗细均匀的部位。",
+   "subchapter": "急救",
+   "subject": "体育保健学",
+   "wrong_from": "t6"
+  },
+  {
+   "answer": true,
+   "explanation": "按摩是良性刺激，对神经系统可起到兴奋和抑制作用（TK-0901）。",
+   "id": "PD-0045",
+   "source": "TK-0901",
+   "statement": "按摩是一种良性刺激，对神经系统可起到兴奋和抑制作用。",
+   "subchapter": "环境恢复与养生",
+   "subject": "体育保健学",
+   "wrong_from": ""
+  },
+  {
+   "answer": false,
+   "explanation": "错。应用比人体温度高的物理因子的是温热疗法（TK-0916）；冷冻疗法应用的是比人体温度低的物理因子（TK-0917）。",
+   "id": "PD-0046",
+   "source": "TK-0917",
+   "statement": "冷冻疗法是应用比人体温度高的物理因子刺激治疗伤病的方法。",
+   "subchapter": "环境恢复与养生",
+   "subject": "体育保健学",
+   "wrong_from": "TK-0916"
+  },
+  {
+   "id": "PD-0047",
+   "subject": "田径运动",
+   "subchapter": "概述与教学",
+   "statement": "把以高度和距离长度计算成绩的跳跃、投掷项目叫田赛。",
+   "answer": true,
+   "explanation": "田赛就是以高度和距离长度计算成绩的跳跃、投掷项目（TK-0107；TK-0069 也说以远度和高度计算成绩的跳跃、投掷项目叫田赛）。",
+   "source": "TK-0107",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0048",
+   "subject": "田径运动",
+   "subchapter": "概述与教学",
+   "statement": "人们通常把身体素质分为力量、速度、耐力、灵敏和基本活动能力等五大素质。",
+   "answer": false,
+   "explanation": "五大身体素质是力量、速度、耐力、灵敏、柔韧（TK-0091）；基本活动能力是体能的组成部分之一，体能包括身体素质、基本活动能力、生理功能（TK-0032），不是五大素质之一。",
+   "source": "TK-0091",
+   "wrong_from": "TK-0032"
+  },
+  {
+   "id": "PD-0049",
+   "subject": "田径运动",
+   "subchapter": "短跑与起跑",
+   "statement": "影响跑速的主要因素是步幅和步频。",
+   "answer": true,
+   "explanation": "TK-0007：影响跑速的主要因素是步幅和步频；TK-0033 也说跑步速度的快慢取决于步频、步长。",
+   "source": "TK-0007",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0050",
+   "subject": "田径运动",
+   "subchapter": "短跑与起跑",
+   "statement": "在田径比赛中，400米（含）以下所有的竞赛项目都必须采用站立式起跑。",
+   "answer": false,
+   "explanation": "400米（含）以下所有的竞赛项目必须采用蹲踞式起跑（TK-0004）；站立式起跑是另一种起跑方式，站立式起跑时应有力腿在后（TK-0078）。",
+   "source": "TK-0004",
+   "wrong_from": "TK-0078"
+  },
+  {
+   "id": "PD-0051",
+   "subject": "田径运动",
+   "subchapter": "中长跑与竞走",
+   "statement": "竞走是单脚支撑和双脚支撑交替进行的周期性运动。",
+   "answer": true,
+   "explanation": "TK-0026：竞走是单脚支撑和双脚支撑交替进行的周期性运动。",
+   "source": "TK-0026",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0052",
+   "subject": "田径运动",
+   "subchapter": "中长跑与竞走",
+   "statement": "耐久跑途中跑要求跑的节奏与呼吸的节奏相配合，影响跑速的主要因素是步频、步幅和心肺功能。",
+   "answer": false,
+   "explanation": "按 TK-0044，影响跑速的主要因素是步频、步幅和速度耐力三项；心肺功能是耐久跑锻炼能够提高的身体机能（TK-0151：耐久跑可以发展学生耐力素质，提高心肺功能），不在该题所列的影响跑速的因素之中。",
+   "source": "TK-0044",
+   "wrong_from": "TK-0151"
+  },
+  {
+   "id": "PD-0053",
+   "subject": "田径运动",
+   "subchapter": "接力跑与跨栏跑",
+   "statement": "接力跑传接棒的方法有上挑式、下压式和立棒式三种。",
+   "answer": true,
+   "explanation": "TK-0009：接力跑传接棒的方法有上挑式、下压式和立棒式三种；TK-0094 也说传接棒方式有上挑式、下压式和立棒式，前面两种是常用的。",
+   "source": "TK-0009",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0054",
+   "subject": "田径运动",
+   "subchapter": "接力跑与跨栏跑",
+   "statement": "110米栏比赛全程共10个栏架，标准栏架高0.840米。",
+   "answer": false,
+   "explanation": "110米栏标准栏架高1.067米（TK-0043）；0.840米是女子100米栏的栏高（TK-0089）。",
+   "source": "TK-0043",
+   "wrong_from": "TK-0089"
+  },
+  {
+   "id": "PD-0055",
+   "subject": "田径运动",
+   "subchapter": "跳跃类",
+   "statement": "行进间跳远的四个技术环节是助跑、起跳、腾空、落地。",
+   "answer": true,
+   "explanation": "TK-0011：行进间跳远的四个技术环节是助跑、起跳、腾空、落地；TK-0051、TK-0073 说法相同。",
+   "source": "TK-0011",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0056",
+   "subject": "田径运动",
+   "subchapter": "跳跃类",
+   "statement": "跳远腾空动作有跨越式、俯卧式、背越式三种。",
+   "answer": false,
+   "explanation": "跳远腾空动作有蹲踞式、挺身式、走步式三种（TK-0029）；跨越式、俯卧式、背越式是跳高的过杆姿势（TK-0071）。",
+   "source": "TK-0029",
+   "wrong_from": "TK-0071"
+  },
+  {
+   "id": "PD-0057",
+   "subject": "田径运动",
+   "subchapter": "投掷类",
+   "statement": "推铅球技术的重点是最后用力，其成绩主要取决于推铅球时出手的角度和出手时的初速度。",
+   "answer": true,
+   "explanation": "TK-0055：推铅球技术的重点是最后用力，其成绩主要取决于推铅球时出手的角度和出手时的初速度。",
+   "source": "TK-0055",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0058",
+   "subject": "田径运动",
+   "subchapter": "投掷类",
+   "statement": "铅球投掷圈内沿直径为2.135米，有效落地区角度为29度。",
+   "answer": false,
+   "explanation": "铅球有效落地区角度为34.92度（TK-0008）；29度是标枪的落地区角度（TK-0062：铅球34.92度，铁饼34.92度，标枪29度）。",
+   "source": "TK-0008",
+   "wrong_from": "TK-0062"
+  },
+  {
+   "id": "PD-0059",
+   "subject": "田径运动",
+   "subchapter": "全能项目",
+   "statement": "男子十项全能第一天按100米、跳远、推铅球、跳高、400米的顺序进行，第二天按110米栏、掷铁饼、撑杆跳高、掷标枪、1500米的顺序进行。",
+   "answer": true,
+   "explanation": "TK-0001：男子十项全能第1天按100米、跳远、推铅球、跳高和400米的顺序进行；第2天按110米栏、掷铁饼、撑杆跳高、掷标枪和1500米的顺序进行。",
+   "source": "TK-0001",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0060",
+   "subject": "田径运动",
+   "subchapter": "全能项目",
+   "statement": "女子七项全能第二天按跳远、标枪和1500米的顺序进行。",
+   "answer": false,
+   "explanation": "女子七项全能第二天按跳远、标枪和800米的顺序进行（TK-0002）；1500米是男子十项全能第二天的项目（TK-0001）。",
+   "source": "TK-0002",
+   "wrong_from": "TK-0001"
+  },
+  {
+   "id": "PD-0061",
+   "subject": "田径运动",
+   "subchapter": "竞赛组织与规则",
+   "statement": "跳远、三级跳远和投掷项目的比赛，参加比赛的运动员超过8名时，每人可先试跳3次，成绩最好的前8名运动员再试跳3次。",
+   "answer": true,
+   "explanation": "TK-0105：跳远、三级跳远和投掷项目的比赛，参加比赛的运动员超过8名时，每人可先试跳3次，成绩最好的前8名运动员再试跳3次。",
+   "source": "TK-0105",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0062",
+   "subject": "田径运动",
+   "subchapter": "竞赛组织与规则",
+   "statement": "田径比赛中参加田赛的人数过多，通常需经过及格赛，前8名进入后面的决赛。",
+   "answer": false,
+   "explanation": "田赛人数过多时需经过及格赛，前12名进入后面的决赛（TK-0047）；前8名再试跳3次说的是远度项目前三轮后进入后三轮的规则（TK-0105），不是及格赛进决赛的名额。",
+   "source": "TK-0047",
+   "wrong_from": "TK-0105"
+  },
+  {
+   "id": "PD-0063",
+   "subject": "足球运动",
+   "subchapter": "概述与历史",
+   "statement": "足球起源于中国古代的蹴鞠，中国淄博临淄是足球最早的发源地。",
+   "answer": true,
+   "explanation": "TK-0184：2004年2月4日国际足联宣布足球起源于中国古代的蹴鞠，中国淄博临淄是足球最早的发源地；TK-0214 也说足球起源于淄博。",
+   "source": "TK-0184",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0064",
+   "subject": "足球运动",
+   "subchapter": "概述与历史",
+   "statement": "现代足球的诞生日是1857年10月26日。",
+   "answer": false,
+   "explanation": "现代足球的诞生日是1863年10月26日（TK-0217）；1857年是英国成立第一个足球俱乐部谢菲尔德足球俱乐部的年份（TK-0219）。",
+   "source": "TK-0217",
+   "wrong_from": "TK-0219"
+  },
+  {
+   "id": "PD-0065",
+   "subject": "足球运动",
+   "subchapter": "踢球技术",
+   "statement": "足球踢球质量的好坏由多方面因素决定，影响踢球的主要因素是踢球腿的摆动和摆速。",
+   "answer": true,
+   "explanation": "TK-0241：足球踢球质量的好坏是由多方面因素决定的，而影响踢球主要因素是踢球腿的摆动和摆速。",
+   "source": "TK-0241",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0066",
+   "subject": "足球运动",
+   "subchapter": "踢球技术",
+   "statement": "贝克汉姆定位球技术精湛，'贝氏弧线'是用脚背正面踢球技术踢出的。",
+   "answer": false,
+   "explanation": "'贝氏弧线'是用脚背内侧踢球技术（TK-0237）；脚背正面踢球是踢定位球时采用直线助跑的那种踢法（TK-0235）。",
+   "source": "TK-0237",
+   "wrong_from": "TK-0235"
+  },
+  {
+   "id": "PD-0067",
+   "subject": "足球运动",
+   "subchapter": "运球与停球技术",
+   "statement": "足球脚内侧接地滚球技术要求膝、踝关节旋外，脚趾稍翘。",
+   "answer": true,
+   "explanation": "TK-0244：足球脚内侧接地滚球技术要求膝、踝关节旋外，脚趾稍翘。",
+   "source": "TK-0244",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0068",
+   "subject": "足球运动",
+   "subchapter": "运球与停球技术",
+   "statement": "足球运动中，使用最多的运球方法是脚背正面运球。",
+   "answer": false,
+   "explanation": "足球运动中使用最多的运球方法是脚背内侧运球（TK-0232）；脚背正面运球是另一种运球技术（zg-182 脚背正面运球的动作要领），不是使用最多的那种。",
+   "source": "TK-0232",
+   "wrong_from": "zg-182"
+  },
+  {
+   "id": "PD-0069",
+   "subject": "足球运动",
+   "subchapter": "顶球与守门技术",
+   "statement": "足球守门员准备姿势是两脚平行站立，上体略前倾，两脚自然屈蹲，脚跟稍提。",
+   "answer": true,
+   "explanation": "TK-0248：足球运动员守门员准备姿势的动作是两脚平行站立，上体略前倾，两脚自然屈蹲，脚跟稍提。",
+   "source": "TK-0248",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0070",
+   "subject": "足球运动",
+   "subchapter": "顶球与守门技术",
+   "statement": "足球原地正面头顶球力量的主要来源是脚跟。",
+   "answer": false,
+   "explanation": "足球原地正面头顶球力量的主要来源是身体摆动（TK-0246）；脚跟是守门员准备姿势中稍提的部位（TK-0248），不是头顶球的力量来源。",
+   "source": "TK-0246",
+   "wrong_from": "TK-0248"
+  },
+  {
+   "id": "PD-0071",
+   "subject": "足球运动",
+   "subchapter": "战术配合",
+   "statement": "足球运动中，在合法动作范围内利用身体部位或动作致使对方失去控球能力并取代控制权，称为抢球。",
+   "answer": true,
+   "explanation": "TK-0247：足球运动中，在合法动作范围内利用身体部位或动作致使对方失去控球能力并取代控制权，称为抢球。",
+   "source": "TK-0247",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0072",
+   "subject": "足球运动",
+   "subchapter": "战术配合",
+   "statement": "抢球属于足球锋卫队员的无球技术。",
+   "answer": false,
+   "explanation": "属于足球锋卫队员无球技术的是急停（TK-0243）；抢球是致使对方失去控球能力并取代控制权的技术（TK-0247），不是无球技术。",
+   "source": "TK-0243",
+   "wrong_from": "TK-0247"
+  },
+  {
+   "id": "PD-0073",
+   "subject": "足球运动",
+   "subchapter": "规则与裁判",
+   "statement": "足球球门宽7.32米、高2.44米，点球点距球门线11米。",
+   "answer": true,
+   "explanation": "TK-0207：足球门线长7.32米，高2.44米，足球点球点距球门11米；TK-0224 也说球门宽度是7.32米，TK-0222 说罚点球的距离是11米。",
+   "source": "TK-0207",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0074",
+   "subject": "足球运动",
+   "subchapter": "规则与裁判",
+   "statement": "当攻方在守方罚球区附近踢任意球时，守方人墙的合法距离应为11米。",
+   "answer": false,
+   "explanation": "守方人墙的合法距离应为9.15米（TK-0195）；11米是点球点距球门的距离（TK-0207）。",
+   "source": "TK-0195",
+   "wrong_from": "TK-0207"
+  },
+  {
+   "id": "PD-0075",
+   "subject": "篮球运动",
+   "subchapter": "概述与历史",
+   "statement": "篮球运动是在1891年由美国马萨诸塞州斯普林菲尔德市青年训练学校体育教师詹姆斯·奈史密斯博士创造的。",
+   "answer": true,
+   "explanation": "TK-0304：篮球运动是在1891年由美国马萨诸塞州斯普林菲尔德市青年训练学校体育教师詹姆斯·奈史密斯博士所创造的。",
+   "source": "TK-0304",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0076",
+   "subject": "篮球运动",
+   "subchapter": "概述与历史",
+   "statement": "篮球运动发展可分为七个时期。",
+   "answer": false,
+   "explanation": "篮球运动发展可分为五个时期（TK-0312）；'七'出自 NBA 总决赛采用七局四胜制（TK-0310），不是篮球运动发展的时期数。",
+   "source": "TK-0312",
+   "wrong_from": "TK-0310"
+  },
+  {
+   "id": "PD-0077",
+   "subject": "篮球运动",
+   "subchapter": "移动与传接球技术",
+   "statement": "篮球抢篮板球是由抢位、起跳抢篮板球、空中抢球动作、获球后的动作等环节组成。",
+   "answer": true,
+   "explanation": "TK-0296：篮球抢篮板球是较为复杂的一项技术，它是由抢位、起跳抢篮板球、空中抢球动作、获球后的动作等几个环节组成。",
+   "source": "TK-0296",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0078",
+   "subject": "篮球运动",
+   "subchapter": "移动与传接球技术",
+   "statement": "侧身跑是队员防守时移动的主要步法，它易于保持身体平衡，可向任何方向移动。",
+   "answer": false,
+   "explanation": "队员防守时移动的主要步法是滑步（TK-0328）；侧身跑是比赛中常见的跑动方式之一（TK-0286：侧身跑、变向跑、变速跑），不是防守移动的主要步法。",
+   "source": "TK-0328",
+   "wrong_from": "TK-0286"
+  },
+  {
+   "id": "PD-0079",
+   "subject": "篮球运动",
+   "subchapter": "投篮技术",
+   "statement": "单手肩上投篮时，最用力的拨球指是中指和食指。",
+   "answer": true,
+   "explanation": "TK-0313：单手肩上投篮时，最用力的拨球指是中指、食指。",
+   "source": "TK-0313",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0080",
+   "subject": "篮球运动",
+   "subchapter": "投篮技术",
+   "statement": "原地单手肩上投篮出手后，球飞行中的旋转是前旋转。",
+   "answer": false,
+   "explanation": "原地单手肩上投篮出手后，球飞行中的旋转是后旋转（TK-0321；TK-0314 也说出手应使球向后方向旋转）；前旋转是 TK-0314 的干扰选项方向，不是正确方向。",
+   "source": "TK-0321",
+   "wrong_from": "TK-0314"
+  },
+  {
+   "id": "PD-0081",
+   "subject": "篮球运动",
+   "subchapter": "运球与突破技术",
+   "statement": "篮球持球队员运用脚步动作和运球技术超越对手的一项攻击性很强的技术是持球突破技术。",
+   "answer": true,
+   "explanation": "TK-0327：篮球持球队员运用脚步动作和运球技术超越对手的一项攻击性很强的技术是持球突破技术。",
+   "source": "TK-0327",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0082",
+   "subject": "篮球运动",
+   "subchapter": "运球与突破技术",
+   "statement": "当对手堵截运球前进路线时，突然换手运球向左或向右改变运球方向，借以摆脱防守，这种运球方法是背后运球。",
+   "answer": false,
+   "explanation": "这种运球方法是体前变向换手运球（TK-0289）；背后运球是另一种运球方法（TK-0325：背后运球时上体稍向后倾，用前臂拨球变向），不是这里说的换手变向。",
+   "source": "TK-0289",
+   "wrong_from": "TK-0325"
+  },
+  {
+   "id": "PD-0083",
+   "subject": "篮球运动",
+   "subchapter": "战术配合",
+   "statement": "篮球快攻推进到前场形成二攻一守局面时，利用快速传球摆脱防守，创造投篮机会。",
+   "answer": true,
+   "explanation": "TK-0284：篮球快攻推进到前场形成二攻一守局面，利用快速传球，摆脱防守，创造投篮机会。",
+   "source": "TK-0284",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0084",
+   "subject": "篮球运动",
+   "subchapter": "战术配合",
+   "statement": "篮球比赛中发动快攻成功率最高的是抢获后场篮板球后。",
+   "answer": false,
+   "explanation": "发动快攻成功率最高的是抢断球后（TK-0337）；抢获后场篮板球后是发动快攻机会最多的情况（TK-0339），机会最多不等于成功率最高。",
+   "source": "TK-0337",
+   "wrong_from": "TK-0339"
+  },
+  {
+   "id": "PD-0085",
+   "subject": "篮球运动",
+   "subchapter": "规则与裁判",
+   "statement": "标准篮球场长28米、宽15米，篮圈上沿高3.05米，中圈直径3.6米。",
+   "answer": true,
+   "explanation": "TK-0274：标准篮球场长28米，宽15米，篮圈上沿高3.05米，场中圈直径3.6米；TK-0305、TK-0308 也说篮圈上沿高3.05米、中圈直径3.6米。",
+   "source": "TK-0274",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0086",
+   "subject": "篮球运动",
+   "subchapter": "规则与裁判",
+   "statement": "某队在场上控制活球时，该队必须在8秒内投篮出手，且球必须触及篮圈，否则违例。",
+   "answer": false,
+   "explanation": "控制活球的队必须在24秒内投篮出手，且球必须触及篮圈，否则违例（TK-0352）；8秒是从后场控制球后必须进入前场的时限（TK-0343），不是投篮出手的时限。",
+   "source": "TK-0352",
+   "wrong_from": "TK-0343"
+  },
+  {
+   "id": "PD-0087",
+   "subject": "排球运动",
+   "subchapter": "概述与历史",
+   "statement": "排球基本技术主要有发球、垫球、传球、扣球、拦网五种。",
+   "answer": true,
+   "explanation": "TK-0406：排球基本技术主要有发球、垫球、传球、扣球、拦网等五种。",
+   "source": "TK-0406",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0088",
+   "subject": "排球运动",
+   "subchapter": "概述与历史",
+   "statement": "排球运动于1954年由美国青年会干事威廉摩根发明。",
+   "answer": false,
+   "explanation": "排球运动于1895年由美国麻省好利若城青年会干事威廉摩根发明（TK-0405）；1954年是我国正式成为国际排联会员的年份（TK-0412）。",
+   "source": "TK-0405",
+   "wrong_from": "TK-0412"
+  },
+  {
+   "id": "PD-0089",
+   "subject": "排球运动",
+   "subchapter": "准备姿势与移动",
+   "statement": "排球比赛中，当处于准备姿势时，身体重心应降低并落于前脚掌。",
+   "answer": true,
+   "explanation": "TK-0450：排球比赛中，当处于准备姿势时，身体重心应降低并落于前脚掌。",
+   "source": "TK-0450",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0090",
+   "subject": "排球运动",
+   "subchapter": "发球技术",
+   "statement": "排球正面上手发球教学的难点是抛球和击球。",
+   "answer": true,
+   "explanation": "TK-0418：排球正面上手发球教学的难点是抛球和击球。",
+   "source": "TK-0418",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0091",
+   "subject": "排球运动",
+   "subchapter": "发球技术",
+   "statement": "在正面上手发上旋球时，要用全掌击球的后下部。",
+   "answer": false,
+   "explanation": "正面上手发上旋球时，要用全掌击球的后中下部（TK-0417）；后下部是正面下手发球的击球部位（TK-0458：正面下手发球在腹前以全手掌或握拳击球后下部）。",
+   "source": "TK-0417",
+   "wrong_from": "TK-0458"
+  },
+  {
+   "id": "PD-0092",
+   "subject": "排球运动",
+   "subchapter": "垫球与传球技术",
+   "statement": "排球正面双手垫球的击球平面距离腕关节大约10厘米。",
+   "answer": true,
+   "explanation": "TK-0421：排球正面双手垫球时，两手臂靠拢伸直，用腕关节以上桡骨内侧合成的平面触球，此平面距离腕关节大约10厘米；TK-0373、TK-0392 也说垫球部位是手腕上10厘米左右的平面。",
+   "source": "TK-0421",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0093",
+   "subject": "排球运动",
+   "subchapter": "垫球与传球技术",
+   "statement": "排球最基本的传球技术是背向传球。",
+   "answer": false,
+   "explanation": "排球最基本的传球技术是正向传球（TK-0423）；背向传球只是一般传球技术的四种之一（TK-0408：正传、背传、侧传、跳传），不是最基本的。",
+   "source": "TK-0423",
+   "wrong_from": "TK-0408"
+  },
+  {
+   "id": "PD-0094",
+   "subject": "排球运动",
+   "subchapter": "扣球与拦网技术",
+   "statement": "排球扣球技术教学的正确练习顺序是：助跑起跳、挥臂击球、原地自抛自扣、助跑起跳抛球、完整练习。",
+   "answer": true,
+   "explanation": "TK-0430：排球扣球技术教学组织中，正确的练习顺序是助跑起跳，挥臂击球，原地自抛自扣，助跑起跳抛球，完整练习。",
+   "source": "TK-0430",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0095",
+   "subject": "排球运动",
+   "subchapter": "扣球与拦网技术",
+   "statement": "排球比赛中拦网移动技术中并步移动的特点是移动速度快，制动能力强，控制范围大。",
+   "answer": false,
+   "explanation": "拦网移动技术中，移动速度快、制动能力强、控制范围大的是交叉步移动（TK-0420）；并步移动只是拦网移动的步法之一（zg-205：迅速应用并步、交叉步或跑步移动至拦网位置），没有这些特点。",
+   "source": "TK-0420",
+   "wrong_from": "zg-205"
+  },
+  {
+   "id": "PD-0096",
+   "subject": "排球运动",
+   "subchapter": "战术配合",
+   "statement": "排球进攻战术中，最基本、最方便的是4号位强攻。",
+   "answer": true,
+   "explanation": "TK-0379：排球进攻战术中，最基本、最方便的是4号位强攻。",
+   "source": "TK-0379",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0097",
+   "subject": "排球运动",
+   "subchapter": "战术配合",
+   "statement": "排球进攻战术是由一传、二传和发球三者组成。",
+   "answer": false,
+   "explanation": "排球进攻战术是由一传、二传和扣球三者组成（TK-0386）；发球是排球基本技术之一（TK-0387：传球、发球、垫球和扣吊球等技术），不是进攻战术的组成。",
+   "source": "TK-0386",
+   "wrong_from": "TK-0387"
+  },
+  {
+   "id": "PD-0098",
+   "subject": "排球运动",
+   "subchapter": "规则与裁判",
+   "statement": "排球发球时，在第一裁判员鸣哨后8秒内将球击出，不属于发球犯规。",
+   "answer": true,
+   "explanation": "TK-0428：下列情况不属于发球犯规的是在第一裁判鸣哨8秒内将球击出。",
+   "source": "TK-0428",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0099",
+   "subject": "排球运动",
+   "subchapter": "规则与裁判",
+   "statement": "男子排球网高为2.24米，女子排球网高为2.43米。",
+   "answer": false,
+   "explanation": "男子排球网高为2.43米，女子排球网高为2.24米（TK-0374）；成人女子排球网高2.24米（TK-0446），题干把男女网高写反了。",
+   "source": "TK-0374",
+   "wrong_from": "TK-0446"
+  },
+  {
+   "id": "PD-0100",
+   "subject": "乒羽运动",
+   "subchapter": "乒乓球技术",
+   "statement": "乒乓球发球主要由抛球和挥拍击球两个动作组成。",
+   "answer": true,
+   "explanation": "依据 TK-0664：乒乓球发球由抛球和挥拍击球两个动作组成。",
+   "source": "TK-0664",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0101",
+   "subject": "乒羽运动",
+   "subchapter": "乒乓球技术",
+   "statement": "乒乓球攻球引拍时，肘关节约为80°。",
+   "answer": false,
+   "explanation": "错误。攻球引拍时前臂自然弯曲，肘关节约为120°（TK-0665）；80°是正手攻球时拍面与台面的约成角度（TK-0670），不是肘关节的角度。",
+   "source": "TK-0665",
+   "wrong_from": "TK-0670"
+  },
+  {
+   "id": "PD-0102",
+   "subject": "乒羽运动",
+   "subchapter": "羽毛球技术",
+   "statement": "羽毛球常用步法主要有垫步、交叉步、并步、蹬步、跨步和腾跳步。",
+   "answer": true,
+   "explanation": "依据 TK-0680：羽毛球常用步法为垫步、交叉步、并步、蹬步、跨步、腾跳步。",
+   "source": "TK-0680",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0103",
+   "subject": "乒羽运动",
+   "subchapter": "羽毛球技术",
+   "statement": "羽毛球正手挑球准备时，左脚在前，右脚在后。",
+   "answer": false,
+   "explanation": "错误。正手挑球准备时右脚在前、左脚在后（TK-0684）；左脚在前、右脚在后是正手击高远球的准备姿势（TK-0686）。",
+   "source": "TK-0684",
+   "wrong_from": "TK-0686"
+  },
+  {
+   "id": "PD-0104",
+   "subject": "乒羽运动",
+   "subchapter": "乒乓球规则与赛事",
+   "statement": "乒乓球比赛用球台长2.74米、宽1.525米、高0.76米。",
+   "answer": true,
+   "explanation": "依据 TK-0657：比赛台面长2.74米、宽1.525米、离地面0.76米。",
+   "source": "TK-0657",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0105",
+   "subject": "乒羽运动",
+   "subchapter": "乒乓球规则与赛事",
+   "statement": "乒乓球台上球网高1.525米。",
+   "answer": false,
+   "explanation": "错误。球网高15.25厘米（TK-0662）；1.525米是球台的宽度（TK-0657）。",
+   "source": "TK-0662",
+   "wrong_from": "TK-0657"
+  },
+  {
+   "id": "PD-0106",
+   "subject": "乒羽运动",
+   "subchapter": "羽毛球规则与赛事",
+   "statement": "羽毛球比赛采用三局两胜制。",
+   "answer": true,
+   "explanation": "依据 TK-0676：羽毛球比赛采用三局两胜制。",
+   "source": "TK-0676",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0107",
+   "subject": "乒羽运动",
+   "subchapter": "羽毛球规则与赛事",
+   "statement": "汤姆斯杯是指世界上最高水平的女子羽毛球团体竞赛。",
+   "answer": false,
+   "explanation": "错误。汤姆斯杯是世界上最高水平的男子羽毛球团体竞赛（TK-0675）；女子羽毛球团体锦标赛是尤伯杯（TK-0677）。",
+   "source": "TK-0675",
+   "wrong_from": "TK-0677"
+  },
+  {
+   "id": "PD-0108",
+   "subject": "体操类运动",
+   "subchapter": "队列队形",
+   "statement": "体育课队列练习中的口令通常由动令和预令组成。",
+   "answer": true,
+   "explanation": "依据 TK-0485：队列练习中的口令通常由动令和预令组成。",
+   "source": "TK-0485",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0109",
+   "subject": "体操类运动",
+   "subchapter": "队列队形",
+   "statement": "队列队形练习时，队列的左右两端叫路。",
+   "answer": false,
+   "explanation": "错误。队列的左右两端叫翼（TK-0463）；“路”是指学生前后重叠成一行（TK-0553）。",
+   "source": "TK-0463",
+   "wrong_from": "TK-0553"
+  },
+  {
+   "id": "PD-0110",
+   "subject": "体操类运动",
+   "subchapter": "体操概论",
+   "statement": "现代体操教学方法可分为语言法、直观法、练习法三大类。",
+   "answer": true,
+   "explanation": "依据 TK-0474：现代体操教学方法分为语言法、直观法、练习法三大类。",
+   "source": "TK-0474",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0111",
+   "subject": "体操类运动",
+   "subchapter": "体操概论",
+   "statement": "男子竞技体操六项是自由体操、鞍马、吊环、纵跳马、双杠和高低杠。",
+   "answer": false,
+   "explanation": "错误。男子竞技体操六项是自由体操、鞍马、吊环、纵跳马、双杠、单杠（TK-0477）；高低杠是女子竞技体操项目（TK-0478）。",
+   "source": "TK-0477",
+   "wrong_from": "TK-0478"
+  },
+  {
+   "id": "PD-0112",
+   "subject": "体操类运动",
+   "subchapter": "徒手与轻器械",
+   "statement": "小垫子是技巧前滚翻、仰卧起坐、肩肘倒立练习时必不可少的器材。",
+   "answer": true,
+   "explanation": "依据 TK-0558：小垫子在技巧教学中用于前滚翻、仰卧起坐、肩肘倒立，练习时必不可少的器材。",
+   "source": "TK-0558",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0113",
+   "subject": "体操类运动",
+   "subchapter": "徒手与轻器械",
+   "statement": "实心球练习是徒手体操的主要内容之一。",
+   "answer": false,
+   "explanation": "错误。实心球练习是轻器械体操的主要内容之一（TK-0594）；徒手体操的主要内容是举振、摆、绕等基本动作（TK-0593）。",
+   "source": "TK-0594",
+   "wrong_from": "TK-0593"
+  },
+  {
+   "id": "PD-0114",
+   "subject": "体操类运动",
+   "subchapter": "技巧动作",
+   "statement": "做技巧头手倒立动作时，两手与头的前额上部着垫处应成一个等边三角形。",
+   "answer": true,
+   "explanation": "依据 TK-0461：头手倒立时两手与头的前额上部着垫处应成等边三角形。",
+   "source": "TK-0461",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0115",
+   "subject": "体操类运动",
+   "subchapter": "技巧动作",
+   "statement": "前滚翻分为前滚翻和直腿后滚翻。",
+   "answer": false,
+   "explanation": "错误。前滚翻分为前滚翻和连续前滚翻（TK-0542）；直腿后滚翻是后滚翻的一种（TK-0518）。",
+   "source": "TK-0542",
+   "wrong_from": "TK-0518"
+  },
+  {
+   "id": "PD-0116",
+   "subject": "体操类运动",
+   "subchapter": "器械动作",
+   "statement": "常见的支撑跳跃有山羊分腿腾越、横箱分腿腾越、横箱屈腿腾越等。",
+   "answer": true,
+   "explanation": "依据 TK-0467：常见的支撑跳跃有山羊分腿腾越、横箱分腿腾越、横箱屈腿腾越等。",
+   "source": "TK-0467",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0117",
+   "subject": "体操类运动",
+   "subchapter": "器械动作",
+   "statement": "单杠支撑后回环的动作难点是推手换握。",
+   "answer": false,
+   "explanation": "错误。单杠支撑后回环的动作难点是倒肩压臂腹贴杠（TK-0473）；推手换握是支撑后摆挺身下的动作难点（TK-0533）。",
+   "source": "TK-0473",
+   "wrong_from": "TK-0533"
+  },
+  {
+   "id": "PD-0118",
+   "subject": "体操类运动",
+   "subchapter": "保护与帮助",
+   "statement": "体操中常用的保护方法有接、抱、拦、挡和拨等。",
+   "answer": true,
+   "explanation": "依据 TK-0490：体操中常用的保护方法有接、抱、拦、挡和拨等。",
+   "source": "TK-0490",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0119",
+   "subject": "体操类运动",
+   "subchapter": "保护与帮助",
+   "statement": "练习者做侧手翻时，保护者应站在练习者前侧方的位置进行保护与帮助。",
+   "answer": false,
+   "explanation": "错误。做侧手翻时保护者应站在练习者后侧方（TK-0486）；前侧方是做向前动作时保护者的站位（TK-0489）。",
+   "source": "TK-0486",
+   "wrong_from": "TK-0489"
+  },
+  {
+   "id": "PD-0120",
+   "subject": "体操类运动",
+   "subchapter": "健美操",
+   "statement": "健美操的基本步伐根据人体运动时对地面的冲击力大小，分为无冲击力步伐、低冲击力步伐和高冲击力步伐。",
+   "answer": true,
+   "explanation": "依据 TK-0466：健美操基本步伐按对地面冲击力大小分为无冲击力、低冲击力、高冲击力步伐。",
+   "source": "TK-0466",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0121",
+   "subject": "体操类运动",
+   "subchapter": "健美操",
+   "statement": "构成跳舞蹈的三大要素是动作、节奏和节拍。",
+   "answer": false,
+   "explanation": "错误。构成跳舞蹈的三大要素是动作、节奏和表情（TK-0482）；节拍是华尔兹基本舞步音乐节奏的说法（3/4节拍，TK-0479）。",
+   "source": "TK-0482",
+   "wrong_from": "TK-0479"
+  },
+  {
+   "id": "PD-0122",
+   "subject": "武术运动",
+   "subchapter": "基本功",
+   "statement": "武术腿功练习包括压腿、劈腿、踢腿和搬腿，主要发展腿部的柔韧性、灵活性和力量等素质。",
+   "answer": true,
+   "explanation": "依据 TK-0622：腿功练习包括压腿、劈腿、踢腿和搬腿，主要发展腿部柔韧性、灵活性和力量等素质。",
+   "source": "TK-0622",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0123",
+   "subject": "武术运动",
+   "subchapter": "基本功",
+   "statement": "武术的五种步型是弓、马、仆、虚、击步。",
+   "answer": false,
+   "explanation": "错误。武术的五种步型是弓、马、仆、虚、歇步（TK-0628）；击步是步法练习的一种（TK-0619），不是步型。",
+   "source": "TK-0628",
+   "wrong_from": "TK-0619"
+  },
+  {
+   "id": "PD-0124",
+   "subject": "武术运动",
+   "subchapter": "武术礼仪与武德",
+   "statement": "传统武德的主要内容表现为仁、义、礼、智、勇等方面。",
+   "answer": true,
+   "explanation": "依据 TK-0609：传统武德的主要内容表现为仁、义、礼、智、勇等方面。",
+   "source": "TK-0609",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0125",
+   "subject": "武术运动",
+   "subchapter": "套路",
+   "statement": "武术对练一般是以踢、打、摔、拿为主要技击手法。",
+   "answer": true,
+   "explanation": "依据 TK-0603：武术对练一般以踢、打、摔、拿为主要技击手法。",
+   "source": "TK-0603",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0126",
+   "subject": "武术运动",
+   "subchapter": "套路",
+   "statement": "太极拳的主要步法有上步、退步和摆扣。",
+   "answer": false,
+   "explanation": "错误。太极拳的主要步法有上步、退步和进步（TK-0610）；摆扣步是八卦掌的主要步法（TK-0635）。",
+   "source": "TK-0610",
+   "wrong_from": "TK-0635"
+  },
+  {
+   "id": "PD-0127",
+   "subject": "武术运动",
+   "subchapter": "武术概论与竞赛",
+   "statement": "武术器械可以分为长器械、短器械、双器械和软器械四种。",
+   "answer": true,
+   "explanation": "依据 TK-0611：武术器械分为长器械、短器械、双器械和软器械四种。",
+   "source": "TK-0611",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0128",
+   "subject": "武术运动",
+   "subchapter": "武术概论与竞赛",
+   "statement": "武术的竞赛类型可分为个人赛、团体赛、青少年组三种。",
+   "answer": false,
+   "explanation": "错误。武术的竞赛类型分为个人赛、团体赛、个人及团体赛三种（TK-0606）；青少年组是按年龄划分的竞赛组别（TK-0613），不是竞赛类型。",
+   "source": "TK-0606",
+   "wrong_from": "TK-0613"
+  },
+  {
+   "id": "PD-0129",
+   "subject": "游泳运动（仅填空）",
+   "subchapter": "自由泳与仰泳",
+   "statement": "游泳时正确的呼吸方法是鼻呼嘴吸。",
+   "answer": true,
+   "explanation": "依据 TK-0708：游泳时正确的呼吸方法是鼻呼嘴吸。",
+   "source": "TK-0708",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0130",
+   "subject": "游泳运动（仅填空）",
+   "subchapter": "自由泳与仰泳",
+   "statement": "新中国成立以后，吴传玉首次在国际比赛中夺得男子100米自由泳金牌。",
+   "answer": false,
+   "explanation": "错误。吴传玉首次在国际比赛中夺得的是男子100米仰泳金牌（TK-0692）；自由泳是游泳比赛中游速最快的泳姿（TK-0707），不是吴传玉夺金的项目。",
+   "source": "TK-0692",
+   "wrong_from": "TK-0707"
+  },
+  {
+   "id": "PD-0131",
+   "subject": "游泳运动（仅填空）",
+   "subchapter": "混合泳与竞赛",
+   "statement": "混合泳接力必须按照仰泳、蛙泳、蝶泳、自由泳的顺序进行比赛。",
+   "answer": true,
+   "explanation": "依据 TK-0697：混合泳接力按仰泳、蛙泳、蝶泳、自由泳的顺序进行。",
+   "source": "TK-0697",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0132",
+   "subject": "游泳运动（仅填空）",
+   "subchapter": "混合泳与竞赛",
+   "statement": "个人混合泳比赛中四种泳姿的顺序依次为仰泳、蛙泳、蝶泳、自由泳。",
+   "answer": false,
+   "explanation": "错误。个人混合泳的顺序是蝶泳、仰泳、蛙泳、自由泳（TK-0693）；仰泳、蛙泳、蝶泳、自由泳是混合泳接力的顺序（TK-0697）。",
+   "source": "TK-0693",
+   "wrong_from": "TK-0697"
+  },
+  {
+   "id": "PD-0133",
+   "subject": "游泳运动（仅填空）",
+   "subchapter": "蛙泳技术",
+   "statement": "蛙泳吸气的时机是双手内收于胸前颌下时。",
+   "answer": true,
+   "explanation": "依据 TK-0705：蛙泳吸气的时机是双手内收于胸前颌下时。",
+   "source": "TK-0705",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0134",
+   "subject": "游泳运动（仅填空）",
+   "subchapter": "蛙泳技术",
+   "statement": "蛙泳腿部动作的重点在收腿、翻脚、蹬夹水三个环节。",
+   "answer": false,
+   "explanation": "错误。蛙泳腿部动作重点在收腿、外翻、蹬夹、滑行四个环节（TK-0694）；收腿、翻脚、蹬夹水是蛙泳腿部技术的三个动作阶段（TK-0712），不是四个环节。",
+   "source": "TK-0694",
+   "wrong_from": "TK-0712"
+  },
+  {
+   "id": "PD-0135",
+   "subject": "游泳运动（仅填空）",
+   "subchapter": "救生与安全",
+   "statement": "一般水上救护分为直接救护、间接救护、自我救护三种。",
+   "answer": true,
+   "explanation": "依据 TK-0710：一般水上救护分为直接救护、间接救护、自我救护三种。",
+   "source": "TK-0710",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0136",
+   "subject": "游泳运动（仅填空）",
+   "subchapter": "救生与安全",
+   "statement": "间接救护常用的工具有救生圈、竹竿、水中解脱、木板等。",
+   "answer": false,
+   "explanation": "错误。间接救护常用的工具是救生圈、竹竿、绳子、木板（TK-0700）；水中解脱是直接救护的一个过程（TK-0699），不是救护工具。",
+   "source": "TK-0700",
+   "wrong_from": "TK-0699"
+  },
+  {
+   "id": "PD-0137",
+   "subject": "体育概论",
+   "subchapter": "体育功能",
+   "statement": "体育的健身功能包括提高人体心血管系统机能水平、调适和保持心理健康、提高呼吸系统机能水平、促进骨骼和肌肉生长发育、延年益寿提高生活质量。",
+   "answer": true,
+   "explanation": "zg-279 体育的健身功能共5点：提高人体心血管系统机能水平、调适和保持心理健康、提高呼吸系统机能水平、促进骨骼和肌肉生长发育、延年益寿，提高生活质量，陈述与原文一致。",
+   "source": "zg-279",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0138",
+   "subject": "体育概论",
+   "subchapter": "体育文化",
+   "statement": "西方体育文化的基本特征包括注重伦理与道德、注重和谐与统一、注重实际与稳定、注重理性与人文教养。",
+   "answer": false,
+   "explanation": "注重伦理与道德、注重和谐与统一、注重实际与稳定、注重理性与人文教养是中国传统体育文化的基本特征（zg-281）；西方体育文化的基本特征是强调以人为中心、与宗教的关系密切、以个人为社会本位、多元的文化价值观（zg-282）。",
+   "source": "zg-282",
+   "wrong_from": "zg-281"
+  },
+  {
+   "id": "PD-0139",
+   "subject": "体育概论",
+   "subchapter": "体育发展与趋势",
+   "statement": "当代体育运动的发展呈现出大众化和全球化的趋势。",
+   "answer": true,
+   "explanation": "zg-287：受科技进步、物质丰富、大众教育普及、全球化加速这四大趋势的影响，体育运动的发展呈现出大众化和全球化的趋势。",
+   "source": "zg-287",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0140",
+   "subject": "学校体育学",
+   "subchapter": "目标与发展",
+   "statement": "我国现阶段学校体育的发展趋势之一是坚持“健康第一”的指导思想，促进学生健康成长。",
+   "answer": true,
+   "explanation": "zg-288 简述我国现阶段学校体育的发展趋势第1点即坚持“健康第一”的指导思想，促进学生健康成长。",
+   "source": "zg-288",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0141",
+   "subject": "学校体育学",
+   "subchapter": "目标与发展",
+   "statement": "1965年，法国教育家保罗·朗格朗在联合国教科文组织会议上提出了“终身体育”的倡议。",
+   "answer": false,
+   "explanation": "1965年保罗·朗格朗提出的是“终身教育”的倡议（TK-0962）；“终身体育”是我国现阶段学校体育的发展趋势之一（zg-288），不是朗格朗1965年提出的倡议。",
+   "source": "TK-0962",
+   "wrong_from": "zg-288"
+  },
+  {
+   "id": "PD-0142",
+   "subject": "学校体育学",
+   "subchapter": "学校体育作用",
+   "statement": "学校体育的本质功能是育人，具体包括教育功能、健身功能和娱乐功能三个方面。",
+   "answer": true,
+   "explanation": "TK-0951：学校体育的本质功能是育人，具体又包括教育功能、健身功能和娱乐功能三个方面。",
+   "source": "TK-0951",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0143",
+   "subject": "学校体育学",
+   "subchapter": "学校体育作用",
+   "statement": "体育运动的两大特性是健身性和娱乐性。",
+   "answer": false,
+   "explanation": "TK-0975：体育运动的两大特性是健身性和教育性；娱乐性是学校体育本质功能（育人）所包括的三个方面之一（教育功能、健身功能、娱乐功能，TK-0951），不是体育运动的两大特性之一。",
+   "source": "TK-0975",
+   "wrong_from": "TK-0951"
+  },
+  {
+   "id": "PD-0144",
+   "subject": "学校体育学",
+   "subchapter": "体育课教学",
+   "statement": "传统体育教学提倡“三基教学”，它们是基本知识、基本技术、基本技能。",
+   "answer": true,
+   "explanation": "TK-0974：传统体育教学提倡“三基教学”，它们是基本知识、基本技术、基本技能。",
+   "source": "TK-0974",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0145",
+   "subject": "学校体育学",
+   "subchapter": "体育课教学",
+   "statement": "体育教学系统的基本构成要素是体育教师、学生、体育教材和教学环境。",
+   "answer": false,
+   "explanation": "TK-0965：体育教学系统的基本构成要素是体育教师、学生、体育教材三个基本要素；教学环境属于体育教学系统的过程要素（TK-0972：过程要素包括教学目标、教学内容、人际关系、教学方法手段、教学环境和教学反馈），不是基本构成要素。",
+   "source": "TK-0965",
+   "wrong_from": "TK-0972"
+  },
+  {
+   "id": "PD-0146",
+   "subject": "学校体育学",
+   "subchapter": "课外体育竞赛",
+   "statement": "《学校体育工作条例》规定，学校每学年至少举行一次以田径项目为主的全校性运动会。",
+   "answer": true,
+   "explanation": "TK-0948：《学校体育工作条例》规定，学校体育竞赛贯彻小型多样、单项分散、基层为主、勤俭节约的原则，学校每学年至少举行一次以田径项目为主的全校性运动会。",
+   "source": "TK-0948",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0147",
+   "subject": "学校体育学",
+   "subchapter": "课外体育竞赛",
+   "statement": "课余体育竞赛的特点包括课余性、群众性、教育性和业余性。",
+   "answer": false,
+   "explanation": "TK-0946：课余体育竞赛的特点包括课余性、群众性、教育性、多样性；业余性是学校课余体育训练的特点（TK-0954：课余体育训练具有业余性、基本性、广泛性的特点），不是课余体育竞赛的特点。",
+   "source": "TK-0946",
+   "wrong_from": "TK-0954"
+  },
+  {
+   "id": "PD-0148",
+   "subject": "学校体育学",
+   "subchapter": "体育教师",
+   "statement": "体育教师的工作特点包括脑力劳动和体力劳动紧密结合、工作对象多活动空间广、工作任务繁重复杂、工作具有社会性。",
+   "answer": true,
+   "explanation": "zg-317 简述体育教师的工作特点：脑力劳动和体力劳动紧密结合；工作对象多，活动空间广；工作任务繁重复杂；工作具有社会性。",
+   "source": "zg-317",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0149",
+   "subject": "学校体育学",
+   "subchapter": "体育教师",
+   "statement": "体育教师职业素养的高低主要取决于其思想素质、知识结构、心理品质和身体素质。",
+   "answer": false,
+   "explanation": "TK-0952：体育教师职业素养的高低主要取决于其思想素质、知识结构、心理品质和能力构成；身体素质是体育教师终身锻炼和进行体育教学、提高运动技术水平、适应社会体育工作的必要条件（TK-0983），不是职业素养的构成要素。",
+   "source": "TK-0952",
+   "wrong_from": "TK-0983"
+  },
+  {
+   "id": "PD-0150",
+   "subject": "学校体育学",
+   "subchapter": "体质健康测试",
+   "statement": "《国家学生体质健康标准》规定，身体形态类中的身高、体重，身体机能类中的肺活量，以及身体素质类中的50米跑、坐位体前屈为各年级学生的共性指标。",
+   "answer": true,
+   "explanation": "TK-0960：《国家学生体质健康标准》规定，身体形态类中的身高、体重，身体机能类中的肺活量，以及身体素质类中的50米跑、坐位体前屈为各年级学生的共性指标。",
+   "source": "TK-0960",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0151",
+   "subject": "学校体育学",
+   "subchapter": "体质健康测试",
+   "statement": "《国家学生体质健康标准》规定，身体形态类中的身高、体重，身体机能类中的肺活量，以及身体素质类中的50米跑、1分钟跳绳为各年级学生的共性指标。",
+   "answer": false,
+   "explanation": "各年级学生共性指标中的身体素质类是50米跑、坐位体前屈（TK-0960）；1分钟跳绳是小学三四年级的评价指标（TK-0944），不是各年级共性指标。",
+   "source": "TK-0960",
+   "wrong_from": "TK-0944"
+  },
+  {
+   "id": "PD-0152",
+   "subject": "学校体育学",
+   "subchapter": "奥运与社会体育",
+   "statement": "奥林匹克的格言是：更快、更高、更强——更团结。",
+   "answer": true,
+   "explanation": "TK-0956：奥林匹克的格言是更快、更高、更强——更团结（2021年7月新版格言）。",
+   "source": "TK-0956",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0153",
+   "subject": "学校体育学",
+   "subchapter": "奥运与社会体育",
+   "statement": "奥林匹克的宗旨可高度概括为“互相了解、友谊、团结和公平竞争”。",
+   "answer": false,
+   "explanation": "TK-0957：奥林匹克的宗旨可高度概括为“和平、友谊、进步”；“互相了解、友谊、团结和公平竞争”是奥林匹克精神（TK-0958），不是宗旨。",
+   "source": "TK-0957",
+   "wrong_from": "TK-0958"
+  },
+  {
+   "id": "PD-0154",
+   "subject": "学校体育学",
+   "subchapter": "历史沿革",
+   "statement": "《学校体育工作条例》于1990年3月12号发布。",
+   "answer": true,
+   "explanation": "TK-0966：《学校体育工作条例》于1990年3月12号发布。",
+   "source": "TK-0966",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0155",
+   "subject": "学校体育学",
+   "subchapter": "历史沿革",
+   "statement": "延安大学体育系于1908年成立，是抗战时期我国革命根据地第一个培养体育专业人才的高等学府。",
+   "answer": false,
+   "explanation": "TK-0986：延安大学体育系于1941年成立，是抗战时期我国革命根据地第一个培养体育专业人才的高等学府；1908年是我国在上海成立第一所体操学校的年份（TK-0949）。",
+   "source": "TK-0986",
+   "wrong_from": "TK-0949"
+  },
+  {
+   "id": "PD-0156",
+   "subject": "体育教学论",
+   "subchapter": "教学特点与过程",
+   "statement": "运动技能的形成通常分为粗略掌握动作阶段、改进与提高动作阶段、巩固与运用自如阶段三个阶段。",
+   "answer": true,
+   "explanation": "zg-327 运动技能形成规律：运动技能的形成要经历一个由不会到会、由不熟练到熟练、由不巩固到巩固的发展过程，分为粗略掌握动作阶段、改进与提高动作阶段、巩固与运用自如阶段。",
+   "source": "zg-327",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0157",
+   "subject": "体育教学论",
+   "subchapter": "目标与内容",
+   "statement": "选择体育教学内容的原则包括与教学目标统一原则、科学性（健身性和安全性）原则、可行性原则、趣味性原则、与社会体育和地区体育特色相结合的原则。",
+   "answer": true,
+   "explanation": "zg-329 简述选择体育教学内容的原则：与教学目标统一原则；科学性（健身性和安全性）原则；可行性原则；趣味性原则；与社会体育和地区体育特色相结合的原则。",
+   "source": "zg-329",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0158",
+   "subject": "体育教学论",
+   "subchapter": "教学原则",
+   "statement": "体育教学的一般性原则包括学生主体性原则、循序渐进原则、区别对待原则、直观性原则；特殊性原则包括身体全面发展原则、合理的运动负荷原则、安全性原则。",
+   "answer": true,
+   "explanation": "zg-330：体育教学原则包括一般性原则和特殊性原则，一般性原则为学生主体性原则、循序渐进原则、区别对待原则、直观性原则，特殊性原则为身体全面发展原则、合理的运动负荷原则、安全性原则。",
+   "source": "zg-330",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0159",
+   "subject": "体育教学论",
+   "subchapter": "教学原则",
+   "statement": "当前中国的基本体育教学原则包括学生主体性原则、循序渐进原则、区别对待原则、直观性原则。",
+   "answer": false,
+   "explanation": "学生主体性原则、循序渐进原则、区别对待原则、直观性原则是体育教学的一般性原则（zg-330）；当前中国的基本体育教学原则是合理安排身体活动量原则、注重体验运动乐趣原则、促进运动技能不断提高原则、提高运动认知和传承运动文化原则、在集体活动中进行集体教育原则、因材施教原则以及安全运动和安全教育原则（zg-331）。",
+   "source": "zg-331",
+   "wrong_from": "zg-330"
+  },
+  {
+   "id": "PD-0160",
+   "subject": "体育教学论",
+   "subchapter": "教学方法",
+   "statement": "示范法是指教师或学生以动作为范例的方式引导学生掌握运动技能的体育教学方法。",
+   "answer": true,
+   "explanation": "zg-342：示范法是指教师或学生以动作为范例的方式引导学生掌握运动技能的体育教学方法。",
+   "source": "zg-342",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0161",
+   "subject": "体育教学论",
+   "subchapter": "教学方法",
+   "statement": "在体育教学中，运用讲解法时应注意明确示范目的、示范要准确生动、示范位置与方向要合理。",
+   "answer": false,
+   "explanation": "明确示范目的、示范要准确生动、示范位置与方向要合理是示范法的注意事项（zg-342）；讲解法运用时应注意明确讲解目的、内容要正确符合学生的接受能力、要生动形象精简扼要、具有启发性、注意讲解的时机与效果（zg-341）。",
+   "source": "zg-341",
+   "wrong_from": "zg-342"
+  },
+  {
+   "id": "PD-0162",
+   "subject": "体育教学论",
+   "subchapter": "学习评价",
+   "statement": "体育学习评价的目的之一是了解学生的体育学习情况与表现以及达到学习目标的程度。",
+   "answer": true,
+   "explanation": "zg-344 体育学习评价的目的第1点：了解学生的体育学习情况与表现以及达到学习目标的程度。",
+   "source": "zg-344",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0163",
+   "subject": "体育教学论",
+   "subchapter": "教学设计与计划",
+   "statement": "体育教学设计的基本流程包括全面分析学生、确定教学目标、精心选择教学内容、体育教学方法的选择、教学策略设计、评价设计方案。",
+   "answer": true,
+   "explanation": "zg-348 简述体育教学设计的基本流程：全面分析学生；确定教学目标；精心选择教学内容；体育教学方法的选择；教学策略设计；评价设计方案。",
+   "source": "zg-348",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0164",
+   "subject": "体育教学论",
+   "subchapter": "教学设计与计划",
+   "statement": "制定单元教学计划的步骤包括确定课时教学目标、安排课的内容组织教法与学练法、合理安排课的各部分时间、预计课的生理负荷和练习密度。",
+   "answer": false,
+   "explanation": "确定课时教学目标、安排课的内容、预计课的生理负荷和练习密度等是制定体育教学实践课计划的步骤（zg-346）；制定单元教学计划的步骤是确定某项教材内容的教学目标、教学重点和要求，根据目标和课次确定每次课的教学目标和要求，根据每次课的目标确定教学重点，选择每次课主要教与学手段，根据全年教学工作计划确定考核方法（zg-345）。",
+   "source": "zg-345",
+   "wrong_from": "zg-346"
+  },
+  {
+   "id": "PD-0165",
+   "subject": "体育教学论",
+   "subchapter": "体育课与教学模式",
+   "statement": "技能掌握式的体育教学模式经常被称为“传统的体育教学模式”，它主要是依据运动技能的形成规律而设计的，是以系统地传授运动技能为主要目的的体育教学过程。",
+   "answer": true,
+   "explanation": "zg-351：技能掌握式的体育教学模式经常被称为“传统的体育教学模式”，这种模式主要受苏联传统教学理论的影响，主要是依据运动技能的形成规律而设计的，是以系统地传授运动技能为主要目的的体育教学过程。",
+   "source": "zg-351",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0166",
+   "subject": "体育游戏",
+   "subchapter": "游戏特点",
+   "statement": "体育游戏具有锻炼身体的价值、趣味性、一定的规则、综合性、教化性等特点，其直接目的不是为了创造物质财富。",
+   "answer": true,
+   "explanation": "zg-352 体育游戏的特点：具有锻炼身体的价值；具有趣味性特点；具有一定的规则；具有综合性特点；具有教化性特点；直接目的不是为了创造物质财富；可采用假设与虚构的方法。",
+   "source": "zg-352",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0167",
+   "subject": "体育游戏",
+   "subchapter": "创编与教学",
+   "statement": "体育游戏的教学原则包括锻炼性原则、趣味性原则、针对性原则、启发性原则、科学性原则、安全性原则与教育性原则。",
+   "answer": false,
+   "explanation": "锻炼性、趣味性、针对性、启发性、科学性、安全性与教育性是体育游戏的创编原则（zg-353）；体育游戏的教学原则是教师主导性原则、教育性原则、锻炼性原则、娱乐性原则、安全性原则（zg-355）。",
+   "source": "zg-355",
+   "wrong_from": "zg-353"
+  },
+  {
+   "id": "PD-0168",
+   "subject": "义务教育阶段课程标准（2022版）",
+   "subchapter": "课程性质与理念",
+   "statement": "义务教育阶段体育与健康课程理念包括坚持“健康第一”、落实“教会、勤练、常赛”、加强课程内容整体设计、注重教学方式改革、重视综合性学习评价、关注学生个体差异。",
+   "answer": true,
+   "explanation": "zg-358 义务教育阶段体育与健康课程理念（2022版）：坚持“健康第一”；落实“教会、勤练、常赛”；加强课程内容整体设计；注重教学方式改革；重视综合性学习评价；关注学生个体差异。",
+   "source": "zg-358",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0169",
+   "subject": "义务教育阶段课程标准（2022版）",
+   "subchapter": "课程目标",
+   "statement": "义务教育阶段体育与健康课程总目标包括掌握与运用体能和运动技能提高运动能力、学会运用健康与安全的知识和技能形成健康的生活方式、积极参与体育活动养成良好的体育品德。",
+   "answer": true,
+   "explanation": "zg-360 义务教育阶段体育与健康课程总目标：掌握与运用体能和运动技能，提高运动能力；学会运用健康与安全的知识和技能，形成健康的生活方式；积极参与体育活动，养成良好的体育品德。",
+   "source": "zg-360",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0170",
+   "subject": "义务教育阶段课程标准（2022版）",
+   "subchapter": "教学实施",
+   "statement": "体育与健康课程教学要实现从“以教为主”向“以学为主”的真正转变，将过分关注传授知识与技能转变为培养学生核心素养。",
+   "answer": true,
+   "explanation": "zg-361：体育与健康课程教学要实现从“以教为主”向“以学为主”的真正转变，将过分关注传授知识与技能转变为培养学生核心素养，促进学生形成积极的学习动机、学习态度和学习行为。",
+   "source": "zg-361",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0171",
+   "subject": "义务教育阶段课程标准（2022版）",
+   "subchapter": "课程评价",
+   "statement": "义务教育阶段体育与健康学业水平考试命题设计应以考查核心素养水平为测试目的，命题形式以实践测试为主。",
+   "answer": true,
+   "explanation": "zg-364 义务教育阶段体育与健康学业水平考试命题设计应注重的四个方面：以考查核心素养水平为测试目的；创设贴近生活、具有较强应用性的情境；以结构化的知识与技能为主要命题内容；命题形式以实践测试为主。",
+   "source": "zg-364",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0172",
+   "subject": "义务教育阶段课程标准（2022版）",
+   "subchapter": "课程资源",
+   "statement": "课程资源开发与利用包括人力资源、器材设施资源、课程内容资源、自然地理资源、信息资源、时间资源的开发与利用。",
+   "answer": true,
+   "explanation": "zg-367 课程资源开发与利用包括人力资源的开发与利用、器材设施资源的开发与利用、课程内容资源的开发与利用、自然地理资源的开发与利用、信息资源的开发与利用、时间资源的开发与利用。",
+   "source": "zg-367",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0173",
+   "subject": "普通高中阶段课程标准（2017版2020年修订）",
+   "subchapter": "课程性质与理念",
+   "statement": "普通高中体育与健康课程的基本理念包括落实立德树人根本任务和健康第一指导思想、尊重学生的学习需求培养学生对运动的喜爱、改革课程内容与教学方式、注重学生运动专长的培养、建立多元学习评价体系。",
+   "answer": true,
+   "explanation": "zg-371 简述高中体育与健康课程的基本理念（2017版2020年修订）：落实立德树人根本任务和健康第一指导思想，促进学生健康与全面发展；尊重学生的学习需求，培养学生对运动的喜爱；改革课程内容与教学方式，提高学生的综合能力和优良品格；注重学生运动专长的培养，奠定学生终身体育的基础；建立多元学习评价体系，激励学生更好地学习和发展。",
+   "source": "zg-371",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0174",
+   "subject": "普通高中阶段课程标准（2017版2020年修订）",
+   "subchapter": "教学组织",
+   "statement": "常见的选项教学组织形式包括年级内选项教学组织形式、班内选项教学组织形式、年级内与班内选项相结合教学组织形式、打破年级界限的选项教学组织形式。",
+   "answer": true,
+   "explanation": "zg-372 常见的选项教学组织形式：年级内选项教学组织形式；班内选项教学组织形式；年级内与班内选项相结合教学组织形式；打破年级界限的选项教学组织形式。",
+   "source": "zg-372",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0175",
+   "subject": "普通高中阶段课程标准（2017版2020年修订）",
+   "subchapter": "体育精神与品格",
+   "statement": "培养体育品格的方法包括提高认识加强修养、明确体育锻炼和竞赛的目标并尽力达成。",
+   "answer": false,
+   "explanation": "提高认识、加强修养，明确体育锻炼和竞赛的目标并尽力达成是培养体育精神的方法（zg-373）；培养体育品格的方法是参加体育活动和比赛或观看体育比赛时遵守体育文明礼仪、在体育比赛和活动中换位思考促进理解和尊重（zg-375）。",
+   "source": "zg-375",
+   "wrong_from": "zg-373"
+  },
+  {
+   "id": "PD-0176",
+   "subject": "体育心理学",
+   "subchapter": "运动兴趣",
+   "statement": "运动兴趣具有倾向性、广泛性、稳定性和效能性特征。",
+   "answer": true,
+   "explanation": "TK-1141：运动兴趣具有倾向性、广泛性、稳定性和效能性特征。",
+   "source": "TK-1141",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0177",
+   "subject": "体育心理学",
+   "subchapter": "运动兴趣",
+   "statement": "引发学生对某项运动产生兴趣的初级水平是乐趣。",
+   "answer": false,
+   "explanation": "TK-1116：引发学生对某项运动产生兴趣的初级水平是有趣；乐趣是运动兴趣按深度范围和稳定性划分的三个层次（有趣、乐趣、志趣）之一（TK-1177），不是初级水平。",
+   "source": "TK-1116",
+   "wrong_from": "TK-1177"
+  },
+  {
+   "id": "PD-0178",
+   "subject": "体育心理学",
+   "subchapter": "运动动机",
+   "statement": "运动动机的功能包括发动功能、选择功能、强化功能、维持功能。",
+   "answer": true,
+   "explanation": "TK-1130：运动动机的功能包括发动功能、选择功能、强化功能、维持功能。",
+   "source": "TK-1130",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0179",
+   "subject": "体育心理学",
+   "subchapter": "运动动机",
+   "statement": "体育教学中教师及时恰当地表扬属于内部动机。",
+   "answer": false,
+   "explanation": "TK-1121：体育教学中教师及时恰当地表扬属于外部动机；内部动机是源于学生自身好动、好奇或好胜等内在需要的动机（TK-1120），教师的表扬是由外界条件诱发而来的，不属于内部动机。",
+   "source": "TK-1121",
+   "wrong_from": "TK-1120"
+  },
+  {
+   "id": "PD-0180",
+   "subject": "体育心理学",
+   "subchapter": "技能形成与学习",
+   "statement": "在运动技能形成的自动化阶段，动作的某些环节可以在无意识状态下完成。",
+   "answer": true,
+   "explanation": "TK-1155：在运动技能形成的自动化阶段，动作的某些环节可以在无意识状态下完成。",
+   "source": "TK-1155",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0181",
+   "subject": "体育心理学",
+   "subchapter": "技能形成与学习",
+   "statement": "动作技能形成阶段，出现错误动作较多的是动作分化阶段。",
+   "answer": false,
+   "explanation": "TK-1126：动作技能形成阶段，出现错误动作较多的是粗略掌握动作阶段；分化阶段教师应特别注意动作的细节（TK-1145），不是错误动作最多的阶段。",
+   "source": "TK-1126",
+   "wrong_from": "TK-1145"
+  },
+  {
+   "id": "PD-0182",
+   "subject": "体育心理学",
+   "subchapter": "注意与心理技能",
+   "statement": "随意注意是指有预定目的、需要一定意志努力的注意，是一个主动、积极的过程。",
+   "answer": true,
+   "explanation": "TK-1138：随意注意是指有预定目的、需要一定意志努力的注意，是一个主动、积极的过程。",
+   "source": "TK-1138",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0183",
+   "subject": "体育心理学",
+   "subchapter": "注意与心理技能",
+   "statement": "不随意注意是一种有预定目的、需要意志努力的注意。",
+   "answer": false,
+   "explanation": "TK-1131：不随意注意是一种没有预定目的的、也不需要意志努力的注意；有预定目的、需要一定意志努力的是随意注意（TK-1138）。",
+   "source": "TK-1131",
+   "wrong_from": "TK-1138"
+  },
+  {
+   "id": "PD-0184",
+   "subject": "体育心理学",
+   "subchapter": "唤醒与焦虑",
+   "statement": "一般来说，运动技能越复杂，其适宜的唤醒水平就相对越低。",
+   "answer": true,
+   "explanation": "TK-1148：一般来说，运动技能越复杂，其适宜的唤醒水平就相对越低。",
+   "source": "TK-1148",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0185",
+   "subject": "体育心理学",
+   "subchapter": "唤醒与焦虑",
+   "statement": "运动技能越复杂，其适宜的唤醒水平就相对越高。",
+   "answer": false,
+   "explanation": "TK-1148：运动技能越复杂，其适宜的唤醒水平相对越低；要求较高唤醒水平的是力量型、耐力型和速度型运动项目，如举重（TK-1118），不是复杂技能项目。",
+   "source": "TK-1148",
+   "wrong_from": "TK-1118"
+  },
+  {
+   "id": "PD-0186",
+   "subject": "体育心理学",
+   "subchapter": "锻炼与心理健康",
+   "statement": "体育锻炼对情绪的影响包括体育锻炼抗抑郁的效能、体育锻炼降低焦虑的效能、体育锻炼与主观幸福感、体育锻炼中的特殊情绪体验。",
+   "answer": true,
+   "explanation": "TK-1132：体育锻炼对情绪的影响有体育锻炼抗抑郁的效能、体育锻炼降低焦虑的效能、体育锻炼与主观幸福感、体育锻炼中的特殊情绪体验。",
+   "source": "TK-1132",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0187",
+   "subject": "体育心理学",
+   "subchapter": "锻炼与心理健康",
+   "statement": "体育锻炼的心理健康效益包括对认知功能的影响、对情绪的影响、对人格的影响和对运动技能的影响。",
+   "answer": false,
+   "explanation": "zg-381：体育锻炼的心理健康效益是对认知功能的影响、对情绪的影响、对人格的影响和对应激的影响；运动技能是体育锻炼对认知功能影响中提到的学习内容（TK-1192：学习运动技能尤其对儿童身体知觉能力和技能知觉能力的准确性有明显的影响），不是心理健康效益的第四个方面。",
+   "source": "zg-381",
+   "wrong_from": "TK-1192"
+  },
+  {
+   "id": "PD-0188",
+   "subject": "体育心理学",
+   "subchapter": "意志与学困生",
+   "statement": "体育活动中培养意志品质的方法包括竞赛提高法、条件限制法、疲劳负荷法、自我强化法、挫折挑战法。",
+   "answer": true,
+   "explanation": "zg-382 体育活动中培养意志品质的方法：竞赛提高法；条件限制法；疲劳负荷法；自我强化法；挫折挑战法。",
+   "source": "zg-382",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0189",
+   "subject": "体育心理学",
+   "subchapter": "道德与心理基础",
+   "statement": "体育态度由认知、情感和行为意向三种主要成分构成。",
+   "answer": true,
+   "explanation": "TK-1144：体育态度由认知、情感和行为意向三种主要成分构成。",
+   "source": "TK-1144",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0190",
+   "subject": "体育心理学",
+   "subchapter": "道德与心理基础",
+   "statement": "在体育活动中表现出安静、稳重且有坚韧性、注意力和情绪均较稳定，但动作反应迟缓、灵活性差、注意难以转移者的气质类型是以胆汁质为主。",
+   "answer": false,
+   "explanation": "TK-1146：安静、稳重且有坚韧性、注意力和情绪均较稳定，但动作反应迟缓、灵活性差、注意难以转移者的气质类型是以黏液质为主；以胆汁质为主的是喜欢节奏快、刺激性强的体育活动、情绪高涨、掌握技术动作快的类型（TK-1157）。",
+   "source": "TK-1146",
+   "wrong_from": "TK-1157"
+  },
+  {
+   "id": "PD-0191",
+   "subject": "运动训练学",
+   "subchapter": "竞技体育与成绩",
+   "statement": "运动成绩的决定因素包括运动员在比赛中表现的竞技水平、对手在比赛中表现的竞技水平、比赛结果的评定行为。",
+   "answer": true,
+   "explanation": "zg-389 运动成绩的决定因素：运动员在比赛中表现的竞技水平、对手在比赛中表现的竞技水平、比赛结果的评定行为。",
+   "source": "zg-389",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0192",
+   "subject": "运动训练学",
+   "subchapter": "竞技体育与成绩",
+   "statement": "同场对抗性的项目有摔跤、柔道、拳击、击剑、武术（散打）。",
+   "answer": false,
+   "explanation": "摔跤、柔道、拳击、击剑、武术（散打）是格斗对抗性项目（TK-1023）；同场对抗性项目是足球、篮球、手球、冰球、水球、曲棍球（TK-1024）。",
+   "source": "TK-1024",
+   "wrong_from": "TK-1023"
+  },
+  {
+   "id": "PD-0193",
+   "subject": "运动训练学",
+   "subchapter": "训练原则",
+   "statement": "运动训练的基本原则包括竞技需要与定向发展原则、动机激励原则、有效控制原则、系统训练原则、周期安排原则、适宜负荷原则、区别对待原则、直观教练原则、适时恢复原则。",
+   "answer": true,
+   "explanation": "zg-390 简述运动训练的基本原则：竞技需要与定向发展原则、动机激励原则、有效控制原则、系统训练原则、周期安排原则、适宜负荷原则、区别对待原则、直观教练原则、适时恢复原则。",
+   "source": "zg-390",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0194",
+   "subject": "运动训练学",
+   "subchapter": "训练原则",
+   "statement": "根据运动员的现实可能和人体机能的训练适应规律，以及提高运动员竞技能力的需要，在训练中给予相应量度的负荷，以取得理想训练效果的训练原则称为系统训练原则。",
+   "answer": false,
+   "explanation": "TK-1042：该定义是适宜负荷原则；系统训练原则是运动训练九项基本原则之一（zg-390），指训练的系统性安排，不是该定义所指的原则。",
+   "source": "TK-1042",
+   "wrong_from": "zg-390"
+  },
+  {
+   "id": "PD-0195",
+   "subject": "运动训练学",
+   "subchapter": "训练方法与手段",
+   "statement": "重复训练法是指在不改变动作结构及外部运动负荷的情况下，反复进行练习，各次练习间的间歇时间较充分并能使机体基本恢复的训练方法。",
+   "answer": true,
+   "explanation": "TK-1039：重复训练法是指在不改变动作结构及外部运动负荷的情况下，反复进行练习，各次练习间的间歇时间较充分并能使机体基本恢复的训练方法。",
+   "source": "TK-1039",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0196",
+   "subject": "运动训练学",
+   "subchapter": "训练方法与手段",
+   "statement": "间歇训练法是指在不改变动作结构及外部运动负荷的情况下，反复进行练习，各次练习间的间歇时间较充分并能使机体基本恢复的训练方法。",
+   "answer": false,
+   "explanation": "该定义是重复训练法（TK-1039）；间歇训练法是对多次练习时的间歇时间作出严格规定，在机体处于不完全恢复的状态下反复进行练习的训练方法（TK-1072）。",
+   "source": "TK-1072",
+   "wrong_from": "TK-1039"
+  },
+  {
+   "id": "PD-0197",
+   "subject": "运动训练学",
+   "subchapter": "训练负荷与高原",
+   "statement": "在运动训练过程中，循序渐进地加大负荷量度的基本形式有直线式、阶梯式、波浪式和跳跃式四种。",
+   "answer": true,
+   "explanation": "TK-1057：在运动训练过程中，循序渐进地加大负荷量度的基本形式有四种，即直线式、阶梯式、波浪式和跳跃式。",
+   "source": "TK-1057",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0198",
+   "subject": "运动训练学",
+   "subchapter": "训练负荷与高原",
+   "statement": "“克拉克”现象是指优秀运动员的多年训练过程在专项提高阶段达到较高水平之后，出现竞技水平停滞不前甚至略有下降的现象。",
+   "answer": false,
+   "explanation": "专项提高阶段竞技水平停滞不前甚至略有下降是“高原现象”（zg-396）；“克拉克”现象是指优秀运动员在重大比赛中不能充分表现出竞技水平而出现发挥失常的情况（zg-398）。",
+   "source": "zg-398",
+   "wrong_from": "zg-396"
+  },
+  {
+   "id": "PD-0199",
+   "subject": "运动训练学",
+   "subchapter": "力量与速度",
+   "statement": "速度素质包括反应速度、动作速度和位移速度三种，人体速度素质发展的敏感期是10-13岁。",
+   "answer": true,
+   "explanation": "TK-1028：速度素质包括反应速度、动作速度和位移速度三种，人体速度素质发展的敏感期是10-13岁。",
+   "source": "TK-1028",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0200",
+   "subject": "运动训练学",
+   "subchapter": "力量与速度",
+   "statement": "儿童青少年时期的力量训练应当以专项力量和最大力量练习为主。",
+   "answer": false,
+   "explanation": "TK-1055：儿童青少年时期的力量训练应当以基础力量和一般力量练习为主，注意全面发展，不宜过早进行专项力量；最大力量是力量素质的分类之一（TK-1045：力量素质分为最大力量、相对力量、速度力量和力量耐力），不是儿童青少年力量训练的主项。",
+   "source": "TK-1055",
+   "wrong_from": "TK-1045"
+  },
+  {
+   "id": "PD-0201",
+   "subject": "运动训练学",
+   "subchapter": "耐力柔韧灵敏",
+   "statement": "人们通常把身体素质分为力量、速度、柔韧、灵敏、耐力五大素质。",
+   "answer": true,
+   "explanation": "TK-1047：人们通常把身体素质分为力量、速度、柔韧、灵敏、耐力五大素质。",
+   "source": "TK-1047",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0202",
+   "subject": "运动训练学",
+   "subchapter": "耐力柔韧灵敏",
+   "statement": "柔韧素质是指人体关节在不同方向上的运动能力以及肌肉、韧带等软组织的伸展能力，影响柔韧素质的主要因素是肌肉的伸展能力。",
+   "answer": false,
+   "explanation": "TK-1037：影响柔韧素质的主要因素是关节的活动范围；肌肉、肌腱、韧带等软组织的伸展能力是柔韧素质的定义内容（TK-1049），不是影响柔韧素质的主要因素。",
+   "source": "TK-1037",
+   "wrong_from": "TK-1049"
+  },
+  {
+   "id": "PD-0203",
+   "subject": "运动训练学",
+   "subchapter": "体能与儿童少年",
+   "statement": "与健康有关的体能包括心肺耐力、柔韧性、肌肉力量、肌肉耐力、身体成分；与运动技能有关的体能包括速度、力量、灵敏性、神经肌肉协调、平衡、反应。",
+   "answer": true,
+   "explanation": "TK-1059：与健康有关的体能有心肺耐力、柔韧性、肌肉力量、肌肉耐力、身体成分等；与动作技能有关的体能有速度、力量、灵敏性、神经肌肉协调、平衡、反应等。",
+   "source": "TK-1059",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0204",
+   "subject": "运动训练学",
+   "subchapter": "体能与儿童少年",
+   "statement": "与运动技能有关的体能包括心肺耐力、柔韧性、肌肉力量、肌肉耐力、身体成分。",
+   "answer": false,
+   "explanation": "心肺耐力、柔韧性、肌肉力量、肌肉耐力、身体成分是与健康有关的体能（TK-1059）；与运动技能有关的体能是速度、力量、灵敏、协调、平衡、反应（TK-1091）。",
+   "source": "TK-1091",
+   "wrong_from": "TK-1059"
+  },
+  {
+   "id": "PD-0205",
+   "subject": "运动训练学",
+   "subchapter": "战术训练",
+   "statement": "战术意识是指运动员在比赛中为达到特定战术目的而决定自己战术行为的思维活动过程。",
+   "answer": true,
+   "explanation": "TK-1080：战术意识是指运动员在比赛中为达到特定战术目的而决定自己战术行为的思维活动过程。",
+   "source": "TK-1080",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0206",
+   "subject": "运动训练学",
+   "subchapter": "战术训练",
+   "statement": "制定战术方案的注意事项包括深刻把握项目致胜规律、抓住战术意识培养这一核心环节、着重培养运动员战术运用能力、处理好个人战术行为与集体战术配合的关系、重视战术组合。",
+   "answer": false,
+   "explanation": "深刻把握项目致胜规律、抓住战术意识培养这一核心环节等是战术训练的基本要求（zg-402）；制定战术方案的注意事项是及时收集准确的情报、处理好战略决策与战术决策的关系、考虑竞赛环境的影响、充分利用竞赛规则、计划性与可变性相结合（zg-401）。",
+   "source": "zg-401",
+   "wrong_from": "zg-402"
+  },
+  {
+   "id": "PD-0207",
+   "subject": "奥林匹克与其他运动会",
+   "subchapter": "奥林匹克运动",
+   "statement": "为了应对奥林匹克运动面临的危机、推进奥林匹克运动的健康发展，国际奥委会采取的改革措施包括加强对兴奋剂使用的打击力度、对商业运营机制进行必要的控制、适当拉开与政治的距离保持奥林匹克的独立性。",
+   "answer": true,
+   "explanation": "zg-407：国际奥委会采取的改革措施包括加强对兴奋剂使用的打击力度、对商业运营机制进行必要的控制、适当拉开与政治的距离，保持奥林匹克的独立性。",
+   "source": "zg-407",
+   "wrong_from": ""
+  },
+  {
+   "id": "PD-0208",
+   "subject": "教学实践能力",
+   "subchapter": "体育科研",
+   "statement": "体育科学研究的基本程序包括选题、提出研究假设、研究设计、搜集资料、整理分析资料、撰写研究报告或论文、研究成果的发表。",
+   "answer": true,
+   "explanation": "zg-408 体育科学研究的基本程序：选题；提出研究假设；研究设计；搜集资料；整理分析资料；撰写研究报告或论文；研究成果的发表。",
+   "source": "zg-408",
+   "wrong_from": ""
+  }
+ ]
+}

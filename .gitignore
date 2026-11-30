@@ -1,5 +1,8 @@
 .DS_Store
 build/
+# 例外：内容同步的源数据快照在 tools/sources/tiyu/build/ 下，不受上面 build/ 规则影响
+!tools/sources/tiyu/build/
+!tools/sources/tiyu/build/**
 DerivedData/
 *.ipa
 !version.json
