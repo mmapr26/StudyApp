@@ -35,5 +35,6 @@ git add .github StudyApp StudyApp.xcodeproj README.md USER_GUIDE.md version.json
 git commit -m "v1.0: 背诵助手首版：教基+学科体育+我的页，启动自动查更新，发布全自动" || echo "没有新改动可提交"
 git remote remove origin 2>/dev/null || true
 git remote add origin https://github.com/mmapr26/StudyApp.git
-git -c http.extraheader="Authorization: Bearer $TOKEN" push -u origin main
+# 用 credential helper 传 token（不写进 .git/config；Bearer 头对 git 端口会被 401 打回）
+GIT_TERMINAL_PROMPT=0 git -c credential.helper='!f() { echo username=x-access-token; echo password=$TOKEN; }; f' push -u origin main
 echo "已推 main，云端编译自动开始。看进度：https://github.com/mmapr26/StudyApp/actions"
