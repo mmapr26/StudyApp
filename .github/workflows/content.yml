@@ -83,7 +83,17 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git pull --rebase origin main || true
+          # 关键：actions/checkout 默认在 .git/config 里写了
+          # http.https://github.com/.extraheader（GITHUB_TOKEN 的鉴权头），
+          # git 推的时候会优先用它、而不是下面 URL 里的 PAT；
+          # 而本仓库 GITHUB_TOKEN 默认只有 contents:read，推 main 会 403
+          # “Write access to repository not granted”（2026-11-30 实测：指纹核对过，
+          # Secret 本身就是对的 token，ls-remote 读也通，就是推不上去）。
+          # 先把这个头摘掉，URL 里的 PAT 才能生效。build.yml 的发布步骤
+          # 用的是全新 clone（没有这个头），所以不受影响。
+          git config --unset http.https://github.com/.extraheader || true
+          git config --global --unset http.https://github.com/.extraheader || true
+          git pull --rebase --autostash origin main || true
           git add tools/revision.txt StudyApp/Resources/content.json tools/build_content_report.json
           git commit -m "[auto] content.json revision ${{ steps.bump.outputs.new_revision }}"
           git push "https://x-access-token:${GH_PAGES_TOKEN}@github.com/mmapr26/StudyApp.git" HEAD:main
