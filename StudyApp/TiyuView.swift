@@ -8,8 +8,10 @@ struct TiyuView: View {
 
     @State private var searchText = ""
     @State private var selectedSubjectName: String?
-    /// 搜索结果点选（编程式导航，见 searchResults）
+    /// 搜索结果点选（编程式导航，见 searchResults；iOS 16 要用 isPresented 版，
+    /// navigationDestination(item:) 要 iOS 17）
     @State private var selectedSearchCard: TiyuSearchDestination?
+    @State private var showSearchCard = false
 
     /// 只按设备分栏（v2.1.0）：iPhone Pro Max 横屏误进分栏会露黑空 pane，见教基页同款修复。
     private var isPad: Bool { DeviceInfo.isPad }
@@ -105,8 +107,9 @@ struct TiyuView: View {
         .pageListStyle()
         .navigationTitle("学科体育")
         .searchable(text: $searchText, prompt: "搜卡片标题或正文")
-        .navigationDestination(item: $selectedSearchCard) { dest in
-            if let card = contentStore.tiyuCard(id: dest.cardId) {
+        .navigationDestination(isPresented: $showSearchCard) {
+            if let dest = selectedSearchCard,
+               let card = contentStore.tiyuCard(id: dest.cardId) {
                 TiyuCardPagerView.pager(for: card, contentStore: contentStore, currentCardId: .constant(nil))
             }
         }
@@ -134,8 +137,9 @@ struct TiyuView: View {
             }
         }
         .pageListStyle()
-        .navigationDestination(item: $selectedSearchCard) { dest in
-            if let card = contentStore.tiyuCard(id: dest.cardId) {
+        .navigationDestination(isPresented: $showSearchCard) {
+            if let dest = selectedSearchCard,
+               let card = contentStore.tiyuCard(id: dest.cardId) {
                 TiyuCardPagerView.pager(for: card, contentStore: contentStore, currentCardId: .constant(nil))
             }
         }
@@ -180,6 +184,7 @@ struct TiyuView: View {
                         occ.locationId
                     }) { occ in
                         selectedSearchCard = TiyuSearchDestination(cardId: occ.cardId)
+                        showSearchCard = true
                     }
                 }
             }
@@ -214,9 +219,8 @@ struct TiyuView: View {
     }
 }
 
-/// 搜索结果点选目标（编程式导航用；每次点选生成新实例，保证重复点选同一张卡也能跳）。
-struct TiyuSearchDestination: Identifiable, Hashable {
-    let id = UUID()
+/// 搜索结果点选目标（编程式导航用：先存目标、再把 showSearchCard 置 true 推详情）。
+struct TiyuSearchDestination {
     let cardId: String
 }
 

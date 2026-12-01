@@ -11,8 +11,10 @@ struct BeisongView: View {
     @State private var selectedPart = "全部"
     /// 大类折叠态（点大类标题展开/收起该部分）
     @State private var collapsedParts: Set<String> = []
-    /// 搜索结果点选（编程式导航，见 searchResults）
+    /// 搜索结果点选（编程式导航，见 searchResults；iOS 16 要用 isPresented 版，
+    /// navigationDestination(item:) 要 iOS 17）
     @State private var selectedSearchCard: BeisongSearchDestination?
+    @State private var showSearchCard = false
     /// 人物分类目录共享状态：iPad 上目录放左栏人物条目之下，点目录行让右侧人物页跳转
     @StateObject private var figuresDirState = FiguresDirectoryState()
 
@@ -113,8 +115,9 @@ struct BeisongView: View {
         }
         .navigationTitle("教基")
         .searchable(text: $searchText, prompt: "搜卡片标题或正文")
-        .navigationDestination(item: $selectedSearchCard) { dest in
-            if let chapter = contentStore.beisongChapter(id: dest.chapterId) {
+        .navigationDestination(isPresented: $showSearchCard) {
+            if let dest = selectedSearchCard,
+               let chapter = contentStore.beisongChapter(id: dest.chapterId) {
                 BeisongCardPagerView(chapter: chapter, initialCardId: dest.cardId, currentCardId: .constant(nil))
             }
         }
@@ -149,8 +152,9 @@ struct BeisongView: View {
             }
             .pageListStyle()
         }
-        .navigationDestination(item: $selectedSearchCard) { dest in
-            if let chapter = contentStore.beisongChapter(id: dest.chapterId) {
+        .navigationDestination(isPresented: $showSearchCard) {
+            if let dest = selectedSearchCard,
+               let chapter = contentStore.beisongChapter(id: dest.chapterId) {
                 BeisongCardPagerView(chapter: chapter, initialCardId: dest.cardId, currentCardId: .constant(nil))
             }
         }
@@ -247,6 +251,7 @@ struct BeisongView: View {
                         chapterChipLabel(chapterId: occ.locationId)
                     }) { occ in
                         selectedSearchCard = BeisongSearchDestination(chapterId: occ.locationId, cardId: occ.cardId)
+                        showSearchCard = true
                     }
                 }
             }
@@ -294,9 +299,8 @@ struct BeisongView: View {
     }
 }
 
-/// 搜索结果点选目标（编程式导航用；每次点选生成新实例，保证重复点选同一张卡也能跳）。
-struct BeisongSearchDestination: Identifiable, Hashable {
-    let id = UUID()
+/// 搜索结果点选目标（编程式导航用：先存目标、再把 showSearchCard 置 true 推详情）。
+struct BeisongSearchDestination {
     let chapterId: String
     let cardId: String
 }
@@ -472,12 +476,14 @@ struct MindmapOutlineView: View {
     let chapter: BeisongChapter
     @Binding var currentCardId: String?
     @State private var selectedCard: BeisongCard?
+    @State private var showSelectedCard = false
 
     var body: some View {
         List {
             if let tree = chapter.tree {
                 OutlineNodeView(node: tree, chapter: chapter) { card in
                     selectedCard = card
+                    showSelectedCard = true
                 }
             } else {
                 Text("本章没有导图")
@@ -487,8 +493,10 @@ struct MindmapOutlineView: View {
         .pageListStyle()
         .navigationTitle("\(chapter.title) · 导图")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $selectedCard) { card in
-            BeisongCardPagerView(chapter: chapter, initialCardId: card.id, currentCardId: $currentCardId)
+        .navigationDestination(isPresented: $showSelectedCard) {
+            if let card = selectedCard {
+                BeisongCardPagerView(chapter: chapter, initialCardId: card.id, currentCardId: $currentCardId)
+            }
         }
     }
 }
