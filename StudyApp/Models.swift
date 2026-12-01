@@ -48,6 +48,71 @@ struct BeisongChapter: Decodable, Identifiable {
     var star3Count: Int { cards.filter { $0.level >= 3 }.count }
 }
 
+/// 章内一节（v2.2.2 分组用）：标题 + 该节的卡片。
+struct BeisongSection: Identifiable {
+    var id: String { title }
+    let title: String
+    let cards: [BeisongCard]
+}
+
+extension BeisongChapter {
+    /// 章内按节分组（v2.2.2）：按导图树顶层节分组，完全由 content.json 的树驱动，不写死节名；
+    /// 顶层子节点中有卡片后代的即为一节（“怎么用这张图”指引和“本章重点速览”没有卡片后代，
+    /// 自动不进分组）；节内卡片按树中出现顺序；卡中卡（item 套 item）归到所属顶层节；
+    /// 同一张卡在树里出现两次时只保留第一次出现；树里没有的卡（正常不应出现）收到末尾“其他”组。
+    /// 没有树时返回空，调用方退回平铺显示。
+    var sections: [BeisongSection] {
+        guard let tree = tree else { return [] }
+        var byKey: [String: BeisongCard] = [:]
+        var byTitle: [String: BeisongCard] = [:]
+        for c in cards {
+            if byKey[c.webKey] == nil { byKey[c.webKey] = c }
+            if byTitle[c.title] == nil { byTitle[c.title] = c }
+        }
+        var seen = Set<String>()
+        func card(for node: MindmapNode) -> BeisongCard? {
+            if let key = node.key, !key.isEmpty, let c = byKey[key] { return c }
+            return byTitle[node.title]
+        }
+        func itemsUnder(_ node: MindmapNode) -> [BeisongCard] {
+            var out: [BeisongCard] = []
+            for child in node.children ?? [] {
+                if child.kind == "item" {
+                    if let c = card(for: child), !seen.contains(c.id) {
+                        seen.insert(c.id)
+                        out.append(c)
+                    }
+                    out += itemsUnder(child)
+                } else {
+                    out += itemsUnder(child)
+                }
+            }
+            return out
+        }
+        var result: [BeisongSection] = []
+        for child in tree.children ?? [] {
+            // 指引节点和重点速览组不是内容节，跳过（它们也没有卡片后代，双重保险）
+            if child.kind == "guide" || child.title.contains("重点速览") { continue }
+            let groupCards = itemsUnder(child)
+            if !groupCards.isEmpty {
+                result.append(BeisongSection(title: child.title, cards: groupCards))
+            }
+        }
+        let rest = cards.filter { !seen.contains($0.id) }
+        if !rest.isEmpty {
+            result.append(BeisongSection(title: "其他", cards: rest))
+        }
+        return result
+    }
+
+    /// 树展平顺序的卡片（分组显示顺序与翻页顺序一致；没有树时退回原顺序）。
+    var displayCards: [BeisongCard] {
+        let secs = sections
+        guard !secs.isEmpty else { return cards }
+        return secs.flatMap { $0.cards }
+    }
+}
+
 struct BeisongCard: Decodable, Identifiable {
     let id: String
     let title: String

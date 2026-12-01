@@ -3,7 +3,7 @@ import UIKit
 
 // MARK: - 显示与布局设置（v2.1.0 新增）
 ///
-/// 8 项设置全部存在本机 UserDefaults，改完即时生效；iPhone 与 iPad 各自独立保存（不跨设备同步）。
+/// 7 项设置全部存在本机 UserDefaults，改完即时生效；iPhone 与 iPad 各自独立保存（不跨设备同步）。
 /// 字号：跟随系统时读系统字号档（preferredContentSizeCategory）换算缩放；其余档是固定倍率。
 /// iPad 再放大 7%；标准档以上正文不低于 12pt。
 final class DisplaySettings: ObservableObject {
@@ -48,11 +48,6 @@ final class DisplaySettings: ObservableObject {
         }
     }
 
-    enum CardDefault: String, CaseIterable {
-        case collapsed, expanded
-        var label: String { self == .collapsed ? "收起只看总括" : "展开全文" }
-    }
-
     enum Appearance: String, CaseIterable {
         case system, light, dark
         var label: String {
@@ -81,9 +76,6 @@ final class DisplaySettings: ObservableObject {
     @Published var switchModeRaw: String = UserDefaults.standard.string(forKey: "display.switchMode") ?? SwitchMode.both.rawValue {
         didSet { UserDefaults.standard.set(switchModeRaw, forKey: "display.switchMode") }
     }
-    @Published var cardDefaultRaw: String = UserDefaults.standard.string(forKey: "display.cardDefault") ?? CardDefault.collapsed.rawValue {
-        didSet { UserDefaults.standard.set(cardDefaultRaw, forKey: "display.cardDefault") }
-    }
     @Published var appearanceRaw: String = UserDefaults.standard.string(forKey: "display.appearance") ?? Appearance.system.rawValue {
         didSet { UserDefaults.standard.set(appearanceRaw, forKey: "display.appearance") }
     }
@@ -98,7 +90,6 @@ final class DisplaySettings: ObservableObject {
     var density: Density { Density(rawValue: densityRaw) ?? .comfortable }
     var padLayout: PadLayout { PadLayout(rawValue: padLayoutRaw) ?? .grid2 }
     var switchMode: SwitchMode { SwitchMode(rawValue: switchModeRaw) ?? .both }
-    var cardDefault: CardDefault { CardDefault(rawValue: cardDefaultRaw) ?? .collapsed }
     var appearance: Appearance { Appearance(rawValue: appearanceRaw) ?? .system }
     var selfTestDefault: SelfTestDefault { SelfTestDefault(rawValue: selfTestDefaultRaw) ?? .hidden }
 
@@ -159,7 +150,6 @@ final class DisplaySettings: ObservableObject {
         densityRaw = Density.comfortable.rawValue
         padLayoutRaw = PadLayout.grid2.rawValue
         switchModeRaw = SwitchMode.both.rawValue
-        cardDefaultRaw = CardDefault.collapsed.rawValue
         appearanceRaw = Appearance.system.rawValue
         selfTestDefaultRaw = SelfTestDefault.hidden.rawValue
     }

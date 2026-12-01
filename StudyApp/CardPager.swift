@@ -1,15 +1,18 @@
 import SwiftUI
 
-// MARK: - v2.2.0 详情页翻页器
+// MARK: - v2.2.2 详情页翻页器
 ///
-/// 详情页不再是单张卡，而是一个翻页器：同章内按顺序切卡，
+/// 详情页不再是单张卡，而是一个翻页器：同章内按顺序切卡，翻页顺序与章内分组显示顺序一致
+/// （树展平顺序）；
 ///
 /// - 顶部「< 上一张 / 下一张 >」按钮 + 左右滑动都能切卡；
 /// - 切卡只在详情页内部换内容，不动导航栈 —— 返回永远回到进入详情页之前的界面；
-/// - 切卡后新卡默认收起（按「卡片默认状态」设置，默认收起），自测状态不带过去，背过跟着每张卡走；
+/// - v2.2.2 起详情页不收起：全文直接显示（分节 + 口诀 + 易错点），没有展开/收起按钮，
+///   自测状态不带过去，背过跟着每张卡走；
 /// - 切换动画是原生转场（0.22s），内容已在内存里、切换时不解码图片不重算布局，ProMotion 上按 120Hz 走；
 /// - 自测按浏览器重做：只遮这一张卡的正文（整块答案区隐藏，只留标题），点遮住块显示答案，
-///   再点自测退出；自测是临时状态不持久化，背过是另外的持久勾选，两者独立。
+///   再点自测退出；自测是临时状态不持久化，背过是另外的持久勾选，两者独立；
+/// - 左右滑动翻页阈值：拖 100pt 或预测 220pt 才翻（v2.2.2 之前是 60/140，轻轻一碰就翻容易误触）。
 
 // MARK: - 上一张 / 下一张栏
 
@@ -28,7 +31,7 @@ struct PrevNextBar: View {
                 .opacity(index <= 0 ? 0.35 : 1)
             Spacer()
             Text("\(index + 1) / \(total)")
-                .appFont(13)
+                .appFont(13, .medium)
                 .foregroundColor(AppTheme.secondaryText)
             Spacer()
             Button("下一张 >", action: onNext)
@@ -55,21 +58,19 @@ struct BeisongCardPagerView: View {
     /// nil = 跟随全局自测；切卡后重置回 nil（自测不带过去）
     @State private var quizOverride: Bool?
     @State private var revealed = false
-    @State private var expandedOverride: Bool?
     @State private var dragOffset: CGFloat = 0
     @State private var slideEdge: Edge = .trailing
 
-    private var cards: [BeisongCard] { chapter.cards }
+    /// 翻页顺序与章内分组显示顺序一致（树展平顺序）；没有树时退回原顺序。
+    private var cards: [BeisongCard] { chapter.displayCards }
     private var card: BeisongCard { cards[index] }
     private var isQuizzing: Bool { quizOverride ?? progressStore.selfTest }
     private var isMasked: Bool { isQuizzing && !revealed }
-    /// 卡片默认状态（设置）：收起只看总括 / 展开全文；切卡后回到默认。
-    private var isExpanded: Bool { expandedOverride ?? (display.cardDefault == .expanded) }
 
     init(chapter: BeisongChapter, initialCardId: String, currentCardId: Binding<String?>) {
         self.chapter = chapter
         self._currentCardId = currentCardId
-        self._index = State(initialValue: chapter.cards.firstIndex(where: { $0.id == initialCardId }) ?? 0)
+        self._index = State(initialValue: chapter.displayCards.firstIndex(where: { $0.id == initialCardId }) ?? 0)
     }
 
     var body: some View {
@@ -131,11 +132,11 @@ struct BeisongCardPagerView: View {
             HStack(spacing: 8) {
                 StarBadge(stars: card.level)
                 Text(card.exam)
-                    .appFont(12)
+                    .appFont(12, .medium)
                     .foregroundColor(AppTheme.secondaryText)
                 Spacer()
                 Text(chapter.title)
-                    .appFont(12)
+                    .appFont(12, .medium)
                     .foregroundColor(AppTheme.secondaryText)
             }
             Text(card.title)
@@ -143,28 +144,19 @@ struct BeisongCardPagerView: View {
         }
     }
 
-    /// 答案区：收起只显示总括 + 口诀，展开出分节 + 易错点（和浏览器同款）；
+    /// 答案区：v2.2.2 起全文直接显示（分节 + 口诀 + 易混），不收起；
     /// 自测时整块答案区遮住（只留标题），点遮住块显示答案。
     @ViewBuilder
     private var answerBody: some View {
         if isMasked {
             MaskedPlaceholder { revealed = true }
         } else if let mm = card.mindmap {
-            if isExpanded {
-                MindmapSectionsView(block: mm)
-                if let koujue = card.koujue, !koujue.isEmpty {
-                    NoteBlock(title: "口诀", text: koujue)
-                }
-                if let yihun = card.yihun, !yihun.isEmpty {
-                    NoteBlock(title: "易混", text: yihun)
-                }
-                Button("收起") { expandedOverride = false }
-                    .appFont(14, .semibold)
-                    .foregroundColor(AppTheme.blue)
-            } else {
-                CollapsedMindmapView(block: mm, koujue: card.koujue) {
-                    expandedOverride = true
-                }
+            MindmapSectionsView(block: mm)
+            if let koujue = card.koujue, !koujue.isEmpty {
+                NoteBlock(title: "口诀", text: koujue)
+            }
+            if let yihun = card.yihun, !yihun.isEmpty {
+                NoteBlock(title: "易混", text: yihun)
             }
         } else {
             // 短卡（无导图）：全文直接显示，不设展开按钮（和网页同款）
@@ -195,7 +187,6 @@ struct BeisongCardPagerView: View {
     private func resetForNewCard() {
         quizOverride = nil
         revealed = false
-        expandedOverride = nil
         dragOffset = 0
     }
 
@@ -224,9 +215,9 @@ struct BeisongCardPagerView: View {
                 }
                 let dx = value.translation.width
                 let predicted = value.predictedEndTranslation.width
-                if (dx < -60 || predicted < -140) && index < cards.count - 1 {
+                if (dx < -100 || predicted < -220) && index < cards.count - 1 {
                     goTo(index + 1)
-                } else if (dx > 60 || predicted > 140) && index > 0 {
+                } else if (dx > 100 || predicted > 220) && index > 0 {
                     goTo(index - 1)
                 } else {
                     withAnimation(.easeOut(duration: 0.2)) { dragOffset = 0 }
@@ -247,14 +238,12 @@ struct TiyuCardPagerView: View {
     @State private var index: Int
     @State private var quizOverride: Bool?
     @State private var revealed = false
-    @State private var expandedOverride: Bool?
     @State private var dragOffset: CGFloat = 0
     @State private var slideEdge: Edge = .trailing
 
     private var card: TiyuCard { cards[index] }
     private var isQuizzing: Bool { quizOverride ?? progressStore.selfTest }
     private var isMasked: Bool { isQuizzing && !revealed }
-    private var isExpanded: Bool { expandedOverride ?? (display.cardDefault == .expanded) }
 
     init(cards: [TiyuCard], initialCardId: String, currentCardId: Binding<String?>) {
         self.cards = cards
@@ -339,7 +328,7 @@ struct TiyuCardPagerView: View {
             HStack(spacing: 8) {
                 StarBadge(stars: card.stars)
                 Text(card.type)
-                    .appFont(12)
+                    .appFont(12, .medium)
                     .foregroundColor(AppTheme.secondaryText)
                 if !card.freq.isEmpty {
                     Text(card.freq)
@@ -348,7 +337,7 @@ struct TiyuCardPagerView: View {
                 }
                 Spacer()
                 Text("\(card.subject) · \(card.subchapter)")
-                    .appFont(12)
+                    .appFont(12, .medium)
                     .foregroundColor(AppTheme.secondaryText)
             }
             Text(card.kind == "tk_jdg" ? judgeStatement : card.displayTitle)
@@ -356,7 +345,7 @@ struct TiyuCardPagerView: View {
         }
     }
 
-    /// 答案区：收起只显示总括 + 口诀，展开出分节 + 易错点；自测时整块答案区遮住（只留标题）。
+    /// 答案区：v2.2.2 起全文直接显示，不收起；自测时整块答案区遮住（只留标题）。
     /// 判断题的题干是题目本身，自测时照常显示，只遮答案。
     @ViewBuilder
     private var answerBody: some View {
@@ -378,7 +367,7 @@ struct TiyuCardPagerView: View {
                    let srcCard = contentStore.tiyuCard(id: src) {
                     NavigationLink(destination: TiyuCardPagerView.pager(for: srcCard, contentStore: contentStore, currentCardId: .constant(nil))) {
                         Text("改编自：" + srcCard.displayTitle)
-                            .appFont(13)
+                            .appFont(13, .medium)
                             .foregroundColor(AppTheme.blue)
                     }
                 }
@@ -394,62 +383,36 @@ struct TiyuCardPagerView: View {
         } else if let mm = card.mindmap {
             if isMasked {
                 MaskedPlaceholder { revealed = true }
-            } else if isExpanded {
+            } else {
                 MindmapSectionsView(block: mm)
                 if let mnem = card.mnem, !mnem.isEmpty {
                     NoteBlock(title: "口诀", text: mnem)
-                }
-                Button("收起") { expandedOverride = false }
-                    .appFont(14, .semibold)
-                    .foregroundColor(AppTheme.blue)
-            } else {
-                CollapsedMindmapView(block: mm, koujue: card.mnem) {
-                    expandedOverride = true
                 }
             }
         } else if let lines = card.lines, !lines.isEmpty {
             if isMasked {
                 MaskedPlaceholder { revealed = true }
-            } else if isExpanded {
-                AnswerLinesView(lines: lines)
-                Button("收起") { expandedOverride = false }
-                    .appFont(14, .semibold)
-                    .foregroundColor(AppTheme.blue)
             } else {
-                AnswerLinesView(lines: Array(lines.prefix(2)))
-                Button("展开全文") { expandedOverride = true }
-                    .appFont(14, .semibold)
-                    .foregroundColor(AppTheme.blue)
+                AnswerLinesView(lines: lines)
             }
         } else if !card.answer.isEmpty {
             if isMasked {
                 MaskedPlaceholder { revealed = true }
-            } else if isExpanded {
-                Text(card.answer)
-                    .appFont(15, .medium)
-                    .lineSpacing(4)
-                Button("收起") { expandedOverride = false }
-                    .appFont(14, .semibold)
-                    .foregroundColor(AppTheme.blue)
             } else {
                 Text(card.answer)
                     .appFont(15, .medium)
                     .lineSpacing(4)
-                    .lineLimit(3)
-                Button("展开全文") { expandedOverride = true }
-                    .appFont(14, .semibold)
-                    .foregroundColor(AppTheme.blue)
             }
         } else {
             Text("这道题的答案在原资料里就是空的（和网页上一样），等你用书核对后再补。")
-                .appFont(13)
+                .appFont(13, .medium)
                 .foregroundColor(AppTheme.secondaryText)
         }
-        // 以下是不进答案区的附加块：自测时不显示（口诀/易错点是答案内容，展开后才出）。
+        // 以下是不进答案区的附加块：自测时不显示（口诀/易错点是答案内容）。
         if !isMasked {
             if let warn = card.warn, !warn.isEmpty {
                 Text(warn)
-                    .appFont(13)
+                    .appFont(13, .medium)
                     .padding(12)
                     .background(AppTheme.warnBackground)
                     .cornerRadius(10)
@@ -458,13 +421,12 @@ struct TiyuCardPagerView: View {
                let mnem = card.mnem, !mnem.isEmpty {
                 NoteBlock(title: "口诀", text: mnem)
             }
-            if card.kind == "pd" || card.kind == "tk_jdg" || isExpanded,
-               let pits = card.pitfalls, !pits.isEmpty {
+            if let pits = card.pitfalls, !pits.isEmpty {
                 PitfallsView(pitfalls: pits)
             }
             if let kp = card.knowledgePoint, !kp.isEmpty {
                 Text("知识点：" + kp)
-                    .appFont(12)
+                    .appFont(12, .medium)
                     .foregroundColor(AppTheme.secondaryText)
             }
             if let related = card.relatedIds, !related.isEmpty {
@@ -481,7 +443,7 @@ struct TiyuCardPagerView: View {
                 if let rc = contentStore.tiyuCard(id: "zg-" + rid) {
                     NavigationLink(destination: TiyuCardPagerView.pager(for: rc, contentStore: contentStore, currentCardId: .constant(nil))) {
                         Text(rc.title)
-                            .appFont(13)
+                            .appFont(13, .medium)
                             .foregroundColor(AppTheme.blue)
                     }
                 }
@@ -494,7 +456,6 @@ struct TiyuCardPagerView: View {
     private func resetForNewCard() {
         quizOverride = nil
         revealed = false
-        expandedOverride = nil
         dragOffset = 0
     }
 
@@ -523,9 +484,9 @@ struct TiyuCardPagerView: View {
                 }
                 let dx = value.translation.width
                 let predicted = value.predictedEndTranslation.width
-                if (dx < -60 || predicted < -140) && index < cards.count - 1 {
+                if (dx < -100 || predicted < -220) && index < cards.count - 1 {
                     goTo(index + 1)
-                } else if (dx > 60 || predicted > 140) && index > 0 {
+                } else if (dx > 100 || predicted > 220) && index > 0 {
                     goTo(index - 1)
                 } else {
                     withAnimation(.easeOut(duration: 0.2)) { dragOffset = 0 }
@@ -608,9 +569,9 @@ struct FigureDetailPagerView: View {
                 }
                 let dx = value.translation.width
                 let predicted = value.predictedEndTranslation.width
-                if (dx < -60 || predicted < -140) && index < figures.count - 1 {
+                if (dx < -100 || predicted < -220) && index < figures.count - 1 {
                     goTo(index + 1)
-                } else if (dx > 60 || predicted > 140) && index > 0 {
+                } else if (dx > 100 || predicted > 220) && index > 0 {
                     goTo(index - 1)
                 } else {
                     withAnimation(.easeOut(duration: 0.2)) { dragOffset = 0 }

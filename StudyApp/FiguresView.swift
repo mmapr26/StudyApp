@@ -139,7 +139,7 @@ struct FiguresDirectoryView: View {
     var body: some View {
         if groups.isEmpty {
             Text("没有匹配的分类")
-                .appFont(13)
+                .appFont(13, .medium)
                 .foregroundColor(AppTheme.secondaryText)
         } else {
             ForEach(groups) { group in
@@ -172,7 +172,7 @@ struct FiguresDirectoryView: View {
                                     .foregroundColor(isCurrent ? AppTheme.blue : .primary)
                                 Spacer()
                                 Text("\(group.count) 人")
-                                    .appFont(13)
+                                    .appFont(13, .medium)
                                     .foregroundColor(AppTheme.secondaryText)
                             }
                         }
@@ -185,11 +185,11 @@ struct FiguresDirectoryView: View {
                             } label: {
                                 HStack(spacing: 6) {
                                     Text(sub.name)
-                                        .appFont(13)
+                                        .appFont(13, .medium)
                                         .foregroundColor(.primary)
                                     Spacer()
                                     Text("\(sub.count) 人")
-                                        .appFont(12)
+                                        .appFont(12, .medium)
                                         .foregroundColor(AppTheme.secondaryText)
                                 }
                                 .padding(.leading, 24)
@@ -407,7 +407,7 @@ struct FiguresView: View {
                     Section {
                         if !group.category.basis.isEmpty {
                             Text(group.category.basis)
-                                .appFont(13)
+                                .appFont(13, .medium)
                                 .foregroundColor(AppTheme.secondaryText)
                         }
                         ForEach(group.subcategories) { sub in
@@ -429,7 +429,7 @@ struct FiguresView: View {
                                     Text("易混：" + conf.pair)
                                         .appFont(13, .semibold)
                                     Text(conf.difference)
-                                        .appFont(13)
+                                        .appFont(13, .medium)
                                         .foregroundColor(AppTheme.secondaryText)
                                 }
                                 .padding(.vertical, 2)
@@ -461,7 +461,7 @@ struct FiguresView: View {
                                     .id("cat-\(group.category.categoryId)")
                                 if !group.category.basis.isEmpty {
                                     Text(group.category.basis)
-                                        .appFont(13)
+                                        .appFont(13, .medium)
                                         .foregroundColor(AppTheme.secondaryText)
                                 }
                                 ForEach(group.subcategories) { sub in
@@ -481,7 +481,7 @@ struct FiguresView: View {
                                             Text("易混：" + conf.pair)
                                                 .appFont(13, .semibold)
                                             Text(conf.difference)
-                                                .appFont(13)
+                                                .appFont(13, .medium)
                                                 .foregroundColor(AppTheme.secondaryText)
                                         }
                                         .padding(.vertical, 2)
@@ -507,7 +507,7 @@ struct FiguresView: View {
                     Text("流派数据随内容更新提供")
                         .appFont(15, .semibold)
                     Text("当前内容为旧版，尚无流派分组；请到「我的」页检查内容更新。")
-                        .appFont(13)
+                        .appFont(13, .medium)
                         .foregroundColor(AppTheme.secondaryText)
                         .multilineTextAlignment(.center)
                 }
@@ -525,7 +525,7 @@ struct FiguresView: View {
                                     // 每组顶部显示核心主张
                                     if !group.school.statement.isEmpty {
                                         Text(group.school.statement)
-                                            .appFont(13)
+                                            .appFont(13, .medium)
                                             .foregroundColor(AppTheme.secondaryText)
                                     }
                                     LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: geo.size.width - 32, spacing: 12), spacing: 12) {
@@ -547,7 +547,7 @@ struct FiguresView: View {
                             // 每组顶部显示核心主张
                             if !group.school.statement.isEmpty {
                                 Text(group.school.statement)
-                                    .appFont(13)
+                                    .appFont(13, .medium)
                                     .foregroundColor(AppTheme.secondaryText)
                             }
                             ForEach(group.figures) { figure in
@@ -569,7 +569,7 @@ struct FiguresView: View {
 
     private var emptyState: some View {
         Text(filtering ? "没有匹配的人物" : "暂无人物")
-            .appFont(14)
+            .appFont(14, .medium)
             .foregroundColor(AppTheme.secondaryText)
             .frame(maxWidth: .infinity, alignment: .center)
             .padding(.vertical, 24)
@@ -613,25 +613,25 @@ struct FigureCard: View {
                         }
                         if !figure.years.isEmpty {
                             Text(figure.years)
-                                .appFont(12)
+                                .appFont(12, .medium)
                                 .foregroundColor(AppTheme.secondaryText)
                         }
                     }
                 }
                 Text(figure.identity)
-                    .appFont(13)
+                    .appFont(13, .medium)
                     .foregroundColor(AppTheme.secondaryText)
                     .lineLimit(2)
                 if !figure.keywords.isEmpty {
                     Text(figure.keywords.prefix(4).joined(separator: " · "))
-                        .appFont(11)
+                        .appFont(11, .medium)
                         .foregroundColor(AppTheme.blue)
                         .lineLimit(1)
                 }
                 // 多流派人物：主归属在详情页，行内只标“亦见流派”
                 if let alsoSchool = figure.alsoSchool, !alsoSchool.isEmpty {
                     Text("亦见流派：" + alsoSchool.joined(separator: "、"))
-                        .appFont(11)
+                        .appFont(11, .medium)
                         .foregroundColor(AppTheme.blue)
                         .lineLimit(1)
                 }
@@ -660,24 +660,24 @@ struct FigureRow: View {
                     }
                     if !figure.years.isEmpty {
                         Text(figure.years)
-                            .appFont(12)
+                            .appFont(12, .medium)
                             .foregroundColor(AppTheme.secondaryText)
                     }
                 }
                 Text(figure.identity)
-                    .appFont(13)
+                    .appFont(13, .medium)
                     .foregroundColor(AppTheme.secondaryText)
                     .lineLimit(2)
                 if !figure.keywords.isEmpty {
                     Text(figure.keywords.prefix(4).joined(separator: " · "))
-                        .appFont(11)
+                        .appFont(11, .medium)
                         .foregroundColor(AppTheme.blue)
                         .lineLimit(1)
                 }
                 // 多流派人物：主归属在详情页，行内只标“亦见流派”
                 if let alsoSchool = figure.alsoSchool, !alsoSchool.isEmpty {
                     Text("亦见流派：" + alsoSchool.joined(separator: "、"))
-                        .appFont(11)
+                        .appFont(11, .medium)
                         .foregroundColor(AppTheme.blue)
                         .lineLimit(1)
                 }
@@ -702,28 +702,28 @@ struct FigureDetailView: View {
                             .appFont(22, .bold)
                         if !figure.years.isEmpty {
                             Text(figure.years)
-                                .appFont(14)
+                                .appFont(14, .medium)
                                 .foregroundColor(AppTheme.secondaryText)
                         }
                         if !figure.country.isEmpty {
                             Text(figure.country)
-                                .appFont(14)
+                                .appFont(14, .medium)
                                 .foregroundColor(AppTheme.secondaryText)
                         }
                         if !figure.school.isEmpty {
                             Text(figure.school)
-                                .appFont(13)
+                                .appFont(13, .medium)
                                 .foregroundColor(AppTheme.blue)
                         }
                     }
                 }
                 if figure.portrait == nil {
                     Text("暂无可核实的肖像，显示首字占位，不用 AI 图顶替。")
-                        .appFont(12)
+                        .appFont(12, .medium)
                         .foregroundColor(AppTheme.secondaryText)
                 }
                 Text(figure.identity)
-                    .appFont(15)
+                    .appFont(15, .medium)
                     .lineSpacing(4)
                 detailSection(title: "主要观点", items: figure.points)
                 if !figure.keywords.isEmpty {
@@ -741,7 +741,7 @@ struct FigureDetailView: View {
                         Text("亦见流派")
                             .appFont(15, .bold)
                         Text(alsoSchool.joined(separator: "、"))
-                            .appFont(14)
+                            .appFont(14, .medium)
                             .foregroundColor(AppTheme.blue)
                     }
                 }
@@ -750,7 +750,7 @@ struct FigureDetailView: View {
                         Text("亦见")
                             .appFont(15, .bold)
                         Text(figure.alsoIn.joined(separator: "、"))
-                            .appFont(14)
+                            .appFont(14, .medium)
                             .foregroundColor(AppTheme.secondaryText)
                     }
                 }
@@ -771,7 +771,7 @@ struct FigureDetailView: View {
                     ForEach(items.indices, id: \.self) { ii in
                         HStack(alignment: .top, spacing: 6) {
                             Text("•").foregroundColor(AppTheme.blue)
-                            Text(items[ii]).appFont(14)
+                            Text(items[ii]).appFont(14, .medium)
                         }
                     }
                 }
@@ -791,7 +791,7 @@ struct FlowChips: View {
                 ForEach(items.indices, id: \.self) { ii in
                     let item = items[ii]
                     Text(item)
-                        .appFont(13)
+                        .appFont(13, .medium)
                         .foregroundColor(AppTheme.blue)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)

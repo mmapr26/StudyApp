@@ -56,7 +56,7 @@ struct TiyuView: View {
                                     .appFont(40)
                                     .foregroundColor(AppTheme.secondaryText)
                                 Text("请在左侧选择科目")
-                                    .appFont(15)
+                                    .appFont(15, .medium)
                                     .foregroundColor(AppTheme.secondaryText)
                             }
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -69,7 +69,7 @@ struct TiyuView: View {
                                 .appFont(40)
                                 .foregroundColor(AppTheme.secondaryText)
                             Text("请在左侧选择科目")
-                                .appFont(15)
+                                .appFont(15, .medium)
                                 .foregroundColor(AppTheme.secondaryText)
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -159,7 +159,7 @@ struct TiyuView: View {
                     }
                 }
                 Text("\(subject.subchapters.count) 节 · \(cards.count) 卡")
-                    .appFont(12)
+                    .appFont(12, .medium)
                     .foregroundColor(AppTheme.secondaryText)
             }
             Spacer()
@@ -255,7 +255,7 @@ struct TiyuSubjectView: View {
                                             .appFont(15, .semibold)
                                             .lineLimit(2)
                                         Text("\(cards.count) 卡")
-                                            .appFont(12)
+                                            .appFont(12, .medium)
                                             .foregroundColor(AppTheme.secondaryText)
                                         Text("\(progressStore.checkedCount(in: cards.map { $0.id })) / \(cards.count) 已勾")
                                             .appFont(13, .semibold)
@@ -282,7 +282,7 @@ struct TiyuSubjectView: View {
                                     Text(sub.name)
                                         .appFont(15, .semibold)
                                     Text("\(cards.count) 卡")
-                                        .appFont(12)
+                                        .appFont(12, .medium)
                                         .foregroundColor(AppTheme.secondaryText)
                                 }
                                 Spacer()
@@ -433,16 +433,16 @@ struct TiyuCardRow: View {
                 }
                 if !progressStore.selfTest {
                     Text(card.previewText)
-                        .appFont(13)
+                        .appFont(13, .medium)
                         .foregroundColor(AppTheme.secondaryText)
                         .lineLimit(2)
                 }
                 HStack(spacing: 8) {
                     Text(card.type)
-                        .appFont(11)
+                        .appFont(11, .medium)
                     if !card.freq.isEmpty {
                         Text(card.freq)
-                            .appFont(11)
+                            .appFont(11, .medium)
                             .foregroundColor(card.freq == "高频" ? .red : AppTheme.secondaryText)
                     }
                 }

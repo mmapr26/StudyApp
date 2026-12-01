@@ -51,7 +51,7 @@ struct BeisongView: View {
                                 .appFont(40)
                                 .foregroundColor(AppTheme.secondaryText)
                             Text("请在左侧选择章节")
-                                .appFont(15)
+                                .appFont(15, .medium)
                                 .foregroundColor(AppTheme.secondaryText)
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -226,7 +226,7 @@ struct BeisongView: View {
                     }
                 }
                 Text("\(chapter.cards.count) 条 · ★★★ \(chapter.star3Count) 条")
-                    .appFont(12)
+                    .appFont(12, .medium)
                     .foregroundColor(AppTheme.secondaryText)
             }
             Spacer()
@@ -320,6 +320,12 @@ struct BeisongChapterCardsView: View {
     /// iPad 卡片网格（设置里选了列表才回单列）；iPhone 永远单列列表。
     private var useGrid: Bool { DeviceInfo.isPad && display.padLayout != .list }
 
+    /// 章内分组（v2.2.2）：按导图树顶层节分组；没有树时退回整章一节。
+    private var sections: [BeisongSection] {
+        let s = chapter.sections
+        return s.isEmpty ? [BeisongSection(title: "全部", cards: chapter.cards)] : s
+    }
+
     var body: some View {
         Group {
             if useGrid {
@@ -329,7 +335,7 @@ struct BeisongChapterCardsView: View {
                             VStack(alignment: .leading, spacing: 12) {
                                 if !chapter.overview.isEmpty {
                                     Text(chapter.overview)
-                                        .appFont(13)
+                                        .appFont(13, .medium)
                                         .foregroundColor(AppTheme.secondaryText)
                                         .padding(12)
                                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -343,10 +349,13 @@ struct BeisongChapterCardsView: View {
                                             .foregroundColor(AppTheme.blue)
                                     }
                                 }
-                                LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: geo.size.width, spacing: 12), spacing: 12) {
-                                    ForEach(chapter.cards) { card in
-                                        BeisongCardCell(chapter: chapter, card: card, highlighted: currentCardId == card.id, currentCardId: $currentCardId)
-                                            .id(card.id)
+                                ForEach(sections) { section in
+                                    BeisongSectionHeader(title: section.title, count: section.cards.count)
+                                    LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: geo.size.width, spacing: 12), spacing: 12) {
+                                        ForEach(section.cards) { card in
+                                            BeisongCardCell(chapter: chapter, card: card, highlighted: currentCardId == card.id, currentCardId: $currentCardId)
+                                                .id(card.id)
+                                        }
                                     }
                                 }
                             }
@@ -364,7 +373,7 @@ struct BeisongChapterCardsView: View {
                 List {
                     if !chapter.overview.isEmpty {
                         Text(chapter.overview)
-                            .appFont(13)
+                            .appFont(13, .medium)
                             .foregroundColor(AppTheme.secondaryText)
                             .listRowBackground(AppTheme.noteBackground)
                     }
@@ -375,32 +384,36 @@ struct BeisongChapterCardsView: View {
                                 .foregroundColor(AppTheme.blue)
                         }
                     }
-                    ForEach(chapter.cards) { card in
-                        NavigationLink(destination: BeisongCardPagerView(chapter: chapter, initialCardId: card.id, currentCardId: $currentCardId)) {
-                            HStack(spacing: 10) {
-                                CheckButton(checked: progressStore.isChecked(card.id)) {
-                                    progressStore.toggle(card.id)
-                                }
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack(spacing: 6) {
-                                        StarBadge(stars: card.level)
-                                        Text(card.title)
-                                            .appFont(15, .semibold)
+                    ForEach(sections) { section in
+                        Section(header: BeisongSectionHeader(title: section.title, count: section.cards.count)) {
+                            ForEach(section.cards) { card in
+                                NavigationLink(destination: BeisongCardPagerView(chapter: chapter, initialCardId: card.id, currentCardId: $currentCardId)) {
+                                    HStack(spacing: 10) {
+                                        CheckButton(checked: progressStore.isChecked(card.id)) {
+                                            progressStore.toggle(card.id)
+                                        }
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            HStack(spacing: 6) {
+                                                StarBadge(stars: card.level)
+                                                Text(card.title)
+                                                    .appFont(15, .semibold)
+                                            }
+                                            if !progressStore.selfTest {
+                                                Text(card.body)
+                                                    .appFont(13, .medium)
+                                                    .foregroundColor(AppTheme.secondaryText)
+                                                    .lineLimit(2)
+                                            }
+                                            Text(card.exam)
+                                                .appFont(11, .medium)
+                                                .foregroundColor(AppTheme.secondaryText)
+                                        }
                                     }
-                                    if !progressStore.selfTest {
-                                        Text(card.body)
-                                            .appFont(13)
-                                            .foregroundColor(AppTheme.secondaryText)
-                                            .lineLimit(2)
-                                    }
-                                    Text(card.exam)
-                                        .appFont(11)
-                                        .foregroundColor(AppTheme.secondaryText)
+                                    .padding(.vertical, 2)
                                 }
+                                .listRowBackground(currentCardId == card.id ? AppTheme.blue.opacity(0.10) : Color.clear)
                             }
-                            .padding(.vertical, 2)
                         }
-                        .listRowBackground(currentCardId == card.id ? AppTheme.blue.opacity(0.10) : Color.clear)
                     }
                 }
                 .pageListStyle()
@@ -417,6 +430,24 @@ struct BeisongChapterCardsView: View {
                 .foregroundColor(AppTheme.blue)
             }
         }
+    }
+}
+
+/// 章内一节的标题行（v2.2.2 分组用）：节名 + 张数；列表和网格共用。
+struct BeisongSectionHeader: View {
+    let title: String
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(title)
+                .appFont(16, .bold)
+            Text("· \(count) 条")
+                .appFont(13, .medium)
+                .foregroundColor(AppTheme.secondaryText)
+            Spacer()
+        }
+        .padding(.top, 4)
     }
 }
 
@@ -444,12 +475,12 @@ struct BeisongCardCell: View {
                 }
                 if !progressStore.selfTest {
                     Text(card.body)
-                        .appFont(13)
+                        .appFont(13, .medium)
                         .foregroundColor(AppTheme.secondaryText)
                         .lineLimit(display.density == .compact ? 1 : 2)
                 }
                 Text(card.exam)
-                    .appFont(11)
+                    .appFont(11, .medium)
                     .foregroundColor(AppTheme.secondaryText)
             }
             .padding(display.density == .compact ? 10 : 14)

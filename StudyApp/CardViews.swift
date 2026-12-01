@@ -75,7 +75,7 @@ struct MindmapSectionsView: View {
                             ForEach(examples.indices, id: \.self) { ei in
                                 let eg = examples[ei]
                                 Text("例：" + eg)
-                                    .appFont(13)
+                                    .appFont(13, .medium)
                                     .foregroundColor(AppTheme.secondaryText)
                                     .padding(.leading, 12)
                             }
@@ -107,7 +107,7 @@ struct AnswerLinesView: View {
                     ForEach(line.examples.indices, id: \.self) { ei in
                         let eg = line.examples[ei]
                         Text("例：" + eg)
-                            .appFont(13)
+                            .appFont(13, .medium)
                             .foregroundColor(AppTheme.secondaryText)
                             .padding(.leading, 14)
                     }
@@ -130,41 +130,13 @@ struct PitfallsView: View {
                     .foregroundColor(.orange)
                 ForEach(pitfalls.indices, id: \.self) { pi in
                     Text("• " + pitfalls[pi])
-                        .appFont(13)
+                        .appFont(13, .medium)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
             .background(AppTheme.warnBackground)
             .cornerRadius(10)
-        }
-    }
-}
-
-// MARK: - 收起状态只显示总括 + 口诀（和浏览器同款；分节标题属于展开内容，不放这里）
-
-struct CollapsedMindmapView: View {
-    let block: MindmapBlock
-    let koujue: String?
-    let toggle: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if !block.branches.isEmpty {
-                Text(block.branches.joined(separator: " · "))
-                    .appFont(13, .semibold)
-                    .foregroundColor(AppTheme.blue)
-                    .padding(.vertical, 6)
-                    .padding(.horizontal, 10)
-                    .background(AppTheme.noteBackground)
-                    .cornerRadius(8)
-            }
-            if let koujue, !koujue.isEmpty {
-                NoteBlock(title: "口诀", text: koujue)
-            }
-            Button("展开全文") { toggle() }
-                .appFont(14, .semibold)
-                .foregroundColor(AppTheme.blue)
         }
     }
 }
@@ -199,10 +171,10 @@ struct MaskedPlaceholder: View {
         Button(action: onReveal) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("••••••••••")
-                    .appFont(15)
+                    .appFont(15, .medium)
                     .foregroundColor(AppTheme.secondaryText)
                 Text("已遮住 · 点一下显示答案")
-                    .appFont(13)
+                    .appFont(13, .medium)
                     .foregroundColor(AppTheme.secondaryText)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -235,11 +207,11 @@ struct SearchHitGroupRow: View {
                             .appFont(15, .semibold)
                     }
                     Text(group.best.subtitle)
-                        .appFont(12)
+                        .appFont(12, .medium)
                         .foregroundColor(AppTheme.secondaryText)
                     if !group.best.snippet.isEmpty {
                         Text(group.best.snippet)
-                            .appFont(13)
+                            .appFont(13, .medium)
                             .foregroundColor(AppTheme.secondaryText)
                             .lineLimit(2)
                     }
@@ -293,7 +265,7 @@ struct PortraitImage: View {
                 ZStack {
                     AppTheme.noteBackground
                     Text(String(name.prefix(1)))
-                        .font(.system(size: size * 0.42, weight: .bold))
+                        .font(.system(size: (size * 0.42).rounded(), weight: .bold))
                         .foregroundColor(AppTheme.blue)
                 }
             }
