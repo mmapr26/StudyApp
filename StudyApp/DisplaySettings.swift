@@ -189,7 +189,8 @@ struct AppFontModifier: ViewModifier {
 
     private var scaledSize: CGFloat {
         let scaled = base * display.fontScale * (sizeClass == .regular ? 1.07 : 1.0)
-        return max(display.minFontSize, scaled)
+        // v2.2.0：字号取整（16.05pt 这类非整数磅值会让字形落在半像素上发虚，取整后和系统原生 App 同样锐利）
+        return max(display.minFontSize, scaled.rounded())
     }
 }
 

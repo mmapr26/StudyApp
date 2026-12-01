@@ -248,12 +248,61 @@ struct Figure: Decodable, Identifiable {
 
 // MARK: - 搜索结果（标题命中在前，★★★ 优先）
 
+/// 一次出现：一张卡在某一个章节/小节里的一次出现。
 struct SearchHit: Identifiable {
-    var id: String { cardId }
+    /// 同一题在不同章节各算一条出现，id 必须带位置才唯一。
+    var id: String { cardId + "@" + locationId }
     let cardId: String
+    /// 教基：章节 id；体育：小节名。
+    let locationId: String
     let title: String
     let subtitle: String
     let stars: Int
     let titleHit: Bool
     let snippet: String
+}
+
+/// 按标题合并后的搜索结果组（浏览器 navSearchCards 同款：
+/// 同一题跨章节出现合并成一条，挂多个章节标签，点哪个跳哪个）。
+struct SearchHitGroup: Identifiable {
+    var id: String { normalizedTitle }
+    /// 归一化标题（去首尾空白、连续空白折成一个空格），合并键。
+    let normalizedTitle: String
+    /// 组内各次出现，已按（标题命中、星级）排好、最佳在前；并列保持章节扫描顺序。
+    var occurrences: [SearchHit]
+
+    var title: String { best.title }
+    var best: SearchHit { occurrences[0] }
+}
+
+/// 按归一化标题合并搜索命中（浏览器同款），组按最佳出现排序，最多 30 组。
+func groupSearchHits(_ hits: [SearchHit]) -> [SearchHitGroup] {
+    var groups: [SearchHitGroup] = []
+    var indexByTitle: [String: Int] = [:]
+    for hit in hits {
+        let key = hit.title
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        if let i = indexByTitle[key] {
+            groups[i].occurrences.append(hit)
+        } else {
+            indexByTitle[key] = groups.count
+            groups.append(SearchHitGroup(normalizedTitle: key, occurrences: [hit]))
+        }
+    }
+    for i in groups.indices {
+        groups[i].occurrences.sort {
+            if $0.titleHit != $1.titleHit { return $0.titleHit }
+            return $0.stars > $1.stars
+        }
+    }
+    groups.sort {
+        let a = $0.best, b = $1.best
+        if a.titleHit != b.titleHit { return a.titleHit }
+        if a.stars != b.stars { return a.stars > b.stars }
+        return a.title < b.title
+    }
+    return Array(groups.prefix(30))
 }

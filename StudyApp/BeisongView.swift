@@ -9,6 +9,10 @@ struct BeisongView: View {
     @State private var searchText = ""
     @State private var selectedChapterId: String?
     @State private var selectedPart = "全部"
+    /// 大类折叠态（点大类标题展开/收起该部分）
+    @State private var collapsedParts: Set<String> = []
+    /// 搜索结果点选（编程式导航，见 searchResults）
+    @State private var selectedSearchCard: BeisongSearchDestination?
     /// 人物分类目录共享状态：iPad 上目录放左栏人物条目之下，点目录行让右侧人物页跳转
     @StateObject private var figuresDirState = FiguresDirectoryState()
 
@@ -63,79 +67,146 @@ struct BeisongView: View {
     }
 
     // MARK: 侧栏 / 章节列表
+    //
+    // v2.2.0：筛选 chips 从 List 里挪出来（分段 Picker 放在带 selection 的 List 行里，
+    // 点按会被 List 的行选择吃掉，点了没反应）；大类标题改成可点按的折叠按钮。
 
     private var sidebar: some View {
-        List(selection: $selectedChapterId) {
-            if searching {
-                searchResults
-            } else {
-                partPicker
-                ForEach(parts) { part in
-                    Section(part.name) {
-                        ForEach(chapters.filter { $0.part == part.id }) { chapter in
-                            chapterRow(chapter)
-                                .tag(chapter.id)
-                        }
-                    }
-                }
-                Section("附录") {
-                    NavigationLink(destination: FiguresView().environmentObject(figuresDirState)) {
-                        Label("人物总表 · 198 位", systemImage: "person.2.fill")
-                    }
-                }
-                // 人物目录：只在看人物总表时显示（放左栏人物条目之下）
-                if figuresDirState.figuresVisible {
-                    Section("人物总表") {
-                        FiguresDirectoryView(
-                            groups: figureDirectoryGroups(content: contentStore.content,
-                                                          query: figuresDirState.searchText,
-                                                          starFilter: figuresDirState.starFilter),
-                            dirState: figuresDirState,
-                            onJump: { figuresDirState.requestJump($0) }
-                        )
-                    }
-                }
+        VStack(spacing: 0) {
+            if !searching {
+                partChips
             }
-        }
-        .pageListStyle()
-        .navigationTitle("教基")
-        .searchable(text: $searchText, prompt: "搜卡片标题或正文")
-    }
-
-    private var chapterList: some View {
-        List {
-            if searching {
-                searchResults
-            } else {
-                partPicker
-                ForEach(parts) { part in
-                    Section(part.name) {
-                        ForEach(chapters.filter { $0.part == part.id }) { chapter in
-                            NavigationLink(destination: BeisongChapterCardsView(chapter: chapter)) {
-                                chapterRow(chapter)
+            List(selection: $selectedChapterId) {
+                if searching {
+                    searchResults
+                } else {
+                    ForEach(parts) { part in
+                        Section(header: partHeader(part)) {
+                            if !collapsedParts.contains(part.id) {
+                                ForEach(chapters.filter { $0.part == part.id }) { chapter in
+                                    chapterRow(chapter)
+                                        .tag(chapter.id)
+                                }
                             }
                         }
                     }
-                }
-                Section("附录") {
-                    NavigationLink(destination: FiguresView().environmentObject(figuresDirState)) {
-                        Label("人物总表 · 198 位", systemImage: "person.2.fill")
+                    Section("附录") {
+                        NavigationLink(destination: FiguresView().environmentObject(figuresDirState)) {
+                            Label("人物总表 · 200 位", systemImage: "person.2.fill")
+                        }
+                    }
+                    // 人物目录：只在看人物总表时显示（放左栏人物条目之下）
+                    if figuresDirState.figuresVisible {
+                        Section("人物总表") {
+                            FiguresDirectoryView(
+                                groups: figureDirectoryGroups(content: contentStore.content,
+                                                              query: figuresDirState.searchText,
+                                                              starFilter: figuresDirState.starFilter),
+                                dirState: figuresDirState,
+                                onJump: { figuresDirState.requestJump($0) }
+                            )
+                        }
                     }
                 }
             }
+            .pageListStyle()
         }
-        .pageListStyle()
-    }
-
-    private var partPicker: some View {
-        Picker("部分", selection: $selectedPart) {
-            Text("全部").tag("全部")
-            ForEach(parts) { part in
-                Text(part.name).tag(part.id)
+        .navigationTitle("教基")
+        .searchable(text: $searchText, prompt: "搜卡片标题或正文")
+        .navigationDestination(item: $selectedSearchCard) { dest in
+            if let chapter = contentStore.beisongChapter(id: dest.chapterId) {
+                BeisongCardPagerView(chapter: chapter, initialCardId: dest.cardId, currentCardId: .constant(nil))
             }
         }
-        .pickerStyle(.segmented)
-        .listRowBackground(Color.clear)
+    }
+
+    private var chapterList: some View {
+        VStack(spacing: 0) {
+            if !searching {
+                partChips
+            }
+            List {
+                if searching {
+                    searchResults
+                } else {
+                    ForEach(parts) { part in
+                        Section(header: partHeader(part)) {
+                            if !collapsedParts.contains(part.id) {
+                                ForEach(chapters.filter { $0.part == part.id }) { chapter in
+                                    NavigationLink(destination: BeisongChapterCardsView(chapter: chapter)) {
+                                        chapterRow(chapter)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Section("附录") {
+                        NavigationLink(destination: FiguresView().environmentObject(figuresDirState)) {
+                            Label("人物总表 · 200 位", systemImage: "person.2.fill")
+                        }
+                    }
+                }
+            }
+            .pageListStyle()
+        }
+        .navigationDestination(item: $selectedSearchCard) { dest in
+            if let chapter = contentStore.beisongChapter(id: dest.chapterId) {
+                BeisongCardPagerView(chapter: chapter, initialCardId: dest.cardId, currentCardId: .constant(nil))
+            }
+        }
+    }
+
+    /// 顶部筛选 chips（普通按钮，不放在 List 行里，点按不再被 List 吃掉）。
+    private var partChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                partChip(label: "全部", id: "全部")
+                ForEach(parts) { part in
+                    partChip(label: part.name, id: part.id)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+        }
+        .background(AppTheme.cardBackground)
+    }
+
+    private func partChip(label: String, id: String) -> some View {
+        let selected = selectedPart == id
+        return Button(action: { selectedPart = id }) {
+            Text(label)
+                .appFont(13, .semibold)
+                .foregroundColor(selected ? .white : AppTheme.blue)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(selected ? AppTheme.blue : AppTheme.noteBackground)
+                .cornerRadius(16)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// 大类标题：点一下展开/收起该部分。
+    private func partHeader(_ part: BeisongPart) -> some View {
+        Button(action: {
+            if collapsedParts.contains(part.id) {
+                collapsedParts.remove(part.id)
+            } else {
+                collapsedParts.insert(part.id)
+            }
+        }) {
+            HStack {
+                Text(part.name)
+                    .appFont(14, .semibold)
+                    .foregroundColor(AppTheme.secondaryText)
+                Spacer()
+                Image(systemName: collapsedParts.contains(part.id) ? "chevron.right" : "chevron.down")
+                    .appFont(12, .semibold)
+                    .foregroundColor(AppTheme.secondaryText)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func chapterRow(_ chapter: BeisongChapter) -> some View {
@@ -162,50 +233,40 @@ struct BeisongView: View {
         .padding(.vertical, 2)
     }
 
-    // MARK: 搜索（标题命中在前，★★★ 优先，最多 50 条）
+    // MARK: 搜索（标题命中在前，★★★ 优先；同一题跨章节合并成一条挂章节标签；最多 30 组）
 
     private var searchResults: some View {
-        let hits = searchBeisong(searchText)
+        let groups = searchBeisong(searchText)
         return Group {
-            if hits.isEmpty {
+            if groups.isEmpty {
                 Text("没有找到相关卡片")
                     .foregroundColor(AppTheme.secondaryText)
             } else {
-                ForEach(hits) { hit in
-                    if let chapter = chapterContaining(cardId: hit.cardId),
-                       let card = chapter.cards.first(where: { $0.id == hit.cardId }) {
-                        NavigationLink(destination: BeisongCardDetailView(chapter: chapter, card: card)) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack(spacing: 6) {
-                                    StarBadge(stars: hit.stars)
-                                    Text(hit.title)
-                                        .appFont(15, .semibold)
-                                }
-                                Text(hit.subtitle)
-                                    .appFont(12)
-                                    .foregroundColor(AppTheme.secondaryText)
-                                if !hit.snippet.isEmpty {
-                                    Text(hit.snippet)
-                                        .appFont(13)
-                                        .foregroundColor(AppTheme.secondaryText)
-                                        .lineLimit(2)
-                                }
-                            }
-                            .padding(.vertical, 2)
-                        }
+                ForEach(groups) { group in
+                    SearchHitGroupRow(group: group, chipLabel: { occ in
+                        chapterChipLabel(chapterId: occ.locationId)
+                    }) { occ in
+                        selectedSearchCard = BeisongSearchDestination(chapterId: occ.locationId, cardId: occ.cardId)
                     }
                 }
             }
         }
     }
 
-    private func chapterContaining(cardId: String) -> BeisongChapter? {
-        contentStore.content?.beisong.chapters.first { ch in
-            ch.cards.contains { $0.id == cardId }
+    /// 章节标签文案：部分名·第N章（浏览器同款；只写第N章会在各部分间重号）。
+    private func chapterChipLabel(chapterId: String) -> String {
+        guard let chapter = contentStore.beisongChapter(id: chapterId) else { return "" }
+        let partName = parts.first(where: { $0.id == chapter.part })?.name ?? ""
+        let short: String
+        if let range = chapter.title.range(of: "章") {
+            short = String(chapter.title[..<range.upperBound])
+        } else {
+            short = chapter.title
         }
+        return partName.isEmpty ? short : partName + "·" + short
     }
 
-    private func searchBeisong(_ query: String) -> [SearchHit] {
+    private func searchBeisong(_ query: String) -> [SearchHitGroup] {
         guard let content = contentStore.content else { return [] }
         let q = query.lowercased()
         var hits: [SearchHit] = []
@@ -220,7 +281,7 @@ struct BeisongView: View {
                     let end = card.body.index(range.upperBound, offsetBy: 40, limitedBy: card.body.endIndex) ?? card.body.endIndex
                     snippet = String(card.body[start..<end])
                 }
-                hits.append(SearchHit(cardId: card.id, title: card.title, subtitle: ch.title,
+                hits.append(SearchHit(cardId: card.id, locationId: ch.id, title: card.title, subtitle: ch.title,
                                       stars: card.level, titleHit: titleHit, snippet: snippet))
             }
         }
@@ -229,8 +290,15 @@ struct BeisongView: View {
             if $0.stars != $1.stars { return $0.stars > $1.stars }
             return $0.title < $1.title
         }
-        return Array(hits.prefix(50))
+        return groupSearchHits(hits)
     }
+}
+
+/// 搜索结果点选目标（编程式导航用；每次点选生成新实例，保证重复点选同一张卡也能跳）。
+struct BeisongSearchDestination: Identifiable, Hashable {
+    let id = UUID()
+    let chapterId: String
+    let cardId: String
 }
 
 // MARK: - 章内卡片列表
@@ -242,6 +310,8 @@ struct BeisongChapterCardsView: View {
     @EnvironmentObject var progressStore: ProgressStore
     @EnvironmentObject var display: DisplaySettings
     let chapter: BeisongChapter
+    /// 当前在看的卡（详情页切卡后回列表时高亮 + 定位到这一行）
+    @State private var currentCardId: String?
 
     /// iPad 卡片网格（设置里选了列表才回单列）；iPhone 永远单列列表。
     private var useGrid: Bool { DeviceInfo.isPad && display.padLayout != .list }
@@ -250,33 +320,41 @@ struct BeisongChapterCardsView: View {
         Group {
             if useGrid {
                 GeometryReader { geo in
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 12) {
-                            if !chapter.overview.isEmpty {
-                                Text(chapter.overview)
-                                    .appFont(13)
-                                    .foregroundColor(AppTheme.secondaryText)
-                                    .padding(12)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(AppTheme.noteBackground)
-                                    .cornerRadius(10)
-                            }
-                            if chapter.tree != nil {
-                                NavigationLink(destination: MindmapOutlineView(chapter: chapter)) {
-                                    Label("导图大纲", systemImage: "list.bullet.indent")
-                                        .appFont(15, .semibold)
-                                        .foregroundColor(AppTheme.blue)
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 12) {
+                                if !chapter.overview.isEmpty {
+                                    Text(chapter.overview)
+                                        .appFont(13)
+                                        .foregroundColor(AppTheme.secondaryText)
+                                        .padding(12)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .background(AppTheme.noteBackground)
+                                        .cornerRadius(10)
+                                }
+                                if chapter.tree != nil {
+                                    NavigationLink(destination: MindmapOutlineView(chapter: chapter, currentCardId: $currentCardId)) {
+                                        Label("导图大纲", systemImage: "list.bullet.indent")
+                                            .appFont(15, .semibold)
+                                            .foregroundColor(AppTheme.blue)
+                                    }
+                                }
+                                LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: geo.size.width, spacing: 12), spacing: 12) {
+                                    ForEach(chapter.cards) { card in
+                                        BeisongCardCell(chapter: chapter, card: card, highlighted: currentCardId == card.id, currentCardId: $currentCardId)
+                                            .id(card.id)
+                                    }
                                 }
                             }
-                            LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: geo.size.width, spacing: 12), spacing: 12) {
-                                ForEach(chapter.cards) { card in
-                                    BeisongCardCell(chapter: chapter, card: card)
-                                }
+                            .padding(16)
+                        }
+                        .background(AppTheme.pageBackground)
+                        .onAppear {
+                            if let id = currentCardId {
+                                proxy.scrollTo(id, anchor: .center)
                             }
                         }
-                        .padding(16)
                     }
-                    .background(AppTheme.pageBackground)
                 }
             } else {
                 List {
@@ -287,14 +365,14 @@ struct BeisongChapterCardsView: View {
                             .listRowBackground(AppTheme.noteBackground)
                     }
                     if chapter.tree != nil {
-                        NavigationLink(destination: MindmapOutlineView(chapter: chapter)) {
+                        NavigationLink(destination: MindmapOutlineView(chapter: chapter, currentCardId: $currentCardId)) {
                             Label("导图大纲", systemImage: "list.bullet.indent")
                                 .appFont(15, .semibold)
                                 .foregroundColor(AppTheme.blue)
                         }
                     }
                     ForEach(chapter.cards) { card in
-                        NavigationLink(destination: BeisongCardDetailView(chapter: chapter, card: card)) {
+                        NavigationLink(destination: BeisongCardPagerView(chapter: chapter, initialCardId: card.id, currentCardId: $currentCardId)) {
                             HStack(spacing: 10) {
                                 CheckButton(checked: progressStore.isChecked(card.id)) {
                                     progressStore.toggle(card.id)
@@ -318,6 +396,7 @@ struct BeisongChapterCardsView: View {
                             }
                             .padding(.vertical, 2)
                         }
+                        .listRowBackground(currentCardId == card.id ? AppTheme.blue.opacity(0.10) : Color.clear)
                     }
                 }
                 .pageListStyle()
@@ -343,9 +422,11 @@ struct BeisongCardCell: View {
     @EnvironmentObject var display: DisplaySettings
     let chapter: BeisongChapter
     let card: BeisongCard
+    var highlighted = false
+    @Binding var currentCardId: String?
 
     var body: some View {
-        NavigationLink(destination: BeisongCardDetailView(chapter: chapter, card: card)) {
+        NavigationLink(destination: BeisongCardPagerView(chapter: chapter, initialCardId: card.id, currentCardId: $currentCardId)) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     StarBadge(stars: card.level)
@@ -370,142 +451,34 @@ struct BeisongCardCell: View {
             .padding(display.density == .compact ? 10 : 14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .studyCard()
+            .overlay(
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke(AppTheme.blue, lineWidth: highlighted ? 2 : 0)
+            )
         }
         .buttonStyle(.plain)
     }
 }
 
-// MARK: - 卡片详情
-
-struct BeisongCardDetailView: View {
-    @EnvironmentObject var progressStore: ProgressStore
-    @EnvironmentObject var display: DisplaySettings
-    let chapter: BeisongChapter
-    let card: BeisongCard
-    @State private var revealed: Bool?
-    @State private var expanded: Bool?
-
-    private var hidden: Bool {
-        if let revealed { return !revealed }
-        return progressStore.selfTest
-    }
-
-    /// 卡片默认状态（设置）：收起只看总括 / 展开全文；点一次后以本次操作为准。
-    private var isExpanded: Bool { expanded ?? (display.cardDefault == .expanded) }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                header
-                if let mm = card.mindmap {
-                    if isExpanded {
-                        MindmapSectionsView(block: mm, hidden: hidden)
-                        Button("收起") { expanded = false }
-                            .appFont(14, .semibold)
-                            .foregroundColor(AppTheme.blue)
-                    } else {
-                        CollapsedMindmapView(block: mm, isExpanded: isExpanded) {
-                            expanded = !isExpanded
-                        }
-                    }
-                } else {
-                    if !card.detail.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            ForEach(card.detail.indices, id: \.self) { di in
-                                HStack(alignment: .top, spacing: 6) {
-                                    Text("•").foregroundColor(AppTheme.blue)
-                                    Text(card.detail[di]).appFont(14)
-                                }
-                            }
-                        }
-                    }
-                    if hidden {
-                        Text("••••••")
-                            .appFont(15)
-                            .foregroundColor(AppTheme.secondaryText)
-                    } else if isExpanded {
-                        Text(card.body)
-                            .appFont(15)
-                            .lineSpacing(4)
-                    } else {
-                        Text(card.body)
-                            .appFont(15)
-                            .lineSpacing(4)
-                            .lineLimit(3)
-                        Button("展开全文") { expanded = true }
-                            .appFont(14, .semibold)
-                            .foregroundColor(AppTheme.blue)
-                    }
-                }
-                if let yihun = card.yihun, !yihun.isEmpty {
-                    extraBlock(title: "易混", text: yihun)
-                }
-                if let koujue = card.koujue, !koujue.isEmpty {
-                    extraBlock(title: "口诀", text: koujue)
-                }
-            }
-            .padding(16)
-        }
-        .background(AppTheme.pageBackground)
-        .navigationTitle(card.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                HStack(spacing: 16) {
-                    Button(hidden ? "显示答案" : "自测") {
-                        revealed = hidden
-                    }
-                    .appFont(14, .semibold)
-                    .foregroundColor(AppTheme.blue)
-                    CheckButton(checked: progressStore.isChecked(card.id)) {
-                        progressStore.toggle(card.id)
-                    }
-                }
-            }
-        }
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                StarBadge(stars: card.level)
-                Text(card.exam)
-                    .appFont(12)
-                    .foregroundColor(AppTheme.secondaryText)
-                Spacer()
-                Text(chapter.title)
-                    .appFont(12)
-                    .foregroundColor(AppTheme.secondaryText)
-            }
-            Text(card.title)
-                .appFont(20, .bold)
-        }
-    }
-
-    private func extraBlock(title: String, text: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .appFont(14, .bold)
-                .foregroundColor(AppTheme.blue)
-            Text(text)
-                .appFont(14)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(AppTheme.noteBackground)
-        .cornerRadius(10)
-    }
-}
-
 // MARK: - 导图大纲（可折叠；点 kind=item 的节点跳卡片）
+//
+// v2.2.0：节点跳转改走编程式导航（选中的卡存在 @State，navigationDestination 推详情）。
+// v2.1.0 是每行里嵌 NavigationLink + 折叠按钮，行点按会串到别的卡、返回还会一路翻卡；
+// 现在行里只有普通按钮，点谁就推谁，返回只弹一层回到导图原位置。
+// 节点到卡片按 key（webKey）优先、标题兜底精确对应（数据已全量核对：628 个 item 节点
+// key 与标题双匹配且一致，无重名）。
 
 struct MindmapOutlineView: View {
     let chapter: BeisongChapter
+    @Binding var currentCardId: String?
+    @State private var selectedCard: BeisongCard?
 
     var body: some View {
         List {
             if let tree = chapter.tree {
-                OutlineNodeView(node: tree, chapter: chapter)
+                OutlineNodeView(node: tree, chapter: chapter) { card in
+                    selectedCard = card
+                }
             } else {
                 Text("本章没有导图")
                     .foregroundColor(AppTheme.secondaryText)
@@ -514,17 +487,25 @@ struct MindmapOutlineView: View {
         .pageListStyle()
         .navigationTitle("\(chapter.title) · 导图")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(item: $selectedCard) { card in
+            BeisongCardPagerView(chapter: chapter, initialCardId: card.id, currentCardId: $currentCardId)
+        }
     }
 }
 
 struct OutlineNodeView: View {
     let node: MindmapNode
     let chapter: BeisongChapter
+    let onSelect: (BeisongCard) -> Void
     @State private var isExpanded = true
 
     private var children: [MindmapNode] { node.children ?? [] }
     private var card: BeisongCard? {
         guard node.kind == "item" else { return nil }
+        if let key = node.key, !key.isEmpty,
+           let byKey = chapter.cards.first(where: { $0.webKey == key }) {
+            return byKey
+        }
         return chapter.cards.first { $0.title == node.title }
     }
 
@@ -543,17 +524,27 @@ struct OutlineNodeView: View {
                     Color.clear.frame(width: 20, height: 20)
                 }
                 if let card {
-                    NavigationLink(destination: BeisongCardDetailView(chapter: chapter, card: card)) {
+                    Button(action: { onSelect(card) }) {
                         nodeLabel
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                 } else {
-                    nodeLabel
+                    // 分组节点没有卡：点标题展开/收起该组
+                    Button(action: { if !children.isEmpty { isExpanded.toggle() } }) {
+                        nodeLabel
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(children.isEmpty)
                 }
             }
             .padding(.vertical, 3)
             if isExpanded {
                 ForEach(children) { child in
-                    OutlineNodeView(node: child, chapter: chapter)
+                    OutlineNodeView(node: child, chapter: chapter, onSelect: onSelect)
                         .padding(.leading, 18)
                 }
             }

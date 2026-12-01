@@ -171,6 +171,11 @@ final class ContentStore: ObservableObject {
         return ids.compactMap { byId[$0] }
     }
 
+    /// 某小节的全部卡（文件顺序，供详情翻页器用）。
+    func tiyuCards(subject: String, subchapter: String) -> [TiyuCard] {
+        content?.tiyu.cards.filter { $0.subject == subject && $0.subchapter == subchapter } ?? []
+    }
+
     /// 全部人物（时间线用 sortYear 排序，解析不出的排最后）
     var allFigures: [Figure] {
         let figs = content?.figures.categories.flatMap { $0.figures } ?? []

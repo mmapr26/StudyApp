@@ -8,6 +8,8 @@ struct TiyuView: View {
 
     @State private var searchText = ""
     @State private var selectedSubjectName: String?
+    /// 搜索结果点选（编程式导航，见 searchResults）
+    @State private var selectedSearchCard: TiyuSearchDestination?
 
     /// 只按设备分栏（v2.1.0）：iPhone Pro Max 横屏误进分栏会露黑空 pane，见教基页同款修复。
     private var isPad: Bool { DeviceInfo.isPad }
@@ -32,10 +34,31 @@ struct TiyuView: View {
                 NavigationSplitView {
                     sidebar
                 } detail: {
-                    if let name = selectedSubjectName,
-                       let subject = subjects.first(where: { $0.name == name }) {
-                        NavigationStack {
-                            TiyuSubjectView(subject: subject)
+                    if let name = selectedSubjectName {
+                        if name == "3d-muscle" {
+                            NavigationStack {
+                                WebPageScreen(url: Study3DPages.muscle, title: "三维肌肉图")
+                            }
+                        } else if name == "3d-atlas" {
+                            NavigationStack {
+                                WebPageScreen(url: Study3DPages.atlas, title: "人体图谱")
+                            }
+                        } else if let subject = subjects.first(where: { $0.name == name }) {
+                            NavigationStack {
+                                TiyuSubjectView(subject: subject)
+                            }
+                        } else {
+                            // v2.1.0：空详情整块铺满底色 + 居中占位，不再露黑底
+                            VStack(spacing: 12) {
+                                Image(systemName: "sportscourt.fill")
+                                    .appFont(40)
+                                    .foregroundColor(AppTheme.secondaryText)
+                                Text("请在左侧选择科目")
+                                    .appFont(15)
+                                    .foregroundColor(AppTheme.secondaryText)
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(AppTheme.pageBackground)
                         }
                     } else {
                         // v2.1.0：空详情整块铺满底色 + 居中占位，不再露黑底
@@ -70,11 +93,23 @@ struct TiyuView: View {
                     subjectRow(subject)
                         .tag(subject.name)
                 }
+                // v2.2.0：三维图谱（只进 App 目录，不进网页体育页目录）
+                Section("三维图谱") {
+                    Label("三维肌肉图", systemImage: "figure.walk")
+                        .tag("3d-muscle")
+                    Label("人体图谱", systemImage: "person.fill")
+                        .tag("3d-atlas")
+                }
             }
         }
         .pageListStyle()
         .navigationTitle("学科体育")
         .searchable(text: $searchText, prompt: "搜卡片标题或正文")
+        .navigationDestination(item: $selectedSearchCard) { dest in
+            if let card = contentStore.tiyuCard(id: dest.cardId) {
+                TiyuCardPagerView.pager(for: card, contentStore: contentStore, currentCardId: .constant(nil))
+            }
+        }
     }
 
     private var subjectList: some View {
@@ -87,9 +122,23 @@ struct TiyuView: View {
                         subjectRow(subject)
                     }
                 }
+                // v2.2.0：三维图谱（只进 App 目录，不进网页体育页目录）
+                Section("三维图谱") {
+                    NavigationLink(destination: WebPageScreen(url: Study3DPages.muscle, title: "三维肌肉图")) {
+                        Label("三维肌肉图", systemImage: "figure.walk")
+                    }
+                    NavigationLink(destination: WebPageScreen(url: Study3DPages.atlas, title: "人体图谱")) {
+                        Label("人体图谱", systemImage: "person.fill")
+                    }
+                }
             }
         }
         .pageListStyle()
+        .navigationDestination(item: $selectedSearchCard) { dest in
+            if let card = contentStore.tiyuCard(id: dest.cardId) {
+                TiyuCardPagerView.pager(for: card, contentStore: contentStore, currentCardId: .constant(nil))
+            }
+        }
     }
 
     private func subjectRow(_ subject: TiyuSubject) -> some View {
@@ -117,43 +166,27 @@ struct TiyuView: View {
         .padding(.vertical, 2)
     }
 
-    // MARK: 搜索（标题命中在前，星级 / 高频优先，最多 50 条）
+    // MARK: 搜索（标题命中在前，星级 / 高频优先；同一题跨小节合并成一条挂小节标签；最多 30 组）
 
     private var searchResults: some View {
-        let hits = searchTiyu(searchText)
+        let groups = searchTiyu(searchText)
         return Group {
-            if hits.isEmpty {
+            if groups.isEmpty {
                 Text("没有找到相关卡片")
                     .foregroundColor(AppTheme.secondaryText)
             } else {
-                ForEach(hits) { hit in
-                    if let card = contentStore.tiyuCard(id: hit.cardId) {
-                        NavigationLink(destination: TiyuCardDetailView(card: card)) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack(spacing: 6) {
-                                    StarBadge(stars: hit.stars)
-                                    Text(hit.title)
-                                        .appFont(15, .semibold)
-                                }
-                                Text(hit.subtitle)
-                                    .appFont(12)
-                                    .foregroundColor(AppTheme.secondaryText)
-                                if !hit.snippet.isEmpty {
-                                    Text(hit.snippet)
-                                        .appFont(13)
-                                        .foregroundColor(AppTheme.secondaryText)
-                                        .lineLimit(2)
-                                }
-                            }
-                            .padding(.vertical, 2)
-                        }
+                ForEach(groups) { group in
+                    SearchHitGroupRow(group: group, chipLabel: { occ in
+                        occ.locationId
+                    }) { occ in
+                        selectedSearchCard = TiyuSearchDestination(cardId: occ.cardId)
                     }
                 }
             }
         }
     }
 
-    private func searchTiyu(_ query: String) -> [SearchHit] {
+    private func searchTiyu(_ query: String) -> [SearchHitGroup] {
         guard let content = contentStore.content else { return [] }
         let q = query.lowercased()
         var hits: [SearchHit] = []
@@ -168,7 +201,7 @@ struct TiyuView: View {
                 let end = card.answer.index(range.upperBound, offsetBy: 40, limitedBy: card.answer.endIndex) ?? card.answer.endIndex
                 snippet = String(card.answer[start..<end])
             }
-            hits.append(SearchHit(cardId: card.id, title: titleText,
+            hits.append(SearchHit(cardId: card.id, locationId: card.subchapter, title: titleText,
                                   subtitle: "\(card.subject) · \(card.subchapter)",
                                   stars: card.stars, titleHit: titleHit, snippet: snippet))
         }
@@ -177,8 +210,14 @@ struct TiyuView: View {
             if $0.stars != $1.stars { return $0.stars > $1.stars }
             return $0.title < $1.title
         }
-        return Array(hits.prefix(50))
+        return groupSearchHits(hits)
     }
+}
+
+/// 搜索结果点选目标（编程式导航用；每次点选生成新实例，保证重复点选同一张卡也能跳）。
+struct TiyuSearchDestination: Identifiable, Hashable {
+    let id = UUID()
+    let cardId: String
 }
 
 // MARK: - 科目内子章节列表
@@ -269,6 +308,8 @@ struct TiyuSubchapterCardsView: View {
     @EnvironmentObject var display: DisplaySettings
     let subject: TiyuSubject
     let subchapterName: String
+    /// 当前在看的卡（详情页切卡后回列表时高亮 + 定位到这一行）
+    @State private var currentCardId: String?
 
     private var cards: [TiyuCard] {
         contentStore.content?.tiyu.cards.filter { $0.subject == subject.name && $0.subchapter == subchapterName } ?? []
@@ -280,9 +321,10 @@ struct TiyuSubchapterCardsView: View {
     private func section(_ title: String, cards: [TiyuCard]) -> some View {
         Section(title) {
             ForEach(cards) { card in
-                NavigationLink(destination: TiyuCardDetailView(card: card)) {
+                NavigationLink(destination: TiyuCardPagerView.pager(for: card, contentStore: contentStore, currentCardId: $currentCardId)) {
                     TiyuCardRow(card: card)
                 }
+                .listRowBackground(currentCardId == card.id ? AppTheme.blue.opacity(0.10) : Color.clear)
             }
         }
     }
@@ -294,13 +336,18 @@ struct TiyuSubchapterCardsView: View {
                 .foregroundColor(AppTheme.secondaryText)
             LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: width, spacing: 12), spacing: 12) {
                 ForEach(cards) { card in
-                    NavigationLink(destination: TiyuCardDetailView(card: card)) {
+                    NavigationLink(destination: TiyuCardPagerView.pager(for: card, contentStore: contentStore, currentCardId: $currentCardId)) {
                         TiyuCardRow(card: card)
                             .padding(display.density == .compact ? 10 : 14)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .studyCard()
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 16)
+                                    .stroke(AppTheme.blue, lineWidth: currentCardId == card.id ? 2 : 0)
+                            )
                     }
                     .buttonStyle(.plain)
+                    .id(card.id)
                 }
             }
         }
@@ -314,16 +361,23 @@ struct TiyuSubchapterCardsView: View {
         return Group {
             if useGrid {
                 GeometryReader { geo in
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 16) {
-                            if !k18.isEmpty { gridSection("18考点速记 · 华图《考前30分》", cards: k18, width: geo.size.width) }
-                            if !obj.isEmpty { gridSection("客观题", cards: obj, width: geo.size.width) }
-                            if !jdg.isEmpty { gridSection("判断", cards: jdg, width: geo.size.width) }
-                            if !qa.isEmpty { gridSection("问答", cards: qa, width: geo.size.width) }
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 16) {
+                                if !k18.isEmpty { gridSection("18考点速记 · 华图《考前30分》", cards: k18, width: geo.size.width) }
+                                if !obj.isEmpty { gridSection("客观题", cards: obj, width: geo.size.width) }
+                                if !jdg.isEmpty { gridSection("判断", cards: jdg, width: geo.size.width) }
+                                if !qa.isEmpty { gridSection("问答", cards: qa, width: geo.size.width) }
+                            }
+                            .padding(16)
                         }
-                        .padding(16)
+                        .background(AppTheme.pageBackground)
+                        .onAppear {
+                            if let id = currentCardId {
+                                proxy.scrollTo(id, anchor: .center)
+                            }
+                        }
                     }
-                    .background(AppTheme.pageBackground)
                 }
             } else {
                 List {
@@ -392,214 +446,5 @@ struct TiyuCardRow: View {
             }
         }
         .padding(.vertical, 2)
-    }
-}
-
-// MARK: - 体育卡片详情
-
-struct TiyuCardDetailView: View {
-    @EnvironmentObject var contentStore: ContentStore
-    @EnvironmentObject var progressStore: ProgressStore
-    @EnvironmentObject var display: DisplaySettings
-    let card: TiyuCard
-    @State private var revealed: Bool?
-    @State private var expanded: Bool?
-
-    private var hidden: Bool {
-        if let revealed { return !revealed }
-        return progressStore.selfTest
-    }
-
-    /// 卡片默认状态（设置）：收起只看总括 / 展开全文；点一次后以本次操作为准。
-    private var isExpanded: Bool { expanded ?? (display.cardDefault == .expanded) }
-
-    /// TK-1031 这类判断题：答案在题干末尾的 √ / ×
-    private var judgeMark: Bool? {
-        guard card.kind == "tk_jdg" else { return nil }
-        if card.title.hasSuffix("√") { return true }
-        if card.title.hasSuffix("×") { return false }
-        return nil
-    }
-
-    private var judgeStatement: String {
-        var t = card.title
-        if t.hasSuffix("√") || t.hasSuffix("×") { t = String(t.dropLast()) }
-        return t
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                header
-                if card.kind == "pd" {
-                    pdBody
-                } else if card.kind == "tk_jdg" {
-                    if hidden {
-                        Text("••••••")
-                            .appFont(15)
-                            .foregroundColor(AppTheme.secondaryText)
-                    } else if let mark = judgeMark {
-                        Text(mark ? "√ 正确" : "× 错误")
-                            .appFont(16, .bold)
-                            .foregroundColor(mark ? .green : .red)
-                    }
-                } else if let mm = card.mindmap {
-                    if isExpanded {
-                        MindmapSectionsView(block: mm, hidden: hidden)
-                        Button("收起") { expanded = false }
-                            .appFont(14, .semibold)
-                            .foregroundColor(AppTheme.blue)
-                    } else {
-                        CollapsedMindmapView(block: mm, isExpanded: isExpanded) {
-                            expanded = !isExpanded
-                        }
-                    }
-                } else if let lines = card.lines, !lines.isEmpty {
-                    if isExpanded {
-                        AnswerLinesView(lines: lines, hidden: hidden)
-                        Button("收起") { expanded = false }
-                            .appFont(14, .semibold)
-                            .foregroundColor(AppTheme.blue)
-                    } else {
-                        AnswerLinesView(lines: Array(lines.prefix(2)), hidden: hidden)
-                        Button("展开全文") { expanded = true }
-                            .appFont(14, .semibold)
-                            .foregroundColor(AppTheme.blue)
-                    }
-                } else if !card.answer.isEmpty {
-                    if hidden {
-                        Text("••••••")
-                            .appFont(15)
-                            .foregroundColor(AppTheme.secondaryText)
-                    } else if isExpanded {
-                        Text(card.answer)
-                            .appFont(15)
-                            .lineSpacing(4)
-                    } else {
-                        Text(card.answer)
-                            .appFont(15)
-                            .lineSpacing(4)
-                            .lineLimit(3)
-                        Button("展开全文") { expanded = true }
-                            .appFont(14, .semibold)
-                            .foregroundColor(AppTheme.blue)
-                    }
-                } else {
-                    Text("这道题的答案在原资料里就是空的（和网页上一样），等你用书核对后再补。")
-                        .appFont(13)
-                        .foregroundColor(AppTheme.secondaryText)
-                }
-                if let warn = card.warn, !warn.isEmpty {
-                    Text(warn)
-                        .appFont(13)
-                        .padding(12)
-                        .background(AppTheme.warnBackground)
-                        .cornerRadius(10)
-                }
-                if let mnem = card.mnem, !mnem.isEmpty {
-                    Text(mnem)
-                        .appFont(13)
-                        .padding(12)
-                        .background(AppTheme.noteBackground)
-                        .cornerRadius(10)
-                }
-                if let pits = card.pitfalls, !pits.isEmpty {
-                    PitfallsView(pitfalls: pits)
-                }
-                if let kp = card.knowledgePoint, !kp.isEmpty {
-                    Text("知识点：" + kp)
-                        .appFont(12)
-                        .foregroundColor(AppTheme.secondaryText)
-                }
-                if let related = card.relatedIds, !related.isEmpty {
-                    relatedLinks(related)
-                }
-            }
-            .padding(16)
-        }
-        .background(AppTheme.pageBackground)
-        .navigationTitle(card.type)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                HStack(spacing: 16) {
-                    Button(hidden ? "显示答案" : "自测") {
-                        revealed = hidden
-                    }
-                    .appFont(14, .semibold)
-                    .foregroundColor(AppTheme.blue)
-                    CheckButton(checked: progressStore.isChecked(card.id)) {
-                        progressStore.toggle(card.id)
-                    }
-                }
-            }
-        }
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                StarBadge(stars: card.stars)
-                Text(card.type)
-                    .appFont(12)
-                    .foregroundColor(AppTheme.secondaryText)
-                if !card.freq.isEmpty {
-                    Text(card.freq)
-                        .appFont(12, .semibold)
-                        .foregroundColor(card.freq == "高频" ? .red : AppTheme.secondaryText)
-                }
-                Spacer()
-                Text("\(card.subject) · \(card.subchapter)")
-                    .appFont(12)
-                    .foregroundColor(AppTheme.secondaryText)
-            }
-            Text(card.kind == "tk_jdg" ? judgeStatement : card.displayTitle)
-                .appFont(18, .bold)
-        }
-    }
-
-    private var pdBody: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(card.statement ?? "")
-                .appFont(15)
-            if hidden {
-                Text("••••••")
-                    .appFont(15)
-                    .foregroundColor(AppTheme.secondaryText)
-            } else {
-                Text((card.correct ?? false) ? "√ 正确" : "× 错误")
-                    .appFont(16, .bold)
-                    .foregroundColor((card.correct ?? false) ? .green : .red)
-                if let exp = card.explanation, !exp.isEmpty {
-                    Text(exp)
-                        .appFont(14)
-                        .lineSpacing(4)
-                }
-                if let src = card.source, !src.isEmpty,
-                   let srcCard = contentStore.tiyuCard(id: src) {
-                    NavigationLink(destination: TiyuCardDetailView(card: srcCard)) {
-                        Text("改编自：" + srcCard.displayTitle)
-                            .appFont(13)
-                            .foregroundColor(AppTheme.blue)
-                    }
-                }
-            }
-        }
-    }
-
-    private func relatedLinks(_ ids: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("相关主观题")
-                .appFont(14, .bold)
-            ForEach(ids, id: \.self) { rid in
-                if let rc = contentStore.tiyuCard(id: "zg-" + rid) {
-                    NavigationLink(destination: TiyuCardDetailView(card: rc)) {
-                        Text(rc.title)
-                            .appFont(13)
-                            .foregroundColor(AppTheme.blue)
-                    }
-                }
-            }
-        }
     }
 }

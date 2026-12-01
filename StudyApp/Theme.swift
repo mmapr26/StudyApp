@@ -16,11 +16,12 @@ enum AppTheme {
             ? UIColor(red: 0.11, green: 0.11, blue: 0.12, alpha: 1)
             : UIColor.white
     })
-    /// 次要文字
+    /// 次要文字（v2.2.0 加深：原来浅色 (0.45,0.48,0.55) 在 iPad 上看着发虚，
+    /// 对比度不够是字迹不锐利的主因之一；深色同步提亮）
     static let secondaryText = Color(UIColor { trait in
         trait.userInterfaceStyle == .dark
-            ? UIColor(red: 0.62, green: 0.64, blue: 0.68, alpha: 1)
-            : UIColor(red: 0.45, green: 0.48, blue: 0.55, alpha: 1)
+            ? UIColor(red: 0.74, green: 0.76, blue: 0.80, alpha: 1)
+            : UIColor(red: 0.34, green: 0.36, blue: 0.42, alpha: 1)
     })
     /// 分隔线
     static let divider = Color(UIColor { trait in

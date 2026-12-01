@@ -43,8 +43,6 @@ struct CheckButton: View {
 
 struct MindmapSectionsView: View {
     let block: MindmapBlock
-    /// 自测时隐藏正文，只留标题
-    let hidden: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -70,16 +68,10 @@ struct MindmapSectionsView: View {
                                     .appFont(14, .semibold)
                                     .foregroundColor(AppTheme.blue)
                             }
-                            if hidden {
-                                Text("••••••")
-                                    .appFont(14)
-                                    .foregroundColor(AppTheme.secondaryText)
-                            } else {
-                                Text(point.text)
-                                    .appFont(14)
-                            }
+                            Text(point.text)
+                                .appFont(14, .medium)
                         }
-                        if !hidden, let examples = point.examples, !examples.isEmpty {
+                        if let examples = point.examples, !examples.isEmpty {
                             ForEach(examples.indices, id: \.self) { ei in
                                 let eg = examples[ei]
                                 Text("例：" + eg)
@@ -99,7 +91,6 @@ struct MindmapSectionsView: View {
 
 struct AnswerLinesView: View {
     let lines: [AnswerLine]
-    let hidden: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -110,23 +101,15 @@ struct AnswerLinesView: View {
                         Text("•")
                             .appFont(14, .bold)
                             .foregroundColor(AppTheme.blue)
-                        if hidden {
-                            Text("••••••")
-                                .appFont(14)
-                                .foregroundColor(AppTheme.secondaryText)
-                        } else {
-                            Text(line.text)
-                                .appFont(14)
-                        }
+                        Text(line.text)
+                            .appFont(14, .medium)
                     }
-                    if !hidden {
-                        ForEach(line.examples.indices, id: \.self) { ei in
-                            let eg = line.examples[ei]
-                            Text("例：" + eg)
-                                .appFont(13)
-                                .foregroundColor(AppTheme.secondaryText)
-                                .padding(.leading, 14)
-                        }
+                    ForEach(line.examples.indices, id: \.self) { ei in
+                        let eg = line.examples[ei]
+                        Text("例：" + eg)
+                            .appFont(13)
+                            .foregroundColor(AppTheme.secondaryText)
+                            .padding(.leading, 14)
                     }
                 }
             }
@@ -158,11 +141,11 @@ struct PitfallsView: View {
     }
 }
 
-// MARK: - 收起状态只显示总括（分支 + 各节标题），和网页版展开/收起同款
+// MARK: - 收起状态只显示总括 + 口诀（和浏览器同款；分节标题属于展开内容，不放这里）
 
 struct CollapsedMindmapView: View {
     let block: MindmapBlock
-    let isExpanded: Bool
+    let koujue: String?
     let toggle: () -> Void
 
     var body: some View {
@@ -176,14 +159,115 @@ struct CollapsedMindmapView: View {
                     .background(AppTheme.noteBackground)
                     .cornerRadius(8)
             }
-            ForEach(block.sections.indices, id: \.self) { si in
-                Text(block.sections[si].heading)
-                    .appFont(16, .bold)
+            if let koujue, !koujue.isEmpty {
+                NoteBlock(title: "口诀", text: koujue)
             }
-            Button(isExpanded ? "收起" : "展开全文") { toggle() }
+            Button("展开全文") { toggle() }
                 .appFont(14, .semibold)
                 .foregroundColor(AppTheme.blue)
         }
+    }
+}
+
+// MARK: - 口诀 / 易混提示块（蓝底小卡）
+
+struct NoteBlock: View {
+    let title: String
+    let text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .appFont(14, .bold)
+                .foregroundColor(AppTheme.blue)
+            Text(text)
+                .appFont(14, .medium)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(AppTheme.noteBackground)
+        .cornerRadius(10)
+    }
+}
+
+// MARK: - 自测遮住块（按浏览器：整块正文隐藏，只留标题；点一下显示答案）
+
+struct MaskedPlaceholder: View {
+    let onReveal: () -> Void
+
+    var body: some View {
+        Button(action: onReveal) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("••••••••••")
+                    .appFont(15)
+                    .foregroundColor(AppTheme.secondaryText)
+                Text("已遮住 · 点一下显示答案")
+                    .appFont(13)
+                    .foregroundColor(AppTheme.secondaryText)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .background(AppTheme.noteBackground)
+            .cornerRadius(10)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - 搜索结果组行（浏览器同款）
+///
+/// 主行点进最佳出现的那张卡（直接进详情）；同一题在多个章节出现时，
+/// 下面挂一排章节标签，点哪个跳哪个。
+/// 行里不用 NavigationLink，全部走按钮 + 调用方的选择态，避免一行里两个链接互相抢点。
+
+struct SearchHitGroupRow: View {
+    let group: SearchHitGroup
+    let chipLabel: (SearchHit) -> String
+    let onSelect: (SearchHit) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button(action: { onSelect(group.best) }) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        StarBadge(stars: group.best.stars)
+                        Text(group.best.title)
+                            .appFont(15, .semibold)
+                    }
+                    Text(group.best.subtitle)
+                        .appFont(12)
+                        .foregroundColor(AppTheme.secondaryText)
+                    if !group.best.snippet.isEmpty {
+                        Text(group.best.snippet)
+                            .appFont(13)
+                            .foregroundColor(AppTheme.secondaryText)
+                            .lineLimit(2)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if group.occurrences.count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(group.occurrences) { occ in
+                            Button(action: { onSelect(occ) }) {
+                                Text(chipLabel(occ))
+                                    .appFont(12, .semibold)
+                                    .foregroundColor(AppTheme.blue)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(AppTheme.noteBackground)
+                                    .cornerRadius(8)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 2)
     }
 }
 
