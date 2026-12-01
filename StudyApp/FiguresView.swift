@@ -214,6 +214,8 @@ struct FiguresView: View {
     @State private var mode = 0 // 0=时间线，1=分类，2=流派
     @State private var directoryExpanded = true
     @State private var pendingJump: FigureJumpTarget?
+    /// 当前查看的人物（详情翻页器回写；列表/网格里高亮这一行）
+    @State private var currentFigureId: String?
 
     /// 只按设备分（v2.1.0）：iPhone Pro Max 横屏误判 regular 会丢顶部目录，见教基页同款修复。
     private var isPad: Bool { DeviceInfo.isPad }
@@ -328,7 +330,7 @@ struct FiguresView: View {
                     ScrollView {
                         LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: geo.size.width, spacing: 12), spacing: 12) {
                             ForEach(filteredFigures) { figure in
-                                FigureCard(figure: figure)
+                                FigureCard(figure: figure, figures: filteredFigures, currentFigureId: $currentFigureId)
                             }
                         }
                         .padding(16)
@@ -338,9 +340,10 @@ struct FiguresView: View {
             } else {
                 List {
                     ForEach(filteredFigures) { figure in
-                        NavigationLink(destination: FigureDetailView(figure: figure)) {
+                        NavigationLink(destination: FigureDetailPagerView(figures: filteredFigures, initialFigureId: figure.id, currentFigureId: $currentFigureId)) {
                             FigureRow(figure: figure)
                         }
+                        .listRowBackground(currentFigureId == figure.id ? AppTheme.blue.opacity(0.10) : Color.clear)
                     }
                 }
                 .pageListStyle()
@@ -414,9 +417,10 @@ struct FiguresView: View {
                                 .foregroundColor(AppTheme.secondaryText)
                                 .id("sub-\(group.category.categoryId)-\(sub.code)")
                             ForEach(sub.figures) { figure in
-                                NavigationLink(destination: FigureDetailView(figure: figure)) {
+                                NavigationLink(destination: FigureDetailPagerView(figures: sub.figures, initialFigureId: figure.id, currentFigureId: $currentFigureId)) {
                                     FigureRow(figure: figure)
                                 }
+                                .listRowBackground(currentFigureId == figure.id ? AppTheme.blue.opacity(0.10) : Color.clear)
                             }
                         }
                         if let confusables = group.category.confusables, !confusables.isEmpty {
@@ -467,7 +471,7 @@ struct FiguresView: View {
                                         .id("sub-\(group.category.categoryId)-\(sub.code)")
                                     LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: geo.size.width - 32, spacing: 12), spacing: 12) {
                                         ForEach(sub.figures) { figure in
-                                            FigureCard(figure: figure)
+                                            FigureCard(figure: figure, figures: sub.figures, currentFigureId: $currentFigureId)
                                         }
                                     }
                                 }
@@ -526,7 +530,7 @@ struct FiguresView: View {
                                     }
                                     LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: geo.size.width - 32, spacing: 12), spacing: 12) {
                                         ForEach(group.figures) { figure in
-                                            FigureCard(figure: figure)
+                                            FigureCard(figure: figure, figures: group.figures, currentFigureId: $currentFigureId)
                                         }
                                     }
                                 }
@@ -547,9 +551,10 @@ struct FiguresView: View {
                                     .foregroundColor(AppTheme.secondaryText)
                             }
                             ForEach(group.figures) { figure in
-                                NavigationLink(destination: FigureDetailView(figure: figure)) {
+                                NavigationLink(destination: FigureDetailPagerView(figures: group.figures, initialFigureId: figure.id, currentFigureId: $currentFigureId)) {
                                     FigureRow(figure: figure)
                                 }
+                                .listRowBackground(currentFigureId == figure.id ? AppTheme.blue.opacity(0.10) : Color.clear)
                             }
                         } header: {
                             Text("\(group.school.name) · \(group.count) 人")
@@ -588,9 +593,12 @@ struct FiguresView: View {
 struct FigureCard: View {
     @EnvironmentObject var display: DisplaySettings
     let figure: Figure
+    /// 本卡所在列表（时间线/子类/流派组）；详情翻页按它走。
+    let figures: [Figure]
+    @Binding var currentFigureId: String?
 
     var body: some View {
-        NavigationLink(destination: FigureDetailView(figure: figure)) {
+        NavigationLink(destination: FigureDetailPagerView(figures: figures, initialFigureId: figure.id, currentFigureId: $currentFigureId)) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top, spacing: 10) {
                     PortraitImage(name: figure.name, portrait: figure.portrait, size: 88)
@@ -631,6 +639,7 @@ struct FigureCard: View {
             .padding(display.density == .compact ? 10 : 14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .studyCard()
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(AppTheme.blue, lineWidth: currentFigureId == figure.id ? 2 : 0))
         }
         .buttonStyle(.plain)
     }

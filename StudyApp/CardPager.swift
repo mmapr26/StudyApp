@@ -533,3 +533,88 @@ struct TiyuCardPagerView: View {
             }
     }
 }
+
+// MARK: - 人物详情翻页器（v2.2.1：与教基/体育翻页器同款：上一张/下一张 + 左右滑动）
+//
+// 人物详情此前是单页（FigureDetailView），无切换；v2.2.1 起按当前视图的列表翻页：
+// 时间线按当前筛选后的列表、分类按该子类、流派按该组、iPad 网格按时间线列表。
+// 人物没有自测/背过状态，切卡只换内容；返回只弹一层，回列表原位置。
+
+struct FigureDetailPagerView: View {
+    let figures: [Figure]
+    @Binding var currentFigureId: String?
+
+    @State private var index: Int
+    @State private var dragOffset: CGFloat = 0
+    @State private var slideEdge: Edge = .trailing
+
+    private var figure: Figure { figures[index] }
+
+    init(figures: [Figure], initialFigureId: String, currentFigureId: Binding<String?>) {
+        self.figures = figures
+        self._currentFigureId = currentFigureId
+        self._index = State(initialValue: figures.firstIndex(where: { $0.id == initialFigureId }) ?? 0)
+    }
+
+    var body: some View {
+        if figures.isEmpty {
+            Text("没有人物")
+                .foregroundColor(AppTheme.secondaryText)
+                .navigationTitle("人物总表")
+                .navigationBarTitleDisplayMode(.inline)
+        } else {
+            VStack(spacing: 0) {
+                PrevNextBar(index: index, total: figures.count,
+                            onPrev: { goTo(index - 1) }, onNext: { goTo(index + 1) })
+                FigureDetailView(figure: figure)
+                    .id(index)
+                    .transition(.asymmetric(insertion: .move(edge: slideEdge).combined(with: .opacity),
+                                            removal: .opacity))
+                    .animation(.easeOut(duration: 0.22), value: index)
+                    .offset(x: dragOffset)
+                    .simultaneousGesture(drag)
+            }
+            .background(AppTheme.pageBackground)
+            .onAppear { currentFigureId = figure.id }
+            .onChange(of: index) { _ in
+                dragOffset = 0
+                currentFigureId = figure.id
+            }
+        }
+    }
+
+    private func goTo(_ newIndex: Int) {
+        guard newIndex >= 0, newIndex < figures.count, newIndex != index else { return }
+        slideEdge = newIndex > index ? .trailing : .leading
+        withAnimation(.easeOut(duration: 0.22)) {
+            dragOffset = 0
+            index = newIndex
+        }
+    }
+
+    /// 左右滑动：横向为主才接（竖向留给滚动）；左缘 30pt 内不接，让系统返回手势优先。
+    private var drag: some Gesture {
+        DragGesture(minimumDistance: 20, coordinateSpace: .local)
+            .onChanged { value in
+                guard value.startLocation.x > 30 else { return }
+                let dx = value.translation.width
+                guard abs(dx) > abs(value.translation.height) else { return }
+                dragOffset = dx
+            }
+            .onEnded { value in
+                guard value.startLocation.x > 30 else {
+                    withAnimation(.easeOut(duration: 0.2)) { dragOffset = 0 }
+                    return
+                }
+                let dx = value.translation.width
+                let predicted = value.predictedEndTranslation.width
+                if (dx < -60 || predicted < -140) && index < figures.count - 1 {
+                    goTo(index + 1)
+                } else if (dx > 60 || predicted > 140) && index > 0 {
+                    goTo(index - 1)
+                } else {
+                    withAnimation(.easeOut(duration: 0.2)) { dragOffset = 0 }
+                }
+            }
+    }
+}
