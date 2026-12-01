@@ -1,11 +1,26 @@
 {
-  "snapshot": "2026-11-30",
-  "note": "v18.8 数据快照：人物升级为 7 大类 / 34 子类 + 17 流派组 + 重要度；教基+体育与已发布的 content.json revision 1 完全对应（人物部分除外，待 revision 2）。",
+  "snapshot": "2026-12-01",
+  "note": "v20.0 数据快照：教基 v20 正文（628 卡，★★★232/★★319/★77）+ 492 条分点版；人物总表 v19.1（200 位，西蒙拆 3 条，★★★103/★★83/★14）；体育未变。相对已发布的 content.json revision 2，教基+人物内容有变，应触发 revision 3。",
   "files": {
     "tools/sources/beisong/beisong-cards-v18-5-final.html": {
       "sha256": "48ae8c9f40779ae30a3f9b0b96c33d0ead36248ffdf5801093dbcf53f7464329",
       "origin": "/home/hatch/workspace/goals/goal-6/files/jiaji-beisong-qingdan-jihua/beisong-cards-v18-5-final.html",
       "bytes": 2610850
+    },
+    "tools/sources/beisong/beisong-data-v20-0.json": {
+      "sha256": "a19ad8c340021dd973a83b091c3df8e782a7fd981db18d83d71a66ac94eaf029",
+      "origin": "/home/hatch/workspace/goals/goal-6/files/jiaji-beisong-qingdan-jihua/beisong-data-v20-0.json",
+      "bytes": 1873431
+    },
+    "tools/sources/beisong/beisong_mindmap_v20_0.json": {
+      "sha256": "6b9d061658348e424c9b7909ecd3658cc9b47953a5a61b52730dea3db14f0050",
+      "origin": "/home/hatch/workspace/goals/goal-6/files/jiaji-beisong-qingdan-jihua/beisong_mindmap_v20_0.json",
+      "bytes": 839248
+    },
+    "tools/sources/beisong/beisong_figures_v19_1.json": {
+      "sha256": "6043eeb9e0f2ae7c90dd2bd7168356409ef49e348103f7a71f5512b112f80fb2",
+      "origin": "/home/hatch/workspace/goals/goal-6/files/jiaji-beisong-qingdan-jihua/beisong_figures_v19_1.json",
+      "bytes": 192792
     },
     "tools/sources/beisong/figures_classified_v17.json": {
       "sha256": "796c1a0861971918f705f27f466ca53d3467adce0b9879fdf4da97c9e8dd910e",

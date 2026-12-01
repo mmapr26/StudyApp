@@ -1,20 +1,19 @@
 #!/usr/bin/env python3
-"""Build content.json for StudyApp v2.0 (native) from the canonical v18 sources.
+"""Build content.json for StudyApp v2.1 (native) from the canonical v20 sources.
 
 Canonical sources (read-only, never modified) live in tools/sources/ inside
-this repo (snapshots of the v18 web data; see tools/sources/README.md for the
+this repo (snapshots of the v20 web data; see tools/sources/README.md for the
 origin of each file). If the repo snapshot is missing (local runs from an old
 checkout), fall back to the absolute ~/workspace paths.
 
-  教基 628 卡: beisong-cards-v18-5-final.html 里的 FALLBACK_DATA（v17 正文）
-               + MINDMAP_DATA（492 条长正文的分点版，页面实际渲染的就是这份）
-  人物 198 位: figures_classified_v18_8.json（7 大类 / 34 子类）+
-               figures_schools_v18_8.json（17 流派组，86 位有流派）+
-               figures_importance.json（每位重要度 ★★★/★★/★，由
-               beisong-cards-v18-5-final.html 内嵌 FIGURES_DATA 提取，
-               已核对与线上 v18.8 页面完全一致）+
-               figures_classified_v17.json（仅补生卒年与国别，v18.8 无此字段）+
-               portraits.json（137 张有图）
+  教基 628 卡: beisong-data-v20-0.json（v20 正文，version 20）
+               + beisong_mindmap_v20_0.json（492 条长正文的分点版）
+  人物 200 位: beisong_figures_v19_1.json（200 位总表：姓名/生卒年/国别/
+               流派原始值/重要度 ★★★103/★★83/★14；西蒙拆 3 条）+
+               figures_classified_v18_8.json（7 大类 / 34 子类 / 分类补充）+
+               figures_schools_v18_8.json（17 流派组，86 位有流派，主归属以
+               本文件为准，总表 school 字段是原始复合写法，不直接用）+
+               portraits.json（137 张有图；肖像只归西蒙测验条）
   体育 1830 卡: tiyu-review/extract/{zhuguan,tiankong-annotated}.json
                + build/subchapters/{merged,panduant}.json
                + build/mindmap/mindmap_all.json（421 条长答案）
@@ -22,7 +21,8 @@ checkout), fall back to the absolute ~/workspace paths.
 
 输出: StudyApp/Resources/content.json（App 内置快照；同文件由 Actions 发布到
       https://mmapr26.github.io/study-app/content.json 供 App 拉取更新）
-校验: 教基 628 / 体育 1830（410+1194+208+18）/ 人物 198，缺一不可。
+校验: 教基 628（★★★232/★★319/★77）/ 体育 1830（410+1194+208+18）/
+      人物 200（7 类 / 34 子类 / 17 流派组 / 86 位有流派），缺一不可。
 
 用法: python3 tools/build_content.py
 """
@@ -44,20 +44,22 @@ def _pick(repo_path: Path, ws_path: Path) -> Path:
     return repo_path if repo_path.exists() else ws_path
 
 
-BEISONG_HTML = _pick(
-    SOURCES_DIR / "beisong" / "beisong-cards-v18-5-final.html",
-    WS / "goals/goal-6/files/jiaji-beisong-qingdan-jihua/beisong-cards-v18-5-final.html")
+BEISONG_DATA = _pick(
+    SOURCES_DIR / "beisong" / "beisong-data-v20-0.json",
+    WS / "goals/goal-6/files/jiaji-beisong-qingdan-jihua/beisong-data-v20-0.json")
+BEISONG_MINDMAP = _pick(
+    SOURCES_DIR / "beisong" / "beisong_mindmap_v20_0.json",
+    WS / "goals/goal-6/files/jiaji-beisong-qingdan-jihua/beisong_mindmap_v20_0.json")
 FIGURES_JSON = _pick(
     SOURCES_DIR / "beisong" / "figures_classified_v18_8.json",
     WS / "goals/goal-6/files/jiaji-beisong-qingdan-jihua/figures_classified_v18_8.json")
-FIGURES_V17_JSON = _pick(
-    SOURCES_DIR / "beisong" / "figures_classified_v17.json",
-    WS / "goals/goal-6/files/jiaji-beisong-qingdan-jihua/figures_classified_v17.json")
+# 人物总表 v19.1（200 位，含生卒年/国别/重要度；西蒙拆 3 条）
+FIGURES_V19_JSON = _pick(
+    SOURCES_DIR / "beisong" / "beisong_figures_v19_1.json",
+    WS / "goals/goal-6/files/jiaji-beisong-qingdan-jihua/beisong_figures_v19_1.json")
 SCHOOLS_JSON = _pick(
     SOURCES_DIR / "beisong" / "figures_schools_v18_8.json",
     WS / "goals/goal-6/files/jiaji-beisong-qingdan-jihua/figures_schools_v18_8.json")
-# 重要度只有仓库内有（由 beisong 快照内嵌 FIGURES_DATA 提取），无本机回落
-IMPORTANCE_JSON = SOURCES_DIR / "beisong" / "figures_importance.json"
 PORTRAITS_JSON = _pick(
     SOURCES_DIR / "beisong" / "portraits.json",
     WS / "study-app/portraits/portraits.json")
@@ -75,42 +77,6 @@ def warn(msg):
 
 
 # ---------- 通用 ----------
-def extract_js_const(html: str, name: str) -> str:
-    """从 HTML 里抠出 `const NAME = {...};` 的 JSON 文本（括号配平）。"""
-    i = html.find("const " + name + " =")
-    assert i >= 0, f"not found: {name}"
-    j = html.find("=", i) + 1
-    while html[j] in " \t\n":
-        j += 1
-    start = j
-    depth = 0
-    instr = False
-    esc = False
-    quote = ""
-    k = j
-    while k < len(html):
-        c = html[k]
-        if instr:
-            if esc:
-                esc = False
-            elif c == "\\":
-                esc = True
-            elif c == quote:
-                instr = False
-        else:
-            if c in "\"'`":
-                instr = True
-                quote = c
-            elif c in "[{":
-                depth += 1
-            elif c in "]}":
-                depth -= 1
-                if depth == 0:
-                    return html[start:k + 1]
-        k += 1
-    raise ValueError(f"unbalanced: {name}")
-
-
 def strip_html(s: str) -> str:
     s = re.sub(r"<[^>]+>", "", s or "")
     s = s.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"')
@@ -201,9 +167,12 @@ def zg_freq(n):
 
 # ---------- 教基 ----------
 def build_beisong():
-    html = BEISONG_HTML.read_text(encoding="utf-8")
-    fb = json.loads(extract_js_const(html, "FALLBACK_DATA"))
-    mm = json.loads(extract_js_const(html, "MINDMAP_DATA"))
+    fb = json.loads(BEISONG_DATA.read_text(encoding="utf-8"))
+    assert fb.get("version") == 20, f"beisong data version={fb.get('version')}，不是 20"
+    mm_list = json.loads(BEISONG_MINDMAP.read_text(encoding="utf-8"))
+    assert isinstance(mm_list, list) and len(mm_list) == 492, f"mindmap={len(mm_list)}，不是 492"
+    mm = {m["title"]: m for m in mm_list}
+    assert len(mm) == 492, "mindmap 标题有重复"
     assert len(fb["chapters"]) == 32, f"chapters={len(fb['chapters'])}"
     total = 0
     chapters = []
@@ -253,7 +222,11 @@ def build_beisong():
         })
     assert total == 628, f"教基卡片数={total}，不是 628"
     with_mm = sum(1 for ch in chapters for c in ch["cards"] if "mindmap" in c)
-    print(f"教基: {total} 卡，32 章，4 部分，长正文分点 {with_mm} 条")
+    assert with_mm == 492, f"长正文分点={with_mm}，不是 492"
+    stars = Counter(c["level"] for ch in chapters for c in ch["cards"])
+    assert (stars[3], stars[2], stars[1]) == (232, 319, 77), \
+        f"教基星级={dict(stars)}，不是 232/319/77"
+    print(f"教基: {total} 卡，32 章，4 部分，长正文分点 {with_mm} 条，星级 232/319/77")
     return {"parts": fb["parts"], "chapters": chapters}
 
 
@@ -277,33 +250,90 @@ def parse_sort_year(years: str):
 
 
 def build_figures():
-    """人物 v18.8：分类结构（34 子类）+ 流派（17 组）+ 重要度（★★★/★★/★）。
+    """人物 v19.1/v18.8：总表 200 位（西蒙拆 3 条）+ 分类（34 子类）+ 流派（17 组）。
 
-    数据来源（四份，缺一不可，全部以姓名对齐）：
-      figures_classified_v18_8.json：7 大类 / 34 子类 / 198 位的分类补充
-        （identity/points/keywords/examAngles/answerPhrases/notes/alsoIn）
-      figures_classified_v17.json：仅补生卒年（years）与国别（country），
-        v18.8 文件里没有这两个字段；已核对与网页 FIGURES_DATA 完全一致
+    数据来源（主名单是 v19.1 总表，分类补充来自 v18.8，全部以姓名对齐）：
+      beisong_figures_v19_1.json：200 位总表。姓名/生卒年/国别/重要度
+        （★★★103/★★83/★14）以它为准；西蒙拆 3 条（比纳—西蒙测验/
+        价值澄清模式/问题解决信息加工说），生卒年与国别未载
+      figures_classified_v18_8.json：7 大类 / 34 子类 / 分类补充
+        （identity/points/keywords/examAngles/answerPhrases/notes/alsoIn）；
+        旧单条“西蒙”在 2cb 智力测验，3 条拆分后都继承该子类
       figures_schools_v18_8.json：17 流派组；主归属 = 该人物所在的组，
-        alsoSchool = 组内 alsoSchool 名单（5 位）；112 位无流派字段的不进流派视图
-      figures_importance.json：每位人物的重要度（★★★ 102 / ★★ 82 / ★ 14），
-        由 beisong-cards-v18-5-final.html 内嵌 FIGURES_DATA 提取，
-        已核对与线上 v18.8 页面完全一致
+        alsoSchool = 组内 alsoSchool 名单（5 位）；112 位无流派的不进流派视图。
+        注意：总表里的 school 是原始值（含复合写法如“儒家、内发论”，共 49 种），
+        不能直接当主归属用，主归属仍以本文件为准
+      portraits.json：137 张有图；肖像只归西蒙（比纳—西蒙测验）条
     """
     data18 = json.loads(FIGURES_JSON.read_text(encoding="utf-8"))
-    data17 = json.loads(FIGURES_V17_JSON.read_text(encoding="utf-8"))
+    flat19 = json.loads(FIGURES_V19_JSON.read_text(encoding="utf-8"))
     schools = json.loads(SCHOOLS_JSON.read_text(encoding="utf-8"))
-    importance = {f["name"]: f.get("importance", "")
-                  for f in json.loads(IMPORTANCE_JSON.read_text(encoding="utf-8"))}
     portraits = json.loads(PORTRAITS_JSON.read_text(encoding="utf-8"))
     assert isinstance(data18, list) and len(data18) == 7, "v18.8 分类不是 7 大类"
+    assert isinstance(flat19, list) and len(flat19) == 200, f"v19.1 总表={len(flat19)}，不是 200"
     assert isinstance(schools, list) and len(schools) == 17, "流派不是 17 组"
+    flat_by_name = {f["name"]: f for f in flat19}
+    assert len(flat_by_name) == 200, "v19.1 总表姓名有重复"
+    imp_count = Counter(f.get("importance", "") for f in flat19)
+    assert (imp_count["★★★"], imp_count["★★"], imp_count["★"]) == (103, 83, 14), \
+        f"人物重要度={dict(imp_count)}，不是 103/83/14"
 
-    # v17：姓名 -> 整条（只取 years / country）
-    base17 = {}
-    for cat in data17["categories"]:
-        for f in cat["figures"]:
-            base17[f["name"]] = f
+    # 分类补充：姓名 -> (子类 code, 补充条目)；旧“西蒙”单条已拆成 3 条，下面单独处理
+    cls_by_name = {}
+    for cat in data18:
+        for sc in cat["subcats"]:
+            for f in sc["figures"]:
+                cls_by_name[f["name"]] = (sc["code"], f)
+    simon_cat_code = cls_by_name["西蒙"][0]
+    # 西蒙拆分条的补充：identity/points 取总表的 status/coreIdeas；
+    # keywords/examAngles/answerPhrases 按旧单条的补充拆开（测验条取第 1 组，
+    # 价值澄清条取第 2 组；信息加工条总表 coreIdeas 里取词，旧补充里没有）
+    simon_sub = {
+        "西蒙（比纳—西蒙测验）": {
+            "keywords": ["比纳—西蒙测验"],
+            "examAngles": ["单选、简答：智力测验（心理学第6章）"],
+            "answerPhrases": ["西蒙与比纳合作编制世界上第一个智力测验——比纳—西蒙测验。"],
+        },
+        "西蒙（价值澄清模式）": {
+            "keywords": ["价值澄清模式", "拉斯", "哈明"],
+            "examAngles": ["单选、简答：价值澄清模式（第10章）"],
+            "answerPhrases": ["西蒙是价值澄清模式的代表人物之一，主张教育的主要目的是帮助学生学会选择。"],
+        },
+        "西蒙（问题解决信息加工说）": {
+            "keywords": ["信息加工说", "纽厄尔", "一般问题解决者程序"],
+            "examAngles": [],
+            "answerPhrases": [],
+        },
+    }
+    supplement = {}
+    for name, (code, f) in cls_by_name.items():
+        if name == "西蒙":
+            continue
+        supplement[name] = {
+            "subcategory": code,
+            "identity": f.get("identity", ""),
+            "points": f.get("points", []),
+            "keywords": f.get("keywords", []),
+            "examAngles": f.get("examAngles", []),
+            "answerPhrases": f.get("answerPhrases", []),
+            "notes": f.get("notes", []),
+            "alsoIn": f.get("alsoIn", []),
+        }
+    for name, extra in simon_sub.items():
+        fl = flat_by_name[name]
+        supplement[name] = {
+            "subcategory": simon_cat_code,
+            "identity": fl.get("status", ""),
+            "points": list(fl.get("coreIdeas") or []),
+            "keywords": extra["keywords"],
+            "examAngles": extra["examAngles"],
+            "answerPhrases": extra["answerPhrases"],
+            "notes": [],
+            "alsoIn": [],
+        }
+    assert len(supplement) == 200, f"人物补充={len(supplement)}，不是 200"
+    missing_supp = [n for n in flat_by_name if n not in supplement]
+    assert not missing_supp, f"总表人物没有分类补充: {missing_supp}"
     # 流派：姓名 -> 主归属；姓名 -> alsoSchool 名单
     primary = {}
     also_school = {}
@@ -334,37 +364,43 @@ def build_figures():
         figs = []
         for sc in cat["subcats"]:
             subcat_total += 1
-            subs_out.append({"code": sc["code"], "name": sc["name"], "count": len(sc["figures"])})
+            # 本子类的人物：按分类文件顺序，旧“西蒙”处换成 3 条拆分
+            sub_names = []
             for f in sc["figures"]:
+                if f["name"] == "西蒙":
+                    sub_names.extend(simon_sub.keys())
+                else:
+                    sub_names.append(f["name"])
+            subs_out.append({"code": sc["code"], "name": sc["name"], "count": len(sub_names)})
+            for name in sub_names:
                 total += 1
-                name = f.get("name", "")
-                b17 = base17.get(name)
-                if b17 is None:
-                    warn(f"人物 {name} 在 v17 文件里没有生卒年/国别")
-                years = b17.get("years", "") if b17 else ""
-                p = portraits.get(name, {})
+                fl = flat_by_name[name]
+                sup = supplement[name]
+                years = fl.get("years") or ""
+                # 肖像只归西蒙（比纳—西蒙测验）条：portraits.json 里只有旧名“西蒙”
+                if name == "西蒙（比纳—西蒙测验）":
+                    p = portraits.get("西蒙", {})
+                else:
+                    p = portraits.get(name, {})
                 img = p.get("file") if p.get("status") == "have" else None
                 if img:
                     with_img += 1
-                imp = importance.get(name, "")
-                if imp not in ("★★★", "★★", "★"):
-                    warn(f"人物 {name} 没有重要度")
                 figs.append({
                     "name": name,
                     "years": years,
                     "sortYear": parse_sort_year(years),
-                    "country": b17.get("country", "") if b17 else "",
+                    "country": fl.get("country") or "",
                     "school": primary.get(name, ""),
                     "alsoSchool": also_school.get(name, []),
-                    "importance": imp,
-                    "subcategory": sc["code"],
-                    "identity": f.get("identity", ""),
-                    "points": f.get("points", []),
-                    "keywords": f.get("keywords", []),
-                    "examAngles": f.get("examAngles", []),
-                    "answerPhrases": f.get("answerPhrases", []),
-                    "notes": f.get("notes", []),
-                    "alsoIn": f.get("alsoIn", []),
+                    "importance": fl.get("importance", ""),
+                    "subcategory": sup["subcategory"],
+                    "identity": sup["identity"],
+                    "points": sup["points"],
+                    "keywords": sup["keywords"],
+                    "examAngles": sup["examAngles"],
+                    "answerPhrases": sup["answerPhrases"],
+                    "notes": sup["notes"],
+                    "alsoIn": sup["alsoIn"],
                     "portrait": img,
                 })
         categories.append({
@@ -376,10 +412,12 @@ def build_figures():
             "subcategories": subs_out,
             "figures": figs,
         })
-    assert total == 198, f"人物数={total}，不是 198"
+    assert total == 200, f"人物数={total}，不是 200"
     assert subcat_total == 34, f"子类数={subcat_total}，不是 34"
     assert len(primary) == 86, f"有流派人物={len(primary)}，不是 86"
     all_names = {f["name"] for c in categories for f in c["figures"]}
+    assert all_names == set(flat_by_name), \
+        f"输出人物与 v19.1 总表不一致: 多出 {sorted(all_names - set(flat_by_name))} 缺少 {sorted(set(flat_by_name) - all_names)}"
     missing = [n for n in primary if n not in all_names]
     assert not missing, f"流派成员不在分类数据里: {missing}"
     schools_out = [{
@@ -528,7 +566,7 @@ def main():
         "revision": revision,
         "schemaVersion": 1,
         "updatedAt": now,
-        "source": "beisong-cards-v18-5-final.html (FALLBACK_DATA+MINDMAP_DATA) + tiyu JSON inputs + figures_classified_v18_8.json + figures_schools_v18_8.json + figures_importance.json (FIGURES_DATA) + figures_classified_v17.json (years/country only)",
+        "source": "beisong-data-v20-0.json (v20 正文) + beisong_mindmap_v20_0.json (492 条分点版) + beisong_figures_v19_1.json (200 位总表) + figures_classified_v18_8.json (7 大类/34 子类/分类补充) + figures_schools_v18_8.json (17 流派组) + portraits.json + tiyu JSON inputs",
         "beisong": beisong,
         "tiyu": tiyu,
         "figures": figures,

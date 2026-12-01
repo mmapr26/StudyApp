@@ -16,11 +16,11 @@
 - 改代码、改功能才需要下新安装包。
 
 数据源（只读，不改原文件）：
-- 教基：`beisong-cards-v18-5-final.html` 里的 FALLBACK_DATA + MINDMAP_DATA
+- 教基：`beisong-data-v20-0.json`（v20 正文）+ `beisong_mindmap_v20_0.json`（492 条分点版）
 - 体育：`tiyu-review/extract/` + `build/subchapters/` + `build/mindmap/mindmap_all.json`
-- 人物：`figures_classified_v17.json` + 肖像（137 张，`StudyApp/Portraits/`）
+- 人物：`beisong_figures_v19_1.json`（200 位总表，西蒙拆 3 条）+ `figures_classified_v18_8.json`（7 大类/34 子类/分类补充）+ `figures_schools_v18_8.json`（17 流派组）+ 肖像（137 张，`StudyApp/Portraits/`）
 
-生成器：`tools/build_content.py`（跑完自带校验：628 / 1830 / 198，缺一不可）。
+生成器：`tools/build_content.py`（跑完自带校验：628 / 1830 / 200，缺一不可）。
 
 ## App 更新（半自动）
 
