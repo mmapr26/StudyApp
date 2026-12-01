@@ -9,6 +9,7 @@ struct ProfileView: View {
     @EnvironmentObject var progressStore: ProgressStore
     @EnvironmentObject var avatarStore: AvatarStore
     @EnvironmentObject var updateChecker: UpdateChecker
+    @EnvironmentObject var display: DisplaySettings
     @Binding var selectedTab: Int
 
     @AppStorage("nickname") private var nickname = ""
@@ -23,6 +24,7 @@ struct ProfileView: View {
             VStack(spacing: 16) {
                 profileCard
                 progressCard
+                displaySettingsCard
                 contentUpdateCard
                 toolsCard
                 versionCard
@@ -50,7 +52,7 @@ struct ProfileView: View {
                         .frame(width: 88, height: 88)
                         .clipShape(Circle())
                     Image(systemName: "camera.fill")
-                        .font(.system(size: 13, weight: .bold))
+                        .appFont(13, .bold)
                         .foregroundColor(.white)
                         .frame(width: 28, height: 28)
                         .background(AppTheme.blue)
@@ -61,7 +63,7 @@ struct ProfileView: View {
             .accessibilityLabel("更换头像")
 
             TextField("给自己起个昵称", text: $nickname)
-                .font(.system(size: isPad ? 22 : 19, weight: .bold))
+                .appFont(isPad ? 22 : 19, .bold)
                 .multilineTextAlignment(.center)
                 .textFieldStyle(.plain)
                 .autocorrectionDisabled()
@@ -69,9 +71,9 @@ struct ProfileView: View {
 
             HStack(spacing: 4) {
                 Image(systemName: "envelope.fill")
-                    .font(.system(size: 12))
+                    .appFont(12)
                 Text("mmmapr26@gmail.com")
-                    .font(.system(size: 14))
+                    .appFont(14)
             }
             .foregroundColor(AppTheme.secondaryText)
         }
@@ -90,7 +92,7 @@ struct ProfileView: View {
                 ZStack {
                     AppTheme.blue
                     Image(systemName: "person.fill")
-                        .font(.system(size: 40))
+                        .appFont(40)
                         .foregroundColor(.white)
                 }
             }
@@ -102,7 +104,7 @@ struct ProfileView: View {
     private var progressCard: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("学习进度")
-                .font(.system(size: isPad ? 19 : 17, weight: .bold))
+                .appFont(isPad ? 19 : 17, .bold)
 
             progressRow(
                 title: "教基背诵清单",
@@ -121,7 +123,7 @@ struct ProfileView: View {
             )
 
             Text("点一行跳到对应页面继续背；勾选存在 App 本机，和网页 localStorage 不是同一份。")
-                .font(.system(size: 12))
+                .appFont(12)
                 .foregroundColor(AppTheme.secondaryText)
         }
         .padding(16)
@@ -134,21 +136,21 @@ struct ProfileView: View {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title)
-                            .font(.system(size: isPad ? 18 : 16, weight: .semibold))
+                            .appFont(isPad ? 18 : 16, .semibold)
                             .foregroundColor(.primary)
                         Text(subtitle)
-                            .font(.system(size: 12))
+                            .appFont(12)
                             .foregroundColor(AppTheme.secondaryText)
                     }
                     Spacer()
                     Text("已勾 \(checked) / \(total)")
-                        .font(.system(size: 15, weight: .semibold))
+                        .appFont(15, .semibold)
                         .foregroundColor(AppTheme.blue)
                 }
                 ProgressView(value: Double(checked), total: Double(total))
                     .tint(AppTheme.blue)
                 Text("已完成 \(percent(checked, total))")
-                    .font(.system(size: 12))
+                    .appFont(12)
                     .foregroundColor(AppTheme.secondaryText)
             }
         }
@@ -160,19 +162,127 @@ struct ProfileView: View {
         return "\(Int(round(Double(checked) / Double(total) * 100)))%"
     }
 
+    // MARK: - 显示与布局（v2.1.0 新增；本机保存，改完即时生效）
+
+    private var displaySettingsCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("显示与布局")
+                .appFont(isPad ? 19 : 17, .bold)
+
+            // 字号：5 档，用菜单
+            HStack {
+                Text("字号").appFont(15)
+                Spacer()
+                Picker("字号", selection: $display.fontSizeRaw) {
+                    ForEach(DisplaySettings.FontSizeOption.allCases, id: \.self) { opt in
+                        Text(opt.label).tag(opt.rawValue)
+                    }
+                }
+                .pickerStyle(.menu)
+            }
+
+            Divider().background(AppTheme.divider)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("卡片密度").appFont(15)
+                Picker("卡片密度", selection: $display.densityRaw) {
+                    ForEach(DisplaySettings.Density.allCases, id: \.self) { opt in
+                        Text(opt.label).tag(opt.rawValue)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Divider().background(AppTheme.divider)
+
+            // iPad 布局只在 iPad 上显示；iPhone 永远单列列表
+            if isPad {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("iPad 布局").appFont(15)
+                    Picker("iPad 布局", selection: $display.padLayoutRaw) {
+                        ForEach(DisplaySettings.PadLayout.allCases, id: \.self) { opt in
+                            Text(opt.label).tag(opt.rawValue)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                }
+
+                Divider().background(AppTheme.divider)
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("人物视图切换").appFont(15)
+                Picker("人物视图切换", selection: $display.switchModeRaw) {
+                    ForEach(DisplaySettings.SwitchMode.allCases, id: \.self) { opt in
+                        Text(opt.label).tag(opt.rawValue)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Divider().background(AppTheme.divider)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("卡片默认状态").appFont(15)
+                Picker("卡片默认状态", selection: $display.cardDefaultRaw) {
+                    ForEach(DisplaySettings.CardDefault.allCases, id: \.self) { opt in
+                        Text(opt.label).tag(opt.rawValue)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Divider().background(AppTheme.divider)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("外观").appFont(15)
+                Picker("外观", selection: $display.appearanceRaw) {
+                    ForEach(DisplaySettings.Appearance.allCases, id: \.self) { opt in
+                        Text(opt.label).tag(opt.rawValue)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Divider().background(AppTheme.divider)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("自测默认").appFont(15)
+                Picker("自测默认", selection: $display.selfTestDefaultRaw) {
+                    ForEach(DisplaySettings.SelfTestDefault.allCases, id: \.self) { opt in
+                        Text(opt.label).tag(opt.rawValue)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Button("恢复默认设置") {
+                display.restoreDefaults()
+            }
+            .appFont(15, .semibold)
+            .foregroundColor(AppTheme.blue)
+
+            Text("设置存在本机，改完立即生效；iPhone 与 iPad 各自独立保存。")
+                .appFont(12)
+                .foregroundColor(AppTheme.secondaryText)
+        }
+        .padding(16)
+        .studyCard()
+    }
+
     // MARK: - 内容更新（content.json，点一下就更新，不用重装 App）
 
     private var contentUpdateCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("内容更新")
-                .font(.system(size: isPad ? 19 : 17, weight: .bold))
+                .appFont(isPad ? 19 : 17, .bold)
             HStack {
                 Text("当前内容版本")
                 Spacer()
                 Text("revision \(contentStore.revision)")
                     .foregroundColor(AppTheme.secondaryText)
             }
-            .font(.system(size: 15))
+            .appFont(15)
             if !contentStore.updatedAt.isEmpty {
                 HStack {
                     Text("更新时间")
@@ -180,29 +290,29 @@ struct ProfileView: View {
                     Text(contentStore.updatedAt)
                         .foregroundColor(AppTheme.secondaryText)
                 }
-                .font(.system(size: 13))
+                .appFont(13)
             }
             Button("检查内容更新") {
                 Task { await contentStore.checkForUpdate() }
             }
             .disabled(contentStore.updateState == .checking)
-            .font(.system(size: 15, weight: .semibold))
+            .appFont(15, .semibold)
             .foregroundColor(AppTheme.blue)
 
             switch contentStore.updateState {
             case .upToDate:
                 Text("内容已经是最新版")
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundColor(AppTheme.secondaryText)
             case .available(let rev):
                 VStack(alignment: .leading, spacing: 8) {
                     Text("发现新内容 revision \(rev)")
-                        .font(.system(size: 15, weight: .semibold))
+                        .appFont(15, .semibold)
                         .foregroundColor(AppTheme.blue)
                     Button("下载内容更新") {
                         Task { await contentStore.applyUpdate() }
                     }
-                    .font(.system(size: 15, weight: .semibold))
+                    .appFont(15, .semibold)
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
@@ -211,15 +321,15 @@ struct ProfileView: View {
                 }
             case .applied(let rev):
                 Text("内容已更新到 revision \(rev)")
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundColor(AppTheme.secondaryText)
             case .failed(let message):
                 Text(message)
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundColor(AppTheme.secondaryText)
             case .checking:
                 Text("正在检查…")
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundColor(AppTheme.secondaryText)
             case .idle:
                 EmptyView()
@@ -229,12 +339,12 @@ struct ProfileView: View {
                 Button("回滚到上一版内容") {
                     contentStore.rollback()
                 }
-                .font(.system(size: 14))
+                .appFont(14)
                 .foregroundColor(AppTheme.secondaryText)
             }
 
             Text("内容只换 JSON，不用重装 App；改代码、改功能才需要下新安装包。")
-                .font(.system(size: 12))
+                .appFont(12)
                 .foregroundColor(AppTheme.secondaryText)
         }
         .padding(16)
@@ -246,7 +356,7 @@ struct ProfileView: View {
     private var toolsCard: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("工具")
-                .font(.system(size: isPad ? 19 : 17, weight: .bold))
+                .appFont(isPad ? 19 : 17, .bold)
                 .padding(.bottom, 8)
             toolRow(
                 icon: "figure.strengthtraining.traditional",
@@ -270,22 +380,22 @@ struct ProfileView: View {
         Button(action: { UIApplication.shared.open(url) }) {
             HStack(spacing: 12) {
                 Image(systemName: icon)
-                    .font(.system(size: 20))
+                    .appFont(20)
                     .foregroundColor(AppTheme.blue)
                     .frame(width: 40, height: 40)
                     .background(AppTheme.blue.opacity(0.1))
                     .cornerRadius(10)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.system(size: isPad ? 17 : 16, weight: .semibold))
+                        .appFont(isPad ? 17 : 16, .semibold)
                         .foregroundColor(.primary)
                     Text(subtitle)
-                        .font(.system(size: 12))
+                        .appFont(12)
                         .foregroundColor(AppTheme.secondaryText)
                 }
                 Spacer()
                 Image(systemName: "arrow.up.forward.app")
-                    .font(.system(size: 13, weight: .semibold))
+                    .appFont(13, .semibold)
                     .foregroundColor(AppTheme.secondaryText)
             }
             .padding(.vertical, 6)
@@ -298,31 +408,31 @@ struct ProfileView: View {
     private var versionCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("版本")
-                .font(.system(size: isPad ? 19 : 17, weight: .bold))
+                .appFont(isPad ? 19 : 17, .bold)
             HStack {
                 Text("当前版本")
                 Spacer()
                 Text("v\(updateChecker.currentVersion)（build \(updateChecker.currentBuild)）")
                     .foregroundColor(AppTheme.secondaryText)
             }
-            .font(.system(size: 15))
+            .appFont(15)
             Button("检查更新") {
                 Task { await updateChecker.check(showUpToDateToast: true) }
             }
             .disabled(updateChecker.state == .checking)
-            .font(.system(size: 15, weight: .semibold))
+            .appFont(15, .semibold)
             .foregroundColor(AppTheme.blue)
 
             if case .updateAvailable(let version, let notes, let ipaURL) = updateChecker.state {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("发现新版 v\(version)")
-                        .font(.system(size: 15, weight: .semibold))
+                        .appFont(15, .semibold)
                         .foregroundColor(AppTheme.blue)
                     Text(notes)
-                        .font(.system(size: 13))
+                        .appFont(13)
                         .foregroundColor(AppTheme.secondaryText)
                     Button("下载安装包") { updateChecker.openDownload(ipaURL) }
-                        .font(.system(size: 15, weight: .semibold))
+                        .appFont(15, .semibold)
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
@@ -331,16 +441,16 @@ struct ProfileView: View {
                 }
             } else if updateChecker.state == .upToDate {
                 Text("已经是最新版")
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundColor(AppTheme.secondaryText)
             } else if case .failed(let message) = updateChecker.state {
                 Text(message)
-                    .font(.system(size: 14))
+                    .appFont(14)
                     .foregroundColor(AppTheme.secondaryText)
             }
 
-            Text("有新版时点「下载」，Safari 下好安装包后，在「文件」里分享到 SideStore 安装，不用连电脑。7 天有效期到了，在 SideStore 里点一下「刷新」就行，也不用连电脑。App 启动时也会自动查一次，有新版弹个小提示，不会每次都打扰你。")
-                .font(.system(size: 12))
+            Text("有新版时点「下载」，Safari 下好安装包后，在「文件」里分享到 AltStore 安装，不用连电脑。7 天有效期到了，在 AltStore 里点一下「刷新」就行，也不用连电脑。App 启动时也会自动查一次，有新版弹个小提示，不会每次都打扰你。")
+                .appFont(12)
                 .foregroundColor(AppTheme.secondaryText)
         }
         .padding(16)

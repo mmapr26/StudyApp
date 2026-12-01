@@ -5,12 +5,12 @@ import SwiftUI
 struct TiyuView: View {
     @EnvironmentObject var contentStore: ContentStore
     @EnvironmentObject var progressStore: ProgressStore
-    @Environment(\.horizontalSizeClass) private var sizeClass
 
     @State private var searchText = ""
     @State private var selectedSubjectName: String?
 
-    private var isPad: Bool { sizeClass == .regular }
+    /// 只按设备分栏（v2.1.0）：iPhone Pro Max 横屏误进分栏会露黑空 pane，见教基页同款修复。
+    private var isPad: Bool { DeviceInfo.isPad }
     private var searching: Bool { !searchText.trimmingCharacters(in: .whitespaces).isEmpty }
 
     private var subjects: [TiyuSubject] {
@@ -38,8 +38,17 @@ struct TiyuView: View {
                             TiyuSubjectView(subject: subject)
                         }
                     } else {
-                        Text("请在左侧选择科目")
-                            .foregroundColor(AppTheme.secondaryText)
+                        // v2.1.0：空详情整块铺满底色 + 居中占位，不再露黑底
+                        VStack(spacing: 12) {
+                            Image(systemName: "sportscourt.fill")
+                                .appFont(40)
+                                .foregroundColor(AppTheme.secondaryText)
+                            Text("请在左侧选择科目")
+                                .appFont(15)
+                                .foregroundColor(AppTheme.secondaryText)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(AppTheme.pageBackground)
                     }
                 }
             } else {
@@ -63,6 +72,7 @@ struct TiyuView: View {
                 }
             }
         }
+        .pageListStyle()
         .navigationTitle("学科体育")
         .searchable(text: $searchText, prompt: "搜卡片标题或正文")
     }
@@ -79,6 +89,7 @@ struct TiyuView: View {
                 }
             }
         }
+        .pageListStyle()
     }
 
     private func subjectRow(_ subject: TiyuSubject) -> some View {
@@ -87,20 +98,20 @@ struct TiyuView: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(subject.name)
-                        .font(.system(size: 16, weight: .semibold))
+                        .appFont(16, .semibold)
                     if isHot(subject.name) {
                         Text("★")
-                            .font(.system(size: 12, weight: .bold))
+                            .appFont(12, .bold)
                             .foregroundColor(.red)
                     }
                 }
                 Text("\(subject.subchapters.count) 节 · \(cards.count) 卡")
-                    .font(.system(size: 12))
+                    .appFont(12)
                     .foregroundColor(AppTheme.secondaryText)
             }
             Spacer()
             Text("\(progressStore.checkedCount(in: cards.map { $0.id })) / \(cards.count)")
-                .font(.system(size: 13, weight: .semibold))
+                .appFont(13, .semibold)
                 .foregroundColor(AppTheme.blue)
         }
         .padding(.vertical, 2)
@@ -122,14 +133,14 @@ struct TiyuView: View {
                                 HStack(spacing: 6) {
                                     StarBadge(stars: hit.stars)
                                     Text(hit.title)
-                                        .font(.system(size: 15, weight: .semibold))
+                                        .appFont(15, .semibold)
                                 }
                                 Text(hit.subtitle)
-                                    .font(.system(size: 12))
+                                    .appFont(12)
                                     .foregroundColor(AppTheme.secondaryText)
                                 if !hit.snippet.isEmpty {
                                     Text(hit.snippet)
-                                        .font(.system(size: 13))
+                                        .appFont(13)
                                         .foregroundColor(AppTheme.secondaryText)
                                         .lineLimit(2)
                                 }
@@ -171,36 +182,76 @@ struct TiyuView: View {
 }
 
 // MARK: - 科目内子章节列表
+///
+/// v2.1.0：iPad 子章节也走卡片网格（设置里选了列表才回单列）；iPhone 永远单列列表。
 
 struct TiyuSubjectView: View {
     @EnvironmentObject var contentStore: ContentStore
     @EnvironmentObject var progressStore: ProgressStore
+    @EnvironmentObject var display: DisplaySettings
     let subject: TiyuSubject
 
     private func cards(of subchapter: String) -> [TiyuCard] {
         contentStore.content?.tiyu.cards.filter { $0.subject == subject.name && $0.subchapter == subchapter } ?? []
     }
 
+    /// iPad 卡片网格（设置里选了列表才回单列）；iPhone 永远单列列表。
+    private var useGrid: Bool { DeviceInfo.isPad && display.padLayout != .list }
+
     var body: some View {
-        List {
-            ForEach(subject.subchapters) { sub in
-                let cards = cards(of: sub.name)
-                NavigationLink(destination: TiyuSubchapterCardsView(subject: subject, subchapterName: sub.name)) {
-                    HStack(spacing: 10) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(sub.name)
-                                .font(.system(size: 15, weight: .semibold))
-                            Text("\(cards.count) 卡")
-                                .font(.system(size: 12))
-                                .foregroundColor(AppTheme.secondaryText)
+        Group {
+            if useGrid {
+                GeometryReader { geo in
+                    ScrollView {
+                        LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: geo.size.width, spacing: 12), spacing: 12) {
+                            ForEach(subject.subchapters) { sub in
+                                let cards = cards(of: sub.name)
+                                NavigationLink(destination: TiyuSubchapterCardsView(subject: subject, subchapterName: sub.name)) {
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        Text(sub.name)
+                                            .appFont(15, .semibold)
+                                            .lineLimit(2)
+                                        Text("\(cards.count) 卡")
+                                            .appFont(12)
+                                            .foregroundColor(AppTheme.secondaryText)
+                                        Text("\(progressStore.checkedCount(in: cards.map { $0.id })) / \(cards.count) 已勾")
+                                            .appFont(13, .semibold)
+                                            .foregroundColor(AppTheme.blue)
+                                    }
+                                    .padding(display.density == .compact ? 10 : 14)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .studyCard()
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
-                        Spacer()
-                        Text("\(progressStore.checkedCount(in: cards.map { $0.id })) / \(cards.count)")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(AppTheme.blue)
+                        .padding(16)
                     }
-                    .padding(.vertical, 2)
+                    .background(AppTheme.pageBackground)
                 }
+            } else {
+                List {
+                    ForEach(subject.subchapters) { sub in
+                        let cards = cards(of: sub.name)
+                        NavigationLink(destination: TiyuSubchapterCardsView(subject: subject, subchapterName: sub.name)) {
+                            HStack(spacing: 10) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(sub.name)
+                                        .appFont(15, .semibold)
+                                    Text("\(cards.count) 卡")
+                                        .appFont(12)
+                                        .foregroundColor(AppTheme.secondaryText)
+                                }
+                                Spacer()
+                                Text("\(progressStore.checkedCount(in: cards.map { $0.id })) / \(cards.count)")
+                                    .appFont(13, .semibold)
+                                    .foregroundColor(AppTheme.blue)
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
+                }
+                .pageListStyle()
             }
         }
         .navigationTitle(subject.name)
@@ -209,16 +260,22 @@ struct TiyuSubjectView: View {
 }
 
 // MARK: - 子章节内卡片（分 18考点 / 客观题 / 判断 / 问答）
+///
+/// v2.1.0：iPad 每组走卡片网格；TiyuCardRow 包一层卡片样式即可复用。
 
 struct TiyuSubchapterCardsView: View {
     @EnvironmentObject var contentStore: ContentStore
     @EnvironmentObject var progressStore: ProgressStore
+    @EnvironmentObject var display: DisplaySettings
     let subject: TiyuSubject
     let subchapterName: String
 
     private var cards: [TiyuCard] {
         contentStore.content?.tiyu.cards.filter { $0.subject == subject.name && $0.subchapter == subchapterName } ?? []
     }
+
+    /// iPad 卡片网格（设置里选了列表才回单列）；iPhone 永远单列列表。
+    private var useGrid: Bool { DeviceInfo.isPad && display.padLayout != .list }
 
     private func section(_ title: String, cards: [TiyuCard]) -> some View {
         Section(title) {
@@ -230,16 +287,53 @@ struct TiyuSubchapterCardsView: View {
         }
     }
 
+    private func gridSection(_ title: String, cards: [TiyuCard], width: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .appFont(14, .bold)
+                .foregroundColor(AppTheme.secondaryText)
+            LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: width, spacing: 12), spacing: 12) {
+                ForEach(cards) { card in
+                    NavigationLink(destination: TiyuCardDetailView(card: card)) {
+                        TiyuCardRow(card: card)
+                            .padding(display.density == .compact ? 10 : 14)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .studyCard()
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
     var body: some View {
         let k18 = cards.filter { $0.kind == "k18" }
         let obj = cards.filter { $0.kind == "tk_obj" }
         let jdg = cards.filter { $0.kind == "pd" || $0.kind == "tk_jdg" }
         let qa = cards.filter { $0.kind == "zg" || $0.kind == "tk_qa" }
-        return List {
-            if !k18.isEmpty { section("18考点速记 · 华图《考前30分》", cards: k18) }
-            if !obj.isEmpty { section("客观题", cards: obj) }
-            if !jdg.isEmpty { section("判断", cards: jdg) }
-            if !qa.isEmpty { section("问答", cards: qa) }
+        return Group {
+            if useGrid {
+                GeometryReader { geo in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            if !k18.isEmpty { gridSection("18考点速记 · 华图《考前30分》", cards: k18, width: geo.size.width) }
+                            if !obj.isEmpty { gridSection("客观题", cards: obj, width: geo.size.width) }
+                            if !jdg.isEmpty { gridSection("判断", cards: jdg, width: geo.size.width) }
+                            if !qa.isEmpty { gridSection("问答", cards: qa, width: geo.size.width) }
+                        }
+                        .padding(16)
+                    }
+                    .background(AppTheme.pageBackground)
+                }
+            } else {
+                List {
+                    if !k18.isEmpty { section("18考点速记 · 华图《考前30分》", cards: k18) }
+                    if !obj.isEmpty { section("客观题", cards: obj) }
+                    if !jdg.isEmpty { section("判断", cards: jdg) }
+                    if !qa.isEmpty { section("问答", cards: qa) }
+                }
+                .pageListStyle()
+            }
         }
         .navigationTitle(subchapterName)
         .navigationBarTitleDisplayMode(.inline)
@@ -248,7 +342,7 @@ struct TiyuSubchapterCardsView: View {
                 Button(progressStore.selfTest ? "退出自测" : "自测") {
                     progressStore.selfTest.toggle()
                 }
-                .font(.system(size: 14, weight: .semibold))
+                .appFont(14, .semibold)
                 .foregroundColor(AppTheme.blue)
             }
         }
@@ -269,7 +363,7 @@ struct TiyuCardRow: View {
                     StarBadge(stars: card.stars)
                     if card.kind == "k18" {
                         Text("18考点")
-                            .font(.system(size: 11, weight: .bold))
+                            .appFont(11, .bold)
                             .foregroundColor(.white)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -277,20 +371,20 @@ struct TiyuCardRow: View {
                             .cornerRadius(6)
                     }
                     Text(card.displayTitle)
-                        .font(.system(size: 15, weight: .semibold))
+                        .appFont(15, .semibold)
                 }
                 if !progressStore.selfTest {
                     Text(card.previewText)
-                        .font(.system(size: 13))
+                        .appFont(13)
                         .foregroundColor(AppTheme.secondaryText)
                         .lineLimit(2)
                 }
                 HStack(spacing: 8) {
                     Text(card.type)
-                        .font(.system(size: 11))
+                        .appFont(11)
                     if !card.freq.isEmpty {
                         Text(card.freq)
-                            .font(.system(size: 11))
+                            .appFont(11)
                             .foregroundColor(card.freq == "高频" ? .red : AppTheme.secondaryText)
                     }
                 }
@@ -306,13 +400,18 @@ struct TiyuCardRow: View {
 struct TiyuCardDetailView: View {
     @EnvironmentObject var contentStore: ContentStore
     @EnvironmentObject var progressStore: ProgressStore
+    @EnvironmentObject var display: DisplaySettings
     let card: TiyuCard
     @State private var revealed: Bool?
+    @State private var expanded: Bool?
 
     private var hidden: Bool {
         if let revealed { return !revealed }
         return progressStore.selfTest
     }
+
+    /// 卡片默认状态（设置）：收起只看总括 / 展开全文；点一次后以本次操作为准。
+    private var isExpanded: Bool { expanded ?? (display.cardDefault == .expanded) }
 
     /// TK-1031 这类判断题：答案在题干末尾的 √ / ×
     private var judgeMark: Bool? {
@@ -337,42 +436,69 @@ struct TiyuCardDetailView: View {
                 } else if card.kind == "tk_jdg" {
                     if hidden {
                         Text("••••••")
-                            .font(.system(size: 15))
+                            .appFont(15)
                             .foregroundColor(AppTheme.secondaryText)
                     } else if let mark = judgeMark {
                         Text(mark ? "√ 正确" : "× 错误")
-                            .font(.system(size: 16, weight: .bold))
+                            .appFont(16, .bold)
                             .foregroundColor(mark ? .green : .red)
                     }
                 } else if let mm = card.mindmap {
-                    MindmapSectionsView(block: mm, hidden: hidden)
+                    if isExpanded {
+                        MindmapSectionsView(block: mm, hidden: hidden)
+                        Button("收起") { expanded = false }
+                            .appFont(14, .semibold)
+                            .foregroundColor(AppTheme.blue)
+                    } else {
+                        CollapsedMindmapView(block: mm, isExpanded: isExpanded) {
+                            expanded = !isExpanded
+                        }
+                    }
                 } else if let lines = card.lines, !lines.isEmpty {
-                    AnswerLinesView(lines: lines, hidden: hidden)
+                    if isExpanded {
+                        AnswerLinesView(lines: lines, hidden: hidden)
+                        Button("收起") { expanded = false }
+                            .appFont(14, .semibold)
+                            .foregroundColor(AppTheme.blue)
+                    } else {
+                        AnswerLinesView(lines: Array(lines.prefix(2)), hidden: hidden)
+                        Button("展开全文") { expanded = true }
+                            .appFont(14, .semibold)
+                            .foregroundColor(AppTheme.blue)
+                    }
                 } else if !card.answer.isEmpty {
                     if hidden {
                         Text("••••••")
-                            .font(.system(size: 15))
+                            .appFont(15)
                             .foregroundColor(AppTheme.secondaryText)
+                    } else if isExpanded {
+                        Text(card.answer)
+                            .appFont(15)
+                            .lineSpacing(4)
                     } else {
                         Text(card.answer)
-                            .font(.system(size: 15))
+                            .appFont(15)
                             .lineSpacing(4)
+                            .lineLimit(3)
+                        Button("展开全文") { expanded = true }
+                            .appFont(14, .semibold)
+                            .foregroundColor(AppTheme.blue)
                     }
                 } else {
                     Text("这道题的答案在原资料里就是空的（和网页上一样），等你用书核对后再补。")
-                        .font(.system(size: 13))
+                        .appFont(13)
                         .foregroundColor(AppTheme.secondaryText)
                 }
                 if let warn = card.warn, !warn.isEmpty {
                     Text(warn)
-                        .font(.system(size: 13))
+                        .appFont(13)
                         .padding(12)
                         .background(AppTheme.warnBackground)
                         .cornerRadius(10)
                 }
                 if let mnem = card.mnem, !mnem.isEmpty {
                     Text(mnem)
-                        .font(.system(size: 13))
+                        .appFont(13)
                         .padding(12)
                         .background(AppTheme.noteBackground)
                         .cornerRadius(10)
@@ -382,7 +508,7 @@ struct TiyuCardDetailView: View {
                 }
                 if let kp = card.knowledgePoint, !kp.isEmpty {
                     Text("知识点：" + kp)
-                        .font(.system(size: 12))
+                        .appFont(12)
                         .foregroundColor(AppTheme.secondaryText)
                 }
                 if let related = card.relatedIds, !related.isEmpty {
@@ -400,7 +526,7 @@ struct TiyuCardDetailView: View {
                     Button(hidden ? "显示答案" : "自测") {
                         revealed = hidden
                     }
-                    .font(.system(size: 14, weight: .semibold))
+                    .appFont(14, .semibold)
                     .foregroundColor(AppTheme.blue)
                     CheckButton(checked: progressStore.isChecked(card.id)) {
                         progressStore.toggle(card.id)
@@ -415,45 +541,45 @@ struct TiyuCardDetailView: View {
             HStack(spacing: 8) {
                 StarBadge(stars: card.stars)
                 Text(card.type)
-                    .font(.system(size: 12))
+                    .appFont(12)
                     .foregroundColor(AppTheme.secondaryText)
                 if !card.freq.isEmpty {
                     Text(card.freq)
-                        .font(.system(size: 12, weight: .semibold))
+                        .appFont(12, .semibold)
                         .foregroundColor(card.freq == "高频" ? .red : AppTheme.secondaryText)
                 }
                 Spacer()
                 Text("\(card.subject) · \(card.subchapter)")
-                    .font(.system(size: 12))
+                    .appFont(12)
                     .foregroundColor(AppTheme.secondaryText)
             }
             Text(card.kind == "tk_jdg" ? judgeStatement : card.displayTitle)
-                .font(.system(size: 18, weight: .bold))
+                .appFont(18, .bold)
         }
     }
 
     private var pdBody: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(card.statement ?? "")
-                .font(.system(size: 15))
+                .appFont(15)
             if hidden {
                 Text("••••••")
-                    .font(.system(size: 15))
+                    .appFont(15)
                     .foregroundColor(AppTheme.secondaryText)
             } else {
                 Text((card.correct ?? false) ? "√ 正确" : "× 错误")
-                    .font(.system(size: 16, weight: .bold))
+                    .appFont(16, .bold)
                     .foregroundColor((card.correct ?? false) ? .green : .red)
                 if let exp = card.explanation, !exp.isEmpty {
                     Text(exp)
-                        .font(.system(size: 14))
+                        .appFont(14)
                         .lineSpacing(4)
                 }
                 if let src = card.source, !src.isEmpty,
                    let srcCard = contentStore.tiyuCard(id: src) {
                     NavigationLink(destination: TiyuCardDetailView(card: srcCard)) {
                         Text("改编自：" + srcCard.displayTitle)
-                            .font(.system(size: 13))
+                            .appFont(13)
                             .foregroundColor(AppTheme.blue)
                     }
                 }
@@ -464,12 +590,12 @@ struct TiyuCardDetailView: View {
     private func relatedLinks(_ ids: [String]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("相关主观题")
-                .font(.system(size: 14, weight: .bold))
+                .appFont(14, .bold)
             ForEach(ids, id: \.self) { rid in
                 if let rc = contentStore.tiyuCard(id: "zg-" + rid) {
                     NavigationLink(destination: TiyuCardDetailView(card: rc)) {
                         Text(rc.title)
-                            .font(.system(size: 13))
+                            .appFont(13)
                             .foregroundColor(AppTheme.blue)
                     }
                 }

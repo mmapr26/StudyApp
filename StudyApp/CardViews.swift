@@ -9,7 +9,7 @@ struct StarBadge: View {
     var body: some View {
         if stars > 0 {
             Text(String(repeating: "★", count: min(3, max(1, stars))))
-                .font(.system(size: 11, weight: .bold))
+                .appFont(11, .bold)
                 .foregroundColor(stars >= 3 ? .white : (stars == 2 ? .white : AppTheme.star1Text))
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
@@ -32,7 +32,7 @@ struct CheckButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: checked ? "checkmark.circle.fill" : "circle")
-                .font(.system(size: 22))
+                .appFont(22)
                 .foregroundColor(checked ? AppTheme.blue : AppTheme.secondaryText)
         }
         .buttonStyle(.borderless)
@@ -50,7 +50,7 @@ struct MindmapSectionsView: View {
         VStack(alignment: .leading, spacing: 14) {
             if !block.branches.isEmpty {
                 Text(block.branches.joined(separator: " · "))
-                    .font(.system(size: 13, weight: .semibold))
+                    .appFont(13, .semibold)
                     .foregroundColor(AppTheme.blue)
                     .padding(.vertical, 6)
                     .padding(.horizontal, 10)
@@ -61,29 +61,29 @@ struct MindmapSectionsView: View {
                 let section = block.sections[si]
                 VStack(alignment: .leading, spacing: 8) {
                     Text(section.heading)
-                        .font(.system(size: 16, weight: .bold))
+                        .appFont(16, .bold)
                     ForEach(section.points.indices, id: \.self) { pi in
                         let point = section.points[pi]
                         HStack(alignment: .top, spacing: 6) {
                             if !point.label.isEmpty {
                                 Text(point.label)
-                                    .font(.system(size: 14, weight: .semibold))
+                                    .appFont(14, .semibold)
                                     .foregroundColor(AppTheme.blue)
                             }
                             if hidden {
                                 Text("••••••")
-                                    .font(.system(size: 14))
+                                    .appFont(14)
                                     .foregroundColor(AppTheme.secondaryText)
                             } else {
                                 Text(point.text)
-                                    .font(.system(size: 14))
+                                    .appFont(14)
                             }
                         }
                         if !hidden, let examples = point.examples, !examples.isEmpty {
                             ForEach(examples.indices, id: \.self) { ei in
                                 let eg = examples[ei]
                                 Text("例：" + eg)
-                                    .font(.system(size: 13))
+                                    .appFont(13)
                                     .foregroundColor(AppTheme.secondaryText)
                                     .padding(.leading, 12)
                             }
@@ -108,22 +108,22 @@ struct AnswerLinesView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .top, spacing: 6) {
                         Text("•")
-                            .font(.system(size: 14, weight: .bold))
+                            .appFont(14, .bold)
                             .foregroundColor(AppTheme.blue)
                         if hidden {
                             Text("••••••")
-                                .font(.system(size: 14))
+                                .appFont(14)
                                 .foregroundColor(AppTheme.secondaryText)
                         } else {
                             Text(line.text)
-                                .font(.system(size: 14))
+                                .appFont(14)
                         }
                     }
                     if !hidden {
                         ForEach(line.examples.indices, id: \.self) { ei in
                             let eg = line.examples[ei]
                             Text("例：" + eg)
-                                .font(.system(size: 13))
+                                .appFont(13)
                                 .foregroundColor(AppTheme.secondaryText)
                                 .padding(.leading, 14)
                         }
@@ -143,11 +143,11 @@ struct PitfallsView: View {
         if !pitfalls.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 Text("⚠ 易错点")
-                    .font(.system(size: 14, weight: .bold))
+                    .appFont(14, .bold)
                     .foregroundColor(.orange)
                 ForEach(pitfalls.indices, id: \.self) { pi in
                     Text("• " + pitfalls[pi])
-                        .font(.system(size: 13))
+                        .appFont(13)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -158,16 +158,50 @@ struct PitfallsView: View {
     }
 }
 
+// MARK: - 收起状态只显示总括（分支 + 各节标题），和网页版展开/收起同款
+
+struct CollapsedMindmapView: View {
+    let block: MindmapBlock
+    let isExpanded: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if !block.branches.isEmpty {
+                Text(block.branches.joined(separator: " · "))
+                    .appFont(13, .semibold)
+                    .foregroundColor(AppTheme.blue)
+                    .padding(.vertical, 6)
+                    .padding(.horizontal, 10)
+                    .background(AppTheme.noteBackground)
+                    .cornerRadius(8)
+            }
+            ForEach(block.sections.indices, id: \.self) { si in
+                Text(block.sections[si].heading)
+                    .appFont(16, .bold)
+            }
+            Button(isExpanded ? "收起" : "展开全文") { toggle() }
+                .appFont(14, .semibold)
+                .foregroundColor(AppTheme.blue)
+        }
+    }
+}
+
 // MARK: - 人物肖像（有图显示图，无图显示首字占位，绝不编图）
+///
+/// v2.1.0：先读缓存（主线程只取缓存、不读文件），未命中才后台解码；
+/// 解码按显示尺寸裁成缩略图再缓存，列表滚动不再反复解原图（帧率关键）。
+/// 加载中的一瞬间先显示首字占位，图一到就换上。
 
 struct PortraitImage: View {
     let name: String
     let portrait: String?
     let size: CGFloat
+    @State private var image: UIImage?
 
     var body: some View {
         Group {
-            if let image = PortraitLoader.image(for: portrait) {
+            if let image {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
@@ -182,32 +216,92 @@ struct PortraitImage: View {
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: 10))
+        .onAppear { load() }
+        .onChange(of: portrait) { _ in load() }
+    }
+
+    private func load() {
+        let pixelSize = size * UIScreen.main.scale
+        if let cached = PortraitLoader.cachedImage(for: portrait, pixelSize: pixelSize) {
+            image = cached
+            return
+        }
+        PortraitLoader.load(portrait: portrait, pixelSize: pixelSize) { img in
+            image = img
+        }
     }
 }
 
 enum PortraitLoader {
-    /// 包内找肖像：Portraits 子目录 -> 包根目录 -> 枚举包内；都找不到返回 nil。
-    static func image(for portrait: String?) -> UIImage? {
+    private static let cache = NSCache<NSString, UIImage>()
+    private static var missing = Set<String>()
+    private static let lock = NSLock()
+    private static let queue = DispatchQueue(label: "study.portrait.decode", qos: .userInitiated)
+
+    private static func cacheKey(fileName: String, pixelSize: CGFloat) -> NSString {
+        "\(fileName)@\(Int(pixelSize))" as NSString
+    }
+
+    /// 同步取缓存（主线程调用，绝不读文件、不解码）。
+    static func cachedImage(for portrait: String?, pixelSize: CGFloat) -> UIImage? {
         guard let portrait else { return nil }
         let fileName = (portrait as NSString).lastPathComponent
+        return cache.object(forKey: cacheKey(fileName: fileName, pixelSize: pixelSize))
+    }
+
+    /// 未命中时后台解码并缓存；完成回调在主线程。找不到图的记下来，不再重复找。
+    static func load(portrait: String?, pixelSize: CGFloat, completion: @escaping (UIImage?) -> Void) {
+        guard let portrait else { completion(nil); return }
+        let fileName = (portrait as NSString).lastPathComponent
+        if let img = cache.object(forKey: cacheKey(fileName: fileName, pixelSize: pixelSize)) {
+            completion(img)
+            return
+        }
+        lock.lock()
+        let isMissing = missing.contains(fileName)
+        lock.unlock()
+        if isMissing {
+            completion(nil)
+            return
+        }
+        queue.async {
+            guard let img = decode(fileName: fileName, pixelSize: pixelSize) else {
+                lock.lock()
+                missing.insert(fileName)
+                lock.unlock()
+                DispatchQueue.main.async { completion(nil) }
+                return
+            }
+            cache.setObject(img, forKey: cacheKey(fileName: fileName, pixelSize: pixelSize))
+            DispatchQueue.main.async { completion(img) }
+        }
+    }
+
+    /// 包内找肖像：Portraits 子目录 -> 包根目录 -> 枚举包内（兜底，只在首次缺失时跑一次）。
+    /// 按显示尺寸等比裁成缩略图（和界面上的 scaledToFill 裁法一致，不拉伸）。
+    private static func decode(fileName: String, pixelSize: CGFloat) -> UIImage? {
         let base = (fileName as NSString).deletingPathExtension
         let ext = (fileName as NSString).pathExtension
-        if let url = Bundle.main.url(forResource: base, withExtension: ext, subdirectory: "Portraits"),
-           let data = try? Data(contentsOf: url), let img = UIImage(data: data) {
-            return img
-        }
-        if let url = Bundle.main.url(forResource: base, withExtension: ext),
-           let data = try? Data(contentsOf: url), let img = UIImage(data: data) {
-            return img
-        }
-        guard let resourceURL = Bundle.main.resourceURL else { return nil }
-        let enumerator = FileManager.default.enumerator(at: resourceURL, includingPropertiesForKeys: nil)
-        while let file = enumerator?.nextObject() as? URL {
-            if file.lastPathComponent == fileName,
-               let data = try? Data(contentsOf: file), let img = UIImage(data: data) {
-                return img
+        var url: URL?
+        if let u = Bundle.main.url(forResource: base, withExtension: ext, subdirectory: "Portraits") {
+            url = u
+        } else if let u = Bundle.main.url(forResource: base, withExtension: ext) {
+            url = u
+        } else if let resourceURL = Bundle.main.resourceURL {
+            let enumerator = FileManager.default.enumerator(at: resourceURL, includingPropertiesForKeys: nil)
+            while let file = enumerator?.nextObject() as? URL {
+                if file.lastPathComponent == fileName { url = file; break }
             }
         }
-        return nil
+        guard let u = url,
+              let data = try? Data(contentsOf: u),
+              let img = UIImage(data: data) else { return nil }
+        let target = CGSize(width: pixelSize, height: pixelSize)
+        let scale = max(target.width / img.size.width, target.height / img.size.height)
+        let drawSize = CGSize(width: img.size.width * scale, height: img.size.height * scale)
+        let origin = CGPoint(x: (target.width - drawSize.width) / 2,
+                             y: (target.height - drawSize.height) / 2)
+        let renderer = UIGraphicsImageRenderer(size: target)
+        return renderer.image { _ in img.draw(in: CGRect(origin: origin, size: drawSize)) }
     }
 }

@@ -6,6 +6,7 @@ struct ContentView: View {
     @EnvironmentObject var contentStore: ContentStore
     @EnvironmentObject var progressStore: ProgressStore
     @EnvironmentObject var updateChecker: UpdateChecker
+    @EnvironmentObject var display: DisplaySettings
     @State private var tab = 0
 
     var body: some View {
@@ -22,6 +23,9 @@ struct ContentView: View {
                 .updateBadge(updateChecker.hasUpdate)
         }
         .tint(AppTheme.blue)
+        .background(AppTheme.pageBackground.ignoresSafeArea())
+        // 外观按「显示与布局」里的设置来（跟随系统 / 浅色 / 深色）
+        .preferredColorScheme(display.colorScheme)
         // 启动自动检查弹的轻提示：点「下载」拿安装包，点「稍后」这次就不再弹
         .alert(item: $updateChecker.launchPrompt) { prompt in
             Alert(
@@ -42,4 +46,5 @@ struct ContentView: View {
         .environmentObject(ProgressStore())
         .environmentObject(AvatarStore())
         .environmentObject(UpdateChecker())
+        .environmentObject(DisplaySettings())
 }

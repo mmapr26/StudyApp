@@ -4,10 +4,10 @@ import SwiftUI
 enum AppTheme {
     /// 主蓝 #1677FF（按钮、图标、选中态、进度条）
     static let blue = Color(red: 0.09, green: 0.47, blue: 1.0)
-    /// 页面底色：浅色 #F5F7FA / 深色 #000000
+    /// 页面底色：浅色 #F5F7FA / 深色 #1C1C1E（v2.1.0：原来是纯黑，列表间隙与空态露出来就是黑边/黑块）
     static let pageBackground = Color(UIColor { trait in
         trait.userInterfaceStyle == .dark
-            ? UIColor.black
+            ? UIColor(red: 0.11, green: 0.11, blue: 0.12, alpha: 1)
             : UIColor(red: 0.96, green: 0.97, blue: 0.98, alpha: 1)
     })
     /// 卡片底色：浅色白 / 深色 #1C1C1E
@@ -73,5 +73,12 @@ extension View {
             .background(AppTheme.cardBackground)
             .cornerRadius(16)
             .shadow(color: .black.opacity(0.05), radius: 8, x: 0, y: 2)
+    }
+
+    /// 列表底色与页面底色一致（v2.1.0：去掉 List 默认底色，深色下不再露纯黑条）。
+    func pageListStyle() -> some View {
+        self
+            .scrollContentBackground(.hidden)
+            .background(AppTheme.pageBackground)
     }
 }

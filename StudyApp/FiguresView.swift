@@ -139,7 +139,7 @@ struct FiguresDirectoryView: View {
     var body: some View {
         if groups.isEmpty {
             Text("没有匹配的分类")
-                .font(.system(size: 13))
+                .appFont(13)
                 .foregroundColor(AppTheme.secondaryText)
         } else {
             ForEach(groups) { group in
@@ -157,7 +157,7 @@ struct FiguresDirectoryView: View {
                             }
                         } label: {
                             Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                                .font(.system(size: 12, weight: .semibold))
+                                .appFont(12, .semibold)
                                 .foregroundColor(AppTheme.secondaryText)
                                 .frame(width: 20, height: 28)
                         }
@@ -168,11 +168,11 @@ struct FiguresDirectoryView: View {
                         } label: {
                             HStack(spacing: 6) {
                                 Text(group.category.name)
-                                    .font(.system(size: 14, weight: isCurrent ? .semibold : .regular))
+                                    .appFont(14, isCurrent ? .semibold : .regular)
                                     .foregroundColor(isCurrent ? AppTheme.blue : .primary)
                                 Spacer()
                                 Text("\(group.count) 人")
-                                    .font(.system(size: 13))
+                                    .appFont(13)
                                     .foregroundColor(AppTheme.secondaryText)
                             }
                         }
@@ -185,11 +185,11 @@ struct FiguresDirectoryView: View {
                             } label: {
                                 HStack(spacing: 6) {
                                     Text(sub.name)
-                                        .font(.system(size: 13))
+                                        .appFont(13)
                                         .foregroundColor(.primary)
                                     Spacer()
                                     Text("\(sub.count) 人")
-                                        .font(.system(size: 12))
+                                        .appFont(12)
                                         .foregroundColor(AppTheme.secondaryText)
                                 }
                                 .padding(.leading, 24)
@@ -210,13 +210,13 @@ struct FiguresDirectoryView: View {
 struct FiguresView: View {
     @EnvironmentObject var contentStore: ContentStore
     @EnvironmentObject var dirState: FiguresDirectoryState
-    @Environment(\.horizontalSizeClass) private var sizeClass
+    @EnvironmentObject var display: DisplaySettings
     @State private var mode = 0 // 0=时间线，1=分类，2=流派
     @State private var directoryExpanded = true
     @State private var pendingJump: FigureJumpTarget?
 
-    /// iPad（regular 宽度）：目录放左栏，内容区不再重复放顶部目录。
-    private var isPad: Bool { sizeClass == .regular }
+    /// 只按设备分（v2.1.0）：iPhone Pro Max 横屏误判 regular 会丢顶部目录，见教基页同款修复。
+    private var isPad: Bool { DeviceInfo.isPad }
     private var searching: Bool { !dirState.searchText.trimmingCharacters(in: .whitespaces).isEmpty }
     private var filtering: Bool { searching || dirState.starFilter != 0 }
 
@@ -245,14 +245,17 @@ struct FiguresView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("视图", selection: $mode) {
-                Text("时间线").tag(0)
-                Text("分类").tag(1)
-                Text("流派").tag(2)
+            // 视图切换方式按设置来：只滑动时不显示分段选择器
+            if display.switchMode != .swipe {
+                Picker("视图", selection: $mode) {
+                    Text("时间线").tag(0)
+                    Text("分类").tag(1)
+                    Text("流派").tag(2)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
             }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
             Picker("重要度", selection: $dirState.starFilter) {
                 Text("全部").tag(0)
                 Text("★★★").tag(3)
@@ -284,7 +287,27 @@ struct FiguresView: View {
                 mode = 1
             }
         }
+        .simultaneousGesture(swipeGesture)
     }
+
+    /// 左右滑动切换视图（设置里开了滑动才生效；与分段选择器状态同步）。
+    private var swipeGesture: some Gesture {
+        DragGesture(minimumDistance: 24)
+            .onEnded { value in
+                guard display.switchMode != .segmented else { return }
+                let dx = value.translation.width
+                let dy = value.translation.height
+                guard abs(dx) > 60, abs(dx) > abs(dy) * 1.5 else { return }
+                if dx < 0 {
+                    mode = (mode + 1) % 3
+                } else {
+                    mode = (mode + 2) % 3
+                }
+            }
+    }
+
+    /// iPad 卡片网格（设置里选了列表才回单列）；iPhone 永远单列列表。
+    private var useFigureGrid: Bool { DeviceInfo.isPad && display.padLayout != .list }
 
     private var filteredFigures: [Figure] {
         let figs = contentStore.allFigures
@@ -300,6 +323,18 @@ struct FiguresView: View {
         Group {
             if filteredFigures.isEmpty {
                 emptyState
+            } else if useFigureGrid {
+                GeometryReader { geo in
+                    ScrollView {
+                        LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: geo.size.width, spacing: 12), spacing: 12) {
+                            ForEach(filteredFigures) { figure in
+                                FigureCard(figure: figure)
+                            }
+                        }
+                        .padding(16)
+                    }
+                    .background(AppTheme.pageBackground)
+                }
             } else {
                 List {
                     ForEach(filteredFigures) { figure in
@@ -308,6 +343,7 @@ struct FiguresView: View {
                         }
                     }
                 }
+                .pageListStyle()
                 .listStyle(.plain)
             }
         }
@@ -317,61 +353,13 @@ struct FiguresView: View {
 
     private var classificationView: some View {
         ScrollViewReader { proxy in
-            List {
-                if !isPad {
-                    Section {
-                        DisclosureGroup(isExpanded: $directoryExpanded) {
-                            FiguresDirectoryView(groups: directoryGroups,
-                                                 dirState: dirState,
-                                                 onJump: { dirState.requestJump($0) })
-                        } label: {
-                            Text("人物目录 · \(directoryGroups.count) 类 \(directoryGroups.reduce(0) { $0 + $1.subcategories.count }) 子类")
-                                .font(.system(size: 14, weight: .semibold))
-                        }
-                    }
-                }
-                if directoryGroups.isEmpty {
-                    emptyState
+            Group {
+                if useFigureGrid {
+                    classificationGrid
                 } else {
-                    ForEach(directoryGroups) { group in
-                        Section {
-                            if !group.category.basis.isEmpty {
-                                Text(group.category.basis)
-                                    .font(.system(size: 13))
-                                    .foregroundColor(AppTheme.secondaryText)
-                            }
-                            ForEach(group.subcategories) { sub in
-                                // 子类标题只显示名字，abc 编号只作内部 ID，绝不显示
-                                Text(sub.name)
-                                    .font(.system(size: 13, weight: .bold))
-                                    .foregroundColor(AppTheme.secondaryText)
-                                    .id("sub-\(group.category.categoryId)-\(sub.code)")
-                                ForEach(sub.figures) { figure in
-                                    NavigationLink(destination: FigureDetailView(figure: figure)) {
-                                        FigureRow(figure: figure)
-                                    }
-                                }
-                            }
-                            if let confusables = group.category.confusables, !confusables.isEmpty {
-                                ForEach(confusables, id: \.pair) { conf in
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text("易混：" + conf.pair)
-                                            .font(.system(size: 13, weight: .semibold))
-                                        Text(conf.difference)
-                                            .font(.system(size: 13))
-                                            .foregroundColor(AppTheme.secondaryText)
-                                    }
-                                    .padding(.vertical, 2)
-                                }
-                            }
-                        } header: {
-                            Text("\(group.category.name) · \(group.count) 人")
-                                .id("cat-\(group.category.categoryId)")
-                        }
-                    }
+                    classificationList
                 }
             }
-            .listStyle(.plain)
             .onChange(of: dirState.jumpNonce) { _ in
                 // 已在分类视图：直接滚到目标区块
                 guard let target = dirState.jumpTarget,
@@ -394,6 +382,117 @@ struct FiguresView: View {
         }
     }
 
+    /// 分类单列列表（iPhone 用；iPad 设置选了列表也用它）。
+    private var classificationList: some View {
+        List {
+            if !isPad {
+                Section {
+                    DisclosureGroup(isExpanded: $directoryExpanded) {
+                        FiguresDirectoryView(groups: directoryGroups,
+                                             dirState: dirState,
+                                             onJump: { dirState.requestJump($0) })
+                    } label: {
+                        Text("人物目录 · \(directoryGroups.count) 类 \(directoryGroups.reduce(0) { $0 + $1.subcategories.count }) 子类")
+                            .appFont(14, .semibold)
+                    }
+                }
+            }
+            if directoryGroups.isEmpty {
+                emptyState
+            } else {
+                ForEach(directoryGroups) { group in
+                    Section {
+                        if !group.category.basis.isEmpty {
+                            Text(group.category.basis)
+                                .appFont(13)
+                                .foregroundColor(AppTheme.secondaryText)
+                        }
+                        ForEach(group.subcategories) { sub in
+                            // 子类标题只显示名字，abc 编号只作内部 ID，绝不显示
+                            Text(sub.name)
+                                .appFont(13, .bold)
+                                .foregroundColor(AppTheme.secondaryText)
+                                .id("sub-\(group.category.categoryId)-\(sub.code)")
+                            ForEach(sub.figures) { figure in
+                                NavigationLink(destination: FigureDetailView(figure: figure)) {
+                                    FigureRow(figure: figure)
+                                }
+                            }
+                        }
+                        if let confusables = group.category.confusables, !confusables.isEmpty {
+                            ForEach(confusables, id: \.pair) { conf in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("易混：" + conf.pair)
+                                        .appFont(13, .semibold)
+                                    Text(conf.difference)
+                                        .appFont(13)
+                                        .foregroundColor(AppTheme.secondaryText)
+                                }
+                                .padding(.vertical, 2)
+                            }
+                        }
+                    } header: {
+                        Text("\(group.category.name) · \(group.count) 人")
+                            .id("cat-\(group.category.categoryId)")
+                    }
+                }
+            }
+        }
+        .pageListStyle()
+        .listStyle(.plain)
+    }
+
+    /// 分类卡片网格（iPad 用；跳转锚点与单列列表同一套 id，目录点跳照常工作）。
+    private var classificationGrid: some View {
+        GeometryReader { geo in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 16) {
+                    if directoryGroups.isEmpty {
+                        emptyState
+                    } else {
+                        ForEach(directoryGroups) { group in
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("\(group.category.name) · \(group.count) 人")
+                                    .appFont(15, .bold)
+                                    .id("cat-\(group.category.categoryId)")
+                                if !group.category.basis.isEmpty {
+                                    Text(group.category.basis)
+                                        .appFont(13)
+                                        .foregroundColor(AppTheme.secondaryText)
+                                }
+                                ForEach(group.subcategories) { sub in
+                                    Text(sub.name)
+                                        .appFont(13, .bold)
+                                        .foregroundColor(AppTheme.secondaryText)
+                                        .id("sub-\(group.category.categoryId)-\(sub.code)")
+                                    LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: geo.size.width - 32, spacing: 12), spacing: 12) {
+                                        ForEach(sub.figures) { figure in
+                                            FigureCard(figure: figure)
+                                        }
+                                    }
+                                }
+                                if let confusables = group.category.confusables, !confusables.isEmpty {
+                                    ForEach(confusables, id: \.pair) { conf in
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text("易混：" + conf.pair)
+                                                .appFont(13, .semibold)
+                                            Text(conf.difference)
+                                                .appFont(13)
+                                                .foregroundColor(AppTheme.secondaryText)
+                                        }
+                                        .padding(.vertical, 2)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(16)
+            }
+            .background(AppTheme.pageBackground)
+        }
+    }
+
     // MARK: 流派
 
     private var schoolView: some View {
@@ -402,15 +501,41 @@ struct FiguresView: View {
                 // 旧缓存没有流派数据：提示更新内容，不编造
                 VStack(spacing: 10) {
                     Text("流派数据随内容更新提供")
-                        .font(.system(size: 15, weight: .semibold))
+                        .appFont(15, .semibold)
                     Text("当前内容为旧版，尚无流派分组；请到「我的」页检查内容更新。")
-                        .font(.system(size: 13))
+                        .appFont(13)
                         .foregroundColor(AppTheme.secondaryText)
                         .multilineTextAlignment(.center)
                 }
                 .padding(24)
             } else if schoolGroups.isEmpty {
                 emptyState
+            } else if useFigureGrid {
+                GeometryReader { geo in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 16) {
+                            ForEach(schoolGroups) { group in
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text("\(group.school.name) · \(group.count) 人")
+                                        .appFont(15, .bold)
+                                    // 每组顶部显示核心主张
+                                    if !group.school.statement.isEmpty {
+                                        Text(group.school.statement)
+                                            .appFont(13)
+                                            .foregroundColor(AppTheme.secondaryText)
+                                    }
+                                    LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: geo.size.width - 32, spacing: 12), spacing: 12) {
+                                        ForEach(group.figures) { figure in
+                                            FigureCard(figure: figure)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        .padding(16)
+                    }
+                    .background(AppTheme.pageBackground)
+                }
             } else {
                 List {
                     ForEach(schoolGroups) { group in
@@ -418,7 +543,7 @@ struct FiguresView: View {
                             // 每组顶部显示核心主张
                             if !group.school.statement.isEmpty {
                                 Text(group.school.statement)
-                                    .font(.system(size: 13))
+                                    .appFont(13)
                                     .foregroundColor(AppTheme.secondaryText)
                             }
                             ForEach(group.figures) { figure in
@@ -431,6 +556,7 @@ struct FiguresView: View {
                         }
                     }
                 }
+                .pageListStyle()
                 .listStyle(.plain)
             }
         }
@@ -438,7 +564,7 @@ struct FiguresView: View {
 
     private var emptyState: some View {
         Text(filtering ? "没有匹配的人物" : "暂无人物")
-            .font(.system(size: 14))
+            .appFont(14)
             .foregroundColor(AppTheme.secondaryText)
             .frame(maxWidth: .infinity, alignment: .center)
             .padding(.vertical, 24)
@@ -458,6 +584,58 @@ struct FiguresView: View {
     }
 }
 
+/// 人物卡片（iPad 网格用；肖像 88px，与网页版同款）。
+struct FigureCard: View {
+    @EnvironmentObject var display: DisplaySettings
+    let figure: Figure
+
+    var body: some View {
+        NavigationLink(destination: FigureDetailView(figure: figure)) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top, spacing: 10) {
+                    PortraitImage(name: figure.name, portrait: figure.portrait, size: 88)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 6) {
+                            Text(figure.name)
+                                .appFont(16, .semibold)
+                                .lineLimit(1)
+                            if figure.importanceStars > 0 {
+                                StarBadge(stars: figure.importanceStars)
+                            }
+                        }
+                        if !figure.years.isEmpty {
+                            Text(figure.years)
+                                .appFont(12)
+                                .foregroundColor(AppTheme.secondaryText)
+                        }
+                    }
+                }
+                Text(figure.identity)
+                    .appFont(13)
+                    .foregroundColor(AppTheme.secondaryText)
+                    .lineLimit(2)
+                if !figure.keywords.isEmpty {
+                    Text(figure.keywords.prefix(4).joined(separator: " · "))
+                        .appFont(11)
+                        .foregroundColor(AppTheme.blue)
+                        .lineLimit(1)
+                }
+                // 多流派人物：主归属在详情页，行内只标“亦见流派”
+                if let alsoSchool = figure.alsoSchool, !alsoSchool.isEmpty {
+                    Text("亦见流派：" + alsoSchool.joined(separator: "、"))
+                        .appFont(11)
+                        .foregroundColor(AppTheme.blue)
+                        .lineLimit(1)
+                }
+            }
+            .padding(display.density == .compact ? 10 : 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .studyCard()
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 struct FigureRow: View {
     let figure: Figure
 
@@ -467,30 +645,30 @@ struct FigureRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(figure.name)
-                        .font(.system(size: 16, weight: .semibold))
+                        .appFont(16, .semibold)
                     if figure.importanceStars > 0 {
                         StarBadge(stars: figure.importanceStars)
                     }
                     if !figure.years.isEmpty {
                         Text(figure.years)
-                            .font(.system(size: 12))
+                            .appFont(12)
                             .foregroundColor(AppTheme.secondaryText)
                     }
                 }
                 Text(figure.identity)
-                    .font(.system(size: 13))
+                    .appFont(13)
                     .foregroundColor(AppTheme.secondaryText)
                     .lineLimit(2)
                 if !figure.keywords.isEmpty {
                     Text(figure.keywords.prefix(4).joined(separator: " · "))
-                        .font(.system(size: 11))
+                        .appFont(11)
                         .foregroundColor(AppTheme.blue)
                         .lineLimit(1)
                 }
                 // 多流派人物：主归属在详情页，行内只标“亦见流派”
                 if let alsoSchool = figure.alsoSchool, !alsoSchool.isEmpty {
                     Text("亦见流派：" + alsoSchool.joined(separator: "、"))
-                        .font(.system(size: 11))
+                        .appFont(11)
                         .foregroundColor(AppTheme.blue)
                         .lineLimit(1)
                 }
@@ -512,37 +690,37 @@ struct FigureDetailView: View {
                     PortraitImage(name: figure.name, portrait: figure.portrait, size: 88)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(figure.name)
-                            .font(.system(size: 22, weight: .bold))
+                            .appFont(22, .bold)
                         if !figure.years.isEmpty {
                             Text(figure.years)
-                                .font(.system(size: 14))
+                                .appFont(14)
                                 .foregroundColor(AppTheme.secondaryText)
                         }
                         if !figure.country.isEmpty {
                             Text(figure.country)
-                                .font(.system(size: 14))
+                                .appFont(14)
                                 .foregroundColor(AppTheme.secondaryText)
                         }
                         if !figure.school.isEmpty {
                             Text(figure.school)
-                                .font(.system(size: 13))
+                                .appFont(13)
                                 .foregroundColor(AppTheme.blue)
                         }
                     }
                 }
                 if figure.portrait == nil {
                     Text("暂无可核实的肖像，显示首字占位，不用 AI 图顶替。")
-                        .font(.system(size: 12))
+                        .appFont(12)
                         .foregroundColor(AppTheme.secondaryText)
                 }
                 Text(figure.identity)
-                    .font(.system(size: 15))
+                    .appFont(15)
                     .lineSpacing(4)
                 detailSection(title: "主要观点", items: figure.points)
                 if !figure.keywords.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("关键词")
-                            .font(.system(size: 15, weight: .bold))
+                            .appFont(15, .bold)
                         FlowChips(items: figure.keywords)
                     }
                 }
@@ -552,18 +730,18 @@ struct FigureDetailView: View {
                 if let alsoSchool = figure.alsoSchool, !alsoSchool.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("亦见流派")
-                            .font(.system(size: 15, weight: .bold))
+                            .appFont(15, .bold)
                         Text(alsoSchool.joined(separator: "、"))
-                            .font(.system(size: 14))
+                            .appFont(14)
                             .foregroundColor(AppTheme.blue)
                     }
                 }
                 if !figure.alsoIn.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("亦见")
-                            .font(.system(size: 15, weight: .bold))
+                            .appFont(15, .bold)
                         Text(figure.alsoIn.joined(separator: "、"))
-                            .font(.system(size: 14))
+                            .appFont(14)
                             .foregroundColor(AppTheme.secondaryText)
                     }
                 }
@@ -580,11 +758,11 @@ struct FigureDetailView: View {
             if !items.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(title)
-                        .font(.system(size: 15, weight: .bold))
+                        .appFont(15, .bold)
                     ForEach(items.indices, id: \.self) { ii in
                         HStack(alignment: .top, spacing: 6) {
                             Text("•").foregroundColor(AppTheme.blue)
-                            Text(items[ii]).font(.system(size: 14))
+                            Text(items[ii]).appFont(14)
                         }
                     }
                 }
@@ -604,7 +782,7 @@ struct FlowChips: View {
                 ForEach(items.indices, id: \.self) { ii in
                     let item = items[ii]
                     Text(item)
-                        .font(.system(size: 13))
+                        .appFont(13)
                         .foregroundColor(AppTheme.blue)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)

@@ -5,7 +5,6 @@ import SwiftUI
 struct BeisongView: View {
     @EnvironmentObject var contentStore: ContentStore
     @EnvironmentObject var progressStore: ProgressStore
-    @Environment(\.horizontalSizeClass) private var sizeClass
 
     @State private var searchText = ""
     @State private var selectedChapterId: String?
@@ -13,7 +12,9 @@ struct BeisongView: View {
     /// 人物分类目录共享状态：iPad 上目录放左栏人物条目之下，点目录行让右侧人物页跳转
     @StateObject private var figuresDirState = FiguresDirectoryState()
 
-    private var isPad: Bool { sizeClass == .regular }
+    /// 只按设备分栏（v2.1.0）：iPhone Pro Max 横屏是 regular 宽度，按 sizeClass 判会误进分栏、
+    /// 详情空 pane 露一大块黑底——手机端大黑边的来源之一。
+    private var isPad: Bool { DeviceInfo.isPad }
 
     private var parts: [BeisongPart] {
         contentStore.content?.beisong.parts ?? []
@@ -38,8 +39,17 @@ struct BeisongView: View {
                             BeisongChapterCardsView(chapter: chapter)
                         }
                     } else {
-                        Text("请在左侧选择章节")
-                            .foregroundColor(AppTheme.secondaryText)
+                        // v2.1.0：空详情不再是光秃秃一行字贴在黑底上，整块铺满底色 + 居中占位
+                        VStack(spacing: 12) {
+                            Image(systemName: "book.closed.fill")
+                                .appFont(40)
+                                .foregroundColor(AppTheme.secondaryText)
+                            Text("请在左侧选择章节")
+                                .appFont(15)
+                                .foregroundColor(AppTheme.secondaryText)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(AppTheme.pageBackground)
                     }
                 }
             } else {
@@ -87,6 +97,7 @@ struct BeisongView: View {
                 }
             }
         }
+        .pageListStyle()
         .navigationTitle("教基")
         .searchable(text: $searchText, prompt: "搜卡片标题或正文")
     }
@@ -113,6 +124,7 @@ struct BeisongView: View {
                 }
             }
         }
+        .pageListStyle()
     }
 
     private var partPicker: some View {
@@ -131,20 +143,20 @@ struct BeisongView: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(chapter.title)
-                        .font(.system(size: 16, weight: .semibold))
+                        .appFont(16, .semibold)
                     if chapter.star3Count >= 10 {
                         Text("★")
-                            .font(.system(size: 12, weight: .bold))
+                            .appFont(12, .bold)
                             .foregroundColor(.red)
                     }
                 }
                 Text("\(chapter.cards.count) 条 · ★★★ \(chapter.star3Count) 条")
-                    .font(.system(size: 12))
+                    .appFont(12)
                     .foregroundColor(AppTheme.secondaryText)
             }
             Spacer()
             Text("\(progressStore.checkedCount(in: chapter.cards.map { $0.id })) / \(chapter.cards.count)")
-                .font(.system(size: 13, weight: .semibold))
+                .appFont(13, .semibold)
                 .foregroundColor(AppTheme.blue)
         }
         .padding(.vertical, 2)
@@ -167,14 +179,14 @@ struct BeisongView: View {
                                 HStack(spacing: 6) {
                                     StarBadge(stars: hit.stars)
                                     Text(hit.title)
-                                        .font(.system(size: 15, weight: .semibold))
+                                        .appFont(15, .semibold)
                                 }
                                 Text(hit.subtitle)
-                                    .font(.system(size: 12))
+                                    .appFont(12)
                                     .foregroundColor(AppTheme.secondaryText)
                                 if !hit.snippet.isEmpty {
                                     Text(hit.snippet)
-                                        .font(.system(size: 13))
+                                        .appFont(13)
                                         .foregroundColor(AppTheme.secondaryText)
                                         .lineLimit(2)
                                 }
@@ -222,51 +234,93 @@ struct BeisongView: View {
 }
 
 // MARK: - 章内卡片列表
+///
+/// v2.1.0：iPad 卡片网格（LazyVGrid，按设置 2 列 / 3 列 / 单列列表）；
+/// iPhone 永远单列列表。卡片样式与网页版同款：圆角、阴影、星级徽标、勾选、自测遮正文。
 
 struct BeisongChapterCardsView: View {
     @EnvironmentObject var progressStore: ProgressStore
+    @EnvironmentObject var display: DisplaySettings
     let chapter: BeisongChapter
 
+    /// iPad 卡片网格（设置里选了列表才回单列）；iPhone 永远单列列表。
+    private var useGrid: Bool { DeviceInfo.isPad && display.padLayout != .list }
+
     var body: some View {
-        List {
-            if !chapter.overview.isEmpty {
-                Text(chapter.overview)
-                    .font(.system(size: 13))
-                    .foregroundColor(AppTheme.secondaryText)
-                    .listRowBackground(AppTheme.noteBackground)
-            }
-            if chapter.tree != nil {
-                NavigationLink(destination: MindmapOutlineView(chapter: chapter)) {
-                    Label("导图大纲", systemImage: "list.bullet.indent")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(AppTheme.blue)
-                }
-            }
-            ForEach(chapter.cards) { card in
-                NavigationLink(destination: BeisongCardDetailView(chapter: chapter, card: card)) {
-                    HStack(spacing: 10) {
-                        CheckButton(checked: progressStore.isChecked(card.id)) {
-                            progressStore.toggle(card.id)
-                        }
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack(spacing: 6) {
-                                StarBadge(stars: card.level)
-                                Text(card.title)
-                                    .font(.system(size: 15, weight: .semibold))
-                            }
-                            if !progressStore.selfTest {
-                                Text(card.body)
-                                    .font(.system(size: 13))
+        Group {
+            if useGrid {
+                GeometryReader { geo in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) {
+                            if !chapter.overview.isEmpty {
+                                Text(chapter.overview)
+                                    .appFont(13)
                                     .foregroundColor(AppTheme.secondaryText)
-                                    .lineLimit(2)
+                                    .padding(12)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(AppTheme.noteBackground)
+                                    .cornerRadius(10)
                             }
-                            Text(card.exam)
-                                .font(.system(size: 11))
-                                .foregroundColor(AppTheme.secondaryText)
+                            if chapter.tree != nil {
+                                NavigationLink(destination: MindmapOutlineView(chapter: chapter)) {
+                                    Label("导图大纲", systemImage: "list.bullet.indent")
+                                        .appFont(15, .semibold)
+                                        .foregroundColor(AppTheme.blue)
+                                }
+                            }
+                            LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: geo.size.width, spacing: 12), spacing: 12) {
+                                ForEach(chapter.cards) { card in
+                                    BeisongCardCell(chapter: chapter, card: card)
+                                }
+                            }
+                        }
+                        .padding(16)
+                    }
+                    .background(AppTheme.pageBackground)
+                }
+            } else {
+                List {
+                    if !chapter.overview.isEmpty {
+                        Text(chapter.overview)
+                            .appFont(13)
+                            .foregroundColor(AppTheme.secondaryText)
+                            .listRowBackground(AppTheme.noteBackground)
+                    }
+                    if chapter.tree != nil {
+                        NavigationLink(destination: MindmapOutlineView(chapter: chapter)) {
+                            Label("导图大纲", systemImage: "list.bullet.indent")
+                                .appFont(15, .semibold)
+                                .foregroundColor(AppTheme.blue)
                         }
                     }
-                    .padding(.vertical, 2)
+                    ForEach(chapter.cards) { card in
+                        NavigationLink(destination: BeisongCardDetailView(chapter: chapter, card: card)) {
+                            HStack(spacing: 10) {
+                                CheckButton(checked: progressStore.isChecked(card.id)) {
+                                    progressStore.toggle(card.id)
+                                }
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack(spacing: 6) {
+                                        StarBadge(stars: card.level)
+                                        Text(card.title)
+                                            .appFont(15, .semibold)
+                                    }
+                                    if !progressStore.selfTest {
+                                        Text(card.body)
+                                            .appFont(13)
+                                            .foregroundColor(AppTheme.secondaryText)
+                                            .lineLimit(2)
+                                    }
+                                    Text(card.exam)
+                                        .appFont(11)
+                                        .foregroundColor(AppTheme.secondaryText)
+                                }
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
                 }
+                .pageListStyle()
             }
         }
         .navigationTitle(chapter.title)
@@ -276,10 +330,48 @@ struct BeisongChapterCardsView: View {
                 Button(progressStore.selfTest ? "退出自测" : "自测") {
                     progressStore.selfTest.toggle()
                 }
-                .font(.system(size: 14, weight: .semibold))
+                .appFont(14, .semibold)
                 .foregroundColor(AppTheme.blue)
             }
         }
+    }
+}
+
+/// 章内卡片的卡片式单元格（iPad 网格用）。
+struct BeisongCardCell: View {
+    @EnvironmentObject var progressStore: ProgressStore
+    @EnvironmentObject var display: DisplaySettings
+    let chapter: BeisongChapter
+    let card: BeisongCard
+
+    var body: some View {
+        NavigationLink(destination: BeisongCardDetailView(chapter: chapter, card: card)) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    StarBadge(stars: card.level)
+                    Text(card.title)
+                        .appFont(15, .semibold)
+                        .lineLimit(2)
+                    Spacer()
+                    CheckButton(checked: progressStore.isChecked(card.id)) {
+                        progressStore.toggle(card.id)
+                    }
+                }
+                if !progressStore.selfTest {
+                    Text(card.body)
+                        .appFont(13)
+                        .foregroundColor(AppTheme.secondaryText)
+                        .lineLimit(display.density == .compact ? 1 : 2)
+                }
+                Text(card.exam)
+                    .appFont(11)
+                    .foregroundColor(AppTheme.secondaryText)
+            }
+            .padding(display.density == .compact ? 10 : 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .studyCard()
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -287,40 +379,62 @@ struct BeisongChapterCardsView: View {
 
 struct BeisongCardDetailView: View {
     @EnvironmentObject var progressStore: ProgressStore
+    @EnvironmentObject var display: DisplaySettings
     let chapter: BeisongChapter
     let card: BeisongCard
     @State private var revealed: Bool?
+    @State private var expanded: Bool?
 
     private var hidden: Bool {
         if let revealed { return !revealed }
         return progressStore.selfTest
     }
 
+    /// 卡片默认状态（设置）：收起只看总括 / 展开全文；点一次后以本次操作为准。
+    private var isExpanded: Bool { expanded ?? (display.cardDefault == .expanded) }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
                 if let mm = card.mindmap {
-                    MindmapSectionsView(block: mm, hidden: hidden)
+                    if isExpanded {
+                        MindmapSectionsView(block: mm, hidden: hidden)
+                        Button("收起") { expanded = false }
+                            .appFont(14, .semibold)
+                            .foregroundColor(AppTheme.blue)
+                    } else {
+                        CollapsedMindmapView(block: mm, isExpanded: isExpanded) {
+                            expanded = !isExpanded
+                        }
+                    }
                 } else {
                     if !card.detail.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
                             ForEach(card.detail.indices, id: \.self) { di in
                                 HStack(alignment: .top, spacing: 6) {
                                     Text("•").foregroundColor(AppTheme.blue)
-                                    Text(card.detail[di]).font(.system(size: 14))
+                                    Text(card.detail[di]).appFont(14)
                                 }
                             }
                         }
                     }
                     if hidden {
                         Text("••••••")
-                            .font(.system(size: 15))
+                            .appFont(15)
                             .foregroundColor(AppTheme.secondaryText)
+                    } else if isExpanded {
+                        Text(card.body)
+                            .appFont(15)
+                            .lineSpacing(4)
                     } else {
                         Text(card.body)
-                            .font(.system(size: 15))
+                            .appFont(15)
                             .lineSpacing(4)
+                            .lineLimit(3)
+                        Button("展开全文") { expanded = true }
+                            .appFont(14, .semibold)
+                            .foregroundColor(AppTheme.blue)
                     }
                 }
                 if let yihun = card.yihun, !yihun.isEmpty {
@@ -341,7 +455,7 @@ struct BeisongCardDetailView: View {
                     Button(hidden ? "显示答案" : "自测") {
                         revealed = hidden
                     }
-                    .font(.system(size: 14, weight: .semibold))
+                    .appFont(14, .semibold)
                     .foregroundColor(AppTheme.blue)
                     CheckButton(checked: progressStore.isChecked(card.id)) {
                         progressStore.toggle(card.id)
@@ -356,25 +470,25 @@ struct BeisongCardDetailView: View {
             HStack(spacing: 8) {
                 StarBadge(stars: card.level)
                 Text(card.exam)
-                    .font(.system(size: 12))
+                    .appFont(12)
                     .foregroundColor(AppTheme.secondaryText)
                 Spacer()
                 Text(chapter.title)
-                    .font(.system(size: 12))
+                    .appFont(12)
                     .foregroundColor(AppTheme.secondaryText)
             }
             Text(card.title)
-                .font(.system(size: 20, weight: .bold))
+                .appFont(20, .bold)
         }
     }
 
     private func extraBlock(title: String, text: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.system(size: 14, weight: .bold))
+                .appFont(14, .bold)
                 .foregroundColor(AppTheme.blue)
             Text(text)
-                .font(.system(size: 14))
+                .appFont(14)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
@@ -397,6 +511,7 @@ struct MindmapOutlineView: View {
                     .foregroundColor(AppTheme.secondaryText)
             }
         }
+        .pageListStyle()
         .navigationTitle("\(chapter.title) · 导图")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -419,7 +534,7 @@ struct OutlineNodeView: View {
                 if !children.isEmpty {
                     Button(action: { isExpanded.toggle() }) {
                         Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-                            .font(.system(size: 12, weight: .semibold))
+                            .appFont(12, .semibold)
                             .foregroundColor(AppTheme.secondaryText)
                             .frame(width: 20, height: 20)
                     }
@@ -449,12 +564,12 @@ struct OutlineNodeView: View {
         HStack(spacing: 6) {
             if let level = node.level, !level.isEmpty {
                 Text(level)
-                    .font(.system(size: 11, weight: .bold))
+                    .appFont(11, .bold)
                     .foregroundColor(.red)
             }
             Text(node.title)
-                .font(.system(size: node.kind == "item" ? 15 : 14,
-                              weight: node.kind == "item" ? .semibold : (node.kind == "group" ? .bold : .regular)))
+                .appFont(node.kind == "item" ? 15 : 14,
+                         node.kind == "item" ? .semibold : (node.kind == "group" ? .bold : .regular))
                 .foregroundColor(node.kind == "item" ? .primary : AppTheme.secondaryText)
         }
     }

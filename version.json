@@ -1,1 +1,1 @@
-{"ipa_url":"https://mmapr26.github.io/study-app/StudyApp-v2.0.2.ipa","notes":"v2.0.2：人物同步网页 v18.8——7 大类 34 子类 + 流派视图（17 组/86 人）+ 重要度星标；目录改成章节目录同款行式（默认折叠、当前高亮）；build.yml 不再发布 content.json，content.yml 推回仓库前摘 extraheader（修 403）。","version":"2.0.2"}
+{"version": "2.1.0", "notes": "v2.1.0：改名 Study + 新图标（黑底白书）；手机端黑边修复（深色改深灰、列表底色统一、iPhone 大屏横屏不再误进分栏）；肖像缓存+后台解码；字号体系（跟随系统字号+自选档，iPad 放大）；iPad 卡片网格（教基/体育/人物三视图）；「我的」页新增显示与布局设置（字号/密度/iPad 布局/切换方式/卡片默认/外观/自测默认）；内容仍为 revision 2，v20.0 内容待同步。", "ipa_url": "https://mmapr26.github.io/study-app/StudyApp-v2.1.0.ipa"}
