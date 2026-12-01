@@ -2,6 +2,9 @@ import SwiftUI
 
 // MARK: - v2.2.2 详情页翻页器
 ///
+/// v2.3.0：详情页加“编辑”——文字编辑（教基+体育，字段级本机覆盖）与 iPad Pencil 标注
+///   （自定义竖排工具条，点了编辑进标注模式才出现；自测已在 v2.3.0 删除）
+///
 /// 详情页不再是单张卡，而是一个翻页器：同章内按顺序切卡，翻页顺序与章内分组显示顺序一致
 /// （树展平顺序）；
 ///
@@ -11,6 +14,12 @@ import SwiftUI
 ///   背过跟着每张卡走；
 /// - 切换动画是原生转场（0.22s），内容已在内存里、切换时不解码图片不重算布局，ProMotion 上按 120Hz 走；
 /// - 左右滑动翻页阈值：拖 100pt 或预测 220pt 才翻（v2.2.2 之前是 60/140，轻轻一碰就翻容易误触）。
+
+/// 详情内容尺寸（量给 Pencil 画布用：画布与内容同高、跟着一起滚）
+private struct ContentSizeKey: PreferenceKey {
+    static var defaultValue: CGSize = .zero
+    static func reduce(value: inout CGSize, nextValue: () -> CGSize) { value = nextValue() }
+}
 
 // MARK: - 上一张 / 下一张栏
 
@@ -49,12 +58,34 @@ struct PrevNextBar: View {
 struct BeisongCardPagerView: View {
     @EnvironmentObject var progressStore: ProgressStore
     @EnvironmentObject var display: DisplaySettings
+    @EnvironmentObject var overrides: CardOverridesStore
     let chapter: BeisongChapter
     @Binding var currentCardId: String?
 
     @State private var index: Int
     @State private var dragOffset: CGFloat = 0
     @State private var slideEdge: Edge = .trailing
+
+    // MARK: v2.3.0 编辑状态（文字编辑 + iPad Pencil 标注）
+    @State private var isEditing = false
+    @State private var editSegment = 0 // 0 文字，1 标注（标注只 iPad）
+    @State private var draft: [String: String] = [:]
+    @State private var showOriginalSheet = false
+    @State private var contentSize: CGSize = .zero
+    @StateObject private var annotationHandle = PencilCanvasHandle()
+    @State private var annotationTool: AnnotationTool = .pen
+    @State private var annotationColor: AnnotationColor = .black
+    @State private var reloadToken = 0
+
+    private var isPad: Bool { DeviceInfo.isPad }
+    private var isAnnotating: Bool { isEditing && editSegment == 1 && isPad }
+    private var editFields: [EditableField] { beisongEditableFields(card, store: overrides) }
+    private var overriddenRows: [(label: String, base: String, edited: String)] {
+        editFields.compactMap { field in
+            guard let edited = overrides.text(cardId: card.id, field: field.key) else { return nil }
+            return (label: field.label, base: field.base, edited: edited)
+        }
+    }
 
     /// 翻页顺序与章内分组显示顺序一致（树展平顺序）；没有树时退回原顺序。
     private var cards: [BeisongCard] { chapter.displayCards }
@@ -73,31 +104,79 @@ struct BeisongCardPagerView: View {
                 .navigationTitle(chapter.title)
                 .navigationBarTitleDisplayMode(.inline)
         } else {
-            VStack(spacing: 0) {
-                PrevNextBar(index: index, total: cards.count,
-                            onPrev: { goTo(index - 1) }, onNext: { goTo(index + 1) })
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        header
-                        answerBody
+            GeometryReader { geo in
+                ZStack {
+                    VStack(spacing: 0) {
+                        PrevNextBar(index: index, total: cards.count,
+                                    onPrev: { goTo(index - 1) }, onNext: { goTo(index + 1) })
+                            .disabled(isEditing)
+                        if isEditing {
+                            editSegmentBar
+                        }
+                        ScrollView {
+                            if isEditing && editSegment == 0 {
+                                CardTextEditForm(fields: editFields, draft: $draft)
+                            } else {
+                                ZStack(alignment: .topLeading) {
+                                    VStack(alignment: .leading, spacing: 16) {
+                                        header
+                                        answerBody
+                                    }
+                                    .padding(16)
+                                    .background(
+                                        GeometryReader { g in
+                                            Color.clear.preference(key: ContentSizeKey.self, value: g.size)
+                                        }
+                                    )
+                                    if isAnnotating && contentSize.width > 0 {
+                                        PencilCanvasView(cardId: card.id, store: overrides,
+                                                         tool: $annotationTool, color: $annotationColor,
+                                                         reloadToken: reloadToken, width: contentSize.width,
+                                                         handle: annotationHandle)
+                                            .frame(width: contentSize.width, height: contentSize.height)
+                                    }
+                                }
+                            }
+                        }
+                        .id(index)
+                        .transition(.asymmetric(insertion: .move(edge: slideEdge).combined(with: .opacity),
+                                                removal: .opacity))
+                        .animation(.easeOut(duration: 0.22), value: index)
+                        .offset(x: dragOffset)
+                        .simultaneousGesture(drag, including: isEditing ? .none : .all)
+                        .background(AppTheme.pageBackground)
+                        .onPreferenceChange(ContentSizeKey.self) { contentSize = $0 }
                     }
-                    .padding(16)
+                    .background(AppTheme.pageBackground)
+                    if isAnnotating {
+                        AnnotationToolbarView(tool: $annotationTool, color: $annotationColor,
+                                              handle: annotationHandle, containerSize: geo.size)
+                    }
                 }
-                .id(index)
-                .transition(.asymmetric(insertion: .move(edge: slideEdge).combined(with: .opacity),
-                                        removal: .opacity))
-                .animation(.easeOut(duration: 0.22), value: index)
-                .offset(x: dragOffset)
-                .simultaneousGesture(drag)
-                .background(AppTheme.pageBackground)
             }
             .background(AppTheme.pageBackground)
             .navigationTitle(card.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    CheckButton(checked: progressStore.isChecked(card.id)) {
-                        progressStore.toggle(card.id)
+                if isEditing {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button("取消") { cancelEdit() }
+                    }
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        Button("完成") { saveEdit() }
+                            .appFont(14, .semibold)
+                            .foregroundColor(AppTheme.blue)
+                    }
+                } else {
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        Button("编辑") { startEdit() }
+                            .appFont(14, .semibold)
+                            .foregroundColor(AppTheme.blue)
+                    }
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        CheckButton(checked: progressStore.isChecked(card.id)) {
+                            progressStore.toggle(card.id)
+                        }
                     }
                 }
             }
@@ -105,6 +184,39 @@ struct BeisongCardPagerView: View {
             .onChange(of: index) { _ in
                 resetForNewCard()
                 currentCardId = card.id
+            }
+            .onChange(of: editSegment) { _ in
+                // 离开标注段先落盘（画布随即销毁，防抖保存来不及）
+                if editSegment != 1 { annotationHandle.flush() }
+            }
+            .sheet(isPresented: $showOriginalSheet) {
+                EditedOriginalSheet(rows: overriddenRows) {
+                    overrides.clearTextOverrides(cardId: card.id)
+                }
+            }
+        }
+    }
+
+    /// 编辑模式顶部切换（iPad：文字/标注； iPhone：只有文字编辑）
+    private var editSegmentBar: some View {
+        Group {
+            if isPad {
+                Picker("编辑模式", selection: $editSegment) {
+                    Text("文字").tag(0)
+                    Text("标注").tag(1)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(AppTheme.cardBackground)
+            } else {
+                Text("文字编辑")
+                    .appFont(14, .semibold)
+                    .foregroundColor(AppTheme.secondaryText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(AppTheme.cardBackground)
             }
         }
     }
@@ -116,6 +228,15 @@ struct BeisongCardPagerView: View {
                 Text(card.exam)
                     .appFont(12, .medium)
                     .foregroundColor(AppTheme.secondaryText)
+                if overrides.hasTextOverride(card.id) {
+                    Button("已编辑") { showOriginalSheet = true }
+                        .appFont(11, .semibold)
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.orange)
+                        .cornerRadius(6)
+                }
                 Spacer()
                 Text(chapter.title)
                     .appFont(12, .medium)
@@ -127,35 +248,37 @@ struct BeisongCardPagerView: View {
     }
 
     /// 答案区：v2.2.2 起全文直接显示（分节 + 口诀 + 易混），不收起。
+    /// v2.3.0：读“原文 + 本机覆盖”，改过的卡显示改后的字。
     @ViewBuilder
     private var answerBody: some View {
         if let mm = card.mindmap {
-            MindmapSectionsView(block: mm)
-            if let koujue = card.koujue, !koujue.isEmpty {
+            MindmapSectionsView(block: overrides.effectiveMindmap(mm, cardId: card.id))
+            if let koujue = overrides.effectiveKoujue(card), !koujue.isEmpty {
                 NoteBlock(title: "口诀", text: koujue)
             }
-            if let yihun = card.yihun, !yihun.isEmpty {
+            if let yihun = overrides.effectiveYihun(card), !yihun.isEmpty {
                 NoteBlock(title: "易混", text: yihun)
             }
         } else {
             // 短卡（无导图）：全文直接显示，不设展开按钮（和网页同款）
-            if !card.detail.isEmpty {
+            let detail = overrides.effectiveDetail(card)
+            if !detail.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    ForEach(card.detail.indices, id: \.self) { di in
+                    ForEach(detail.indices, id: \.self) { di in
                         HStack(alignment: .top, spacing: 6) {
                             Text("•").foregroundColor(AppTheme.blue)
-                            Text(card.detail[di]).appFont(14, .medium)
+                            Text(detail[di]).appFont(14, .medium)
                         }
                     }
                 }
             }
-            Text(card.body)
+            Text(overrides.effectiveBody(card))
                 .appFont(15, .medium)
                 .lineSpacing(4)
-            if let yihun = card.yihun, !yihun.isEmpty {
+            if let yihun = overrides.effectiveYihun(card), !yihun.isEmpty {
                 NoteBlock(title: "易混", text: yihun)
             }
-            if let koujue = card.koujue, !koujue.isEmpty {
+            if let koujue = overrides.effectiveKoujue(card), !koujue.isEmpty {
                 NoteBlock(title: "口诀", text: koujue)
             }
         }
@@ -174,6 +297,35 @@ struct BeisongCardPagerView: View {
             dragOffset = 0
             index = newIndex
         }
+    }
+
+    // MARK: v2.3.0 编辑
+
+    private func startEdit() {
+        draft = Dictionary(uniqueKeysWithValues: editFields.map { ($0.key, $0.current) })
+        editSegment = 0
+        isEditing = true
+    }
+
+    /// 完成：草稿落盘（与原文相同的字段不存覆盖；留空的字段按恢复原文处理）+ 墨迹立即落盘
+    private func saveEdit() {
+        for field in editFields {
+            let value = draft[field.key] ?? field.current
+            if value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || value == field.base {
+                overrides.setText(nil, cardId: card.id, field: field.key)
+            } else {
+                overrides.setText(value, cardId: card.id, field: field.key)
+            }
+        }
+        annotationHandle.flush()
+        isEditing = false
+    }
+
+    /// 取消：丢弃文字草稿；墨迹只丢弃最近 1s 内还没自动保存的笔触（已自动保存的留着）
+    private func cancelEdit() {
+        draft = [:]
+        reloadToken += 1
+        isEditing = false
     }
 
     /// 左右滑动：横向为主才接（竖向留给滚动）；左缘 30pt 内不接，让系统返回手势优先。
@@ -209,12 +361,34 @@ struct TiyuCardPagerView: View {
     @EnvironmentObject var contentStore: ContentStore
     @EnvironmentObject var progressStore: ProgressStore
     @EnvironmentObject var display: DisplaySettings
+    @EnvironmentObject var overrides: CardOverridesStore
     let cards: [TiyuCard]
     @Binding var currentCardId: String?
 
     @State private var index: Int
     @State private var dragOffset: CGFloat = 0
     @State private var slideEdge: Edge = .trailing
+
+    // MARK: v2.3.0 编辑状态（文字编辑 + iPad Pencil 标注，与教基翻页器同款）
+    @State private var isEditing = false
+    @State private var editSegment = 0 // 0 文字，1 标注（标注只 iPad）
+    @State private var draft: [String: String] = [:]
+    @State private var showOriginalSheet = false
+    @State private var contentSize: CGSize = .zero
+    @StateObject private var annotationHandle = PencilCanvasHandle()
+    @State private var annotationTool: AnnotationTool = .pen
+    @State private var annotationColor: AnnotationColor = .black
+    @State private var reloadToken = 0
+
+    private var isPad: Bool { DeviceInfo.isPad }
+    private var isAnnotating: Bool { isEditing && editSegment == 1 && isPad }
+    private var editFields: [EditableField] { tiyuEditableFields(card, store: overrides) }
+    private var overriddenRows: [(label: String, base: String, edited: String)] {
+        editFields.compactMap { field in
+            guard let edited = overrides.text(cardId: card.id, field: field.key) else { return nil }
+            return (label: field.label, base: field.base, edited: edited)
+        }
+    }
 
     private var card: TiyuCard { cards[index] }
 
@@ -251,31 +425,79 @@ struct TiyuCardPagerView: View {
                 .navigationTitle("学科体育")
                 .navigationBarTitleDisplayMode(.inline)
         } else {
-            VStack(spacing: 0) {
-                PrevNextBar(index: index, total: cards.count,
-                            onPrev: { goTo(index - 1) }, onNext: { goTo(index + 1) })
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        header
-                        answerBody
+            GeometryReader { geo in
+                ZStack {
+                    VStack(spacing: 0) {
+                        PrevNextBar(index: index, total: cards.count,
+                                    onPrev: { goTo(index - 1) }, onNext: { goTo(index + 1) })
+                            .disabled(isEditing)
+                        if isEditing {
+                            editSegmentBar
+                        }
+                        ScrollView {
+                            if isEditing && editSegment == 0 {
+                                CardTextEditForm(fields: editFields, draft: $draft)
+                            } else {
+                                ZStack(alignment: .topLeading) {
+                                    VStack(alignment: .leading, spacing: 16) {
+                                        header
+                                        answerBody
+                                    }
+                                    .padding(16)
+                                    .background(
+                                        GeometryReader { g in
+                                            Color.clear.preference(key: ContentSizeKey.self, value: g.size)
+                                        }
+                                    )
+                                    if isAnnotating && contentSize.width > 0 {
+                                        PencilCanvasView(cardId: card.id, store: overrides,
+                                                         tool: $annotationTool, color: $annotationColor,
+                                                         reloadToken: reloadToken, width: contentSize.width,
+                                                         handle: annotationHandle)
+                                            .frame(width: contentSize.width, height: contentSize.height)
+                                    }
+                                }
+                            }
+                        }
+                        .id(index)
+                        .transition(.asymmetric(insertion: .move(edge: slideEdge).combined(with: .opacity),
+                                                removal: .opacity))
+                        .animation(.easeOut(duration: 0.22), value: index)
+                        .offset(x: dragOffset)
+                        .simultaneousGesture(drag, including: isEditing ? .none : .all)
+                        .background(AppTheme.pageBackground)
+                        .onPreferenceChange(ContentSizeKey.self) { contentSize = $0 }
                     }
-                    .padding(16)
+                    .background(AppTheme.pageBackground)
+                    if isAnnotating {
+                        AnnotationToolbarView(tool: $annotationTool, color: $annotationColor,
+                                              handle: annotationHandle, containerSize: geo.size)
+                    }
                 }
-                .id(index)
-                .transition(.asymmetric(insertion: .move(edge: slideEdge).combined(with: .opacity),
-                                        removal: .opacity))
-                .animation(.easeOut(duration: 0.22), value: index)
-                .offset(x: dragOffset)
-                .simultaneousGesture(drag)
-                .background(AppTheme.pageBackground)
             }
             .background(AppTheme.pageBackground)
             .navigationTitle(card.type)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    CheckButton(checked: progressStore.isChecked(card.id)) {
-                        progressStore.toggle(card.id)
+                if isEditing {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button("取消") { cancelEdit() }
+                    }
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        Button("完成") { saveEdit() }
+                            .appFont(14, .semibold)
+                            .foregroundColor(AppTheme.blue)
+                    }
+                } else {
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        Button("编辑") { startEdit() }
+                            .appFont(14, .semibold)
+                            .foregroundColor(AppTheme.blue)
+                    }
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        CheckButton(checked: progressStore.isChecked(card.id)) {
+                            progressStore.toggle(card.id)
+                        }
                     }
                 }
             }
@@ -283,6 +505,39 @@ struct TiyuCardPagerView: View {
             .onChange(of: index) { _ in
                 resetForNewCard()
                 currentCardId = card.id
+            }
+            .onChange(of: editSegment) { _ in
+                // 离开标注段先落盘（画布随即销毁，防抖保存来不及）
+                if editSegment != 1 { annotationHandle.flush() }
+            }
+            .sheet(isPresented: $showOriginalSheet) {
+                EditedOriginalSheet(rows: overriddenRows) {
+                    overrides.clearTextOverrides(cardId: card.id)
+                }
+            }
+        }
+    }
+
+    /// 编辑模式顶部切换（iPad：文字/标注； iPhone：只有文字编辑）
+    private var editSegmentBar: some View {
+        Group {
+            if isPad {
+                Picker("编辑模式", selection: $editSegment) {
+                    Text("文字").tag(0)
+                    Text("标注").tag(1)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(AppTheme.cardBackground)
+            } else {
+                Text("文字编辑")
+                    .appFont(14, .semibold)
+                    .foregroundColor(AppTheme.secondaryText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(AppTheme.cardBackground)
             }
         }
     }
@@ -299,6 +554,15 @@ struct TiyuCardPagerView: View {
                         .appFont(12, .semibold)
                         .foregroundColor(card.freq == "高频" ? .red : AppTheme.secondaryText)
                 }
+                if overrides.hasTextOverride(card.id) {
+                    Button("已编辑") { showOriginalSheet = true }
+                        .appFont(11, .semibold)
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.orange)
+                        .cornerRadius(6)
+                }
                 Spacer()
                 Text("\(card.subject) · \(card.subchapter)")
                     .appFont(12, .medium)
@@ -311,6 +575,7 @@ struct TiyuCardPagerView: View {
 
     /// 答案区：v2.2.2 起全文直接显示，不收起。
     /// 判断题的题干是题目本身。
+    /// v2.3.0：读“原文 + 本机覆盖”，改过的卡显示改后的字。
     @ViewBuilder
     private var answerBody: some View {
         if card.kind == "pd" {
@@ -319,7 +584,7 @@ struct TiyuCardPagerView: View {
             Text((card.correct ?? false) ? "√ 正确" : "× 错误")
                 .appFont(16, .bold)
                 .foregroundColor((card.correct ?? false) ? .green : .red)
-            if let exp = card.explanation, !exp.isEmpty {
+            if let exp = overrides.effectiveExplanation(card), !exp.isEmpty {
                 Text(exp)
                     .appFont(14, .medium)
                     .lineSpacing(4)
@@ -339,14 +604,14 @@ struct TiyuCardPagerView: View {
                     .foregroundColor(mark ? .green : .red)
             }
         } else if let mm = card.mindmap {
-            MindmapSectionsView(block: mm)
-            if let mnem = card.mnem, !mnem.isEmpty {
+            MindmapSectionsView(block: overrides.effectiveMindmap(mm, cardId: card.id))
+            if let mnem = overrides.effectiveMnem(card), !mnem.isEmpty {
                 NoteBlock(title: "口诀", text: mnem)
             }
         } else if let lines = card.lines, !lines.isEmpty {
-            AnswerLinesView(lines: lines)
-        } else if !card.answer.isEmpty {
-            Text(card.answer)
+            AnswerLinesView(lines: overrides.effectiveLines(lines, cardId: card.id))
+        } else if !overrides.effectiveAnswer(card).isEmpty {
+            Text(overrides.effectiveAnswer(card))
                 .appFont(15, .medium)
                 .lineSpacing(4)
         } else {
@@ -355,7 +620,7 @@ struct TiyuCardPagerView: View {
                 .foregroundColor(AppTheme.secondaryText)
         }
         // 以下是不进答案区的附加块。
-        if let warn = card.warn, !warn.isEmpty {
+        if let warn = overrides.effectiveWarn(card), !warn.isEmpty {
             Text(warn)
                 .appFont(13, .medium)
                 .padding(12)
@@ -363,7 +628,7 @@ struct TiyuCardPagerView: View {
                 .cornerRadius(10)
         }
         if card.mindmap == nil,
-           let mnem = card.mnem, !mnem.isEmpty {
+           let mnem = overrides.effectiveMnem(card), !mnem.isEmpty {
             NoteBlock(title: "口诀", text: mnem)
         }
         if let pits = card.pitfalls, !pits.isEmpty {
@@ -408,6 +673,35 @@ struct TiyuCardPagerView: View {
             dragOffset = 0
             index = newIndex
         }
+    }
+
+    // MARK: v2.3.0 编辑（与教基翻页器同款）
+
+    private func startEdit() {
+        draft = Dictionary(uniqueKeysWithValues: editFields.map { ($0.key, $0.current) })
+        editSegment = 0
+        isEditing = true
+    }
+
+    /// 完成：草稿落盘（与原文相同的字段不存覆盖；留空的字段按恢复原文处理）+ 墨迹立即落盘
+    private func saveEdit() {
+        for field in editFields {
+            let value = draft[field.key] ?? field.current
+            if value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || value == field.base {
+                overrides.setText(nil, cardId: card.id, field: field.key)
+            } else {
+                overrides.setText(value, cardId: card.id, field: field.key)
+            }
+        }
+        annotationHandle.flush()
+        isEditing = false
+    }
+
+    /// 取消：丢弃文字草稿；墨迹只丢弃最近 1s 内还没自动保存的笔触（已自动保存的留着）
+    private func cancelEdit() {
+        draft = [:]
+        reloadToken += 1
+        isEditing = false
     }
 
     /// 左右滑动：横向为主才接（竖向留给滚动）；左缘 30pt 内不接，让系统返回手势优先。

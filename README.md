@@ -1,11 +1,12 @@
 # 背诵助手 StudyApp
 
 教基背诵清单 + 学科体育复习，做进一个原生 iOS App 里。
-**v2.0：全原生 SwiftUI，不包网页**，零第三方依赖；最低 iOS 16.0； iPhone + iPad 通用。
+**v2.3.0：全原生 SwiftUI，不包网页**，零第三方依赖；最低 iOS 16.0； iPhone + iPad 通用。
 
 - **教基**：原生界面，4 部分 / 32 章 / 628 卡（总括 + 分层分点，易混 / 口诀，导图大纲，人物总表 200 位）
 - **学科体育**：原生界面，21 科 / 116 子章节 / 1830 卡（18考点 / 客观题 / 判断 / 问答）
 - **我的**：头像（相册选，存沙盒）、昵称、学习进度（本机勾选）、内容更新、工具入口、检查更新
+- **v2.3.0 编辑**：教基/体育详情页点「编辑」改文字（字段级本机覆盖，只存本机不写回网页，点「已编辑」看原文对比/恢复原文）；iPad 上点了编辑进「标注」段，用 Apple Pencil 在卡片上写涂，自定义竖排工具条（画笔/荧光笔/橡皮/套索/尺子/颜色/撤销重做），点了编辑后才出现，可拖到上下左右四边；自测功能已删除（真机上一直没用）。
 
 ## 内容同步（content.json）
 
@@ -63,6 +64,10 @@
 | `StudyApp/TiyuView.swift` | 体育：科目、子章节、卡片列表、卡片详情、搜索 |
 | `StudyApp/FiguresView.swift` | 人物总表：时间线 / 分类、人物详情、肖像 |
 | `StudyApp/CardViews.swift` | 共享小组件：星级、勾选、分点答案、易错点、肖像 |
+| `StudyApp/CardPager.swift` | 卡片详情翻页器（教基/体育/人物）+ v2.3.0 编辑入口 |
+| `StudyApp/CardOverridesStore.swift` | v2.3.0 文字覆盖 + Pencil 墨迹（本机覆盖层，Documents/overrides.json + annotations/） |
+| `StudyApp/PencilCanvasView.swift` | v2.3.0 Pencil 画布（PencilKit）+ 自定义竖排工具条 |
+| `StudyApp/CardEditSheet.swift` | v2.3.0 文字编辑表单 + 已编辑原文对比/恢复 |
 | `StudyApp/ProfileView.swift` | 我的页 |
 | `StudyApp/AvatarStore.swift` / `PhotoPicker.swift` | 头像存取、相册选图 |
 | `StudyApp/UpdateChecker.swift` | 检查更新（手动 + 启动自动一次） |
@@ -82,4 +87,5 @@
 - 免费 Apple ID 签名 7 天过期，续期在 SideStore 里点刷新。
 - 免费号最多同时装 3 个 App：LUTix + StudyApp + SideStore 已占满，没有余量。
 - 勾选进度存在 App 本机，和网页 localStorage 不是同一份；覆盖安装保留，删除重装清空。
+- 文字编辑与 Pencil 标注也只存本机（不写回网页、不进 content.json）；换手机或删 App 会丢，内容更新后 id 不变的卡改动还在。
 - 体育有 5 张卡的答案在原资料里就是空的（和网页上一样），App 里照实显示，不编答案。

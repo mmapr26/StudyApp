@@ -400,6 +400,7 @@ struct TiyuSubchapterCardsView: View {
 
 struct TiyuCardRow: View {
     @EnvironmentObject var progressStore: ProgressStore
+    @EnvironmentObject var overrides: CardOverridesStore
     let card: TiyuCard
 
     var body: some View {
@@ -422,7 +423,7 @@ struct TiyuCardRow: View {
                     Text(card.displayTitle)
                         .appFont(15, .semibold)
                 }
-                Text(card.previewText)
+                Text(overrides.effectivePreviewText(card))
                     .appFont(13, .medium)
                     .foregroundColor(AppTheme.secondaryText)
                     .lineLimit(2)

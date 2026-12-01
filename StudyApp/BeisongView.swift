@@ -313,6 +313,7 @@ struct BeisongSearchDestination {
 struct BeisongChapterCardsView: View {
     @EnvironmentObject var progressStore: ProgressStore
     @EnvironmentObject var display: DisplaySettings
+    @EnvironmentObject var overrides: CardOverridesStore
     let chapter: BeisongChapter
     /// 当前在看的卡（详情页切卡后回列表时高亮 + 定位到这一行）
     @State private var currentCardId: String?
@@ -398,7 +399,7 @@ struct BeisongChapterCardsView: View {
                                                 Text(card.title)
                                                     .appFont(15, .semibold)
                                             }
-                                            Text(card.body)
+                                            Text(overrides.effectiveBody(card))
                                                 .appFont(13, .medium)
                                                 .foregroundColor(AppTheme.secondaryText)
                                                 .lineLimit(2)
@@ -444,6 +445,7 @@ struct BeisongSectionHeader: View {
 struct BeisongCardCell: View {
     @EnvironmentObject var progressStore: ProgressStore
     @EnvironmentObject var display: DisplaySettings
+    @EnvironmentObject var overrides: CardOverridesStore
     let chapter: BeisongChapter
     let card: BeisongCard
     var highlighted = false
@@ -462,7 +464,7 @@ struct BeisongCardCell: View {
                         progressStore.toggle(card.id)
                     }
                 }
-                Text(card.body)
+                Text(overrides.effectiveBody(card))
                     .appFont(13, .medium)
                     .foregroundColor(AppTheme.secondaryText)
                     .lineLimit(display.density == .compact ? 1 : 2)

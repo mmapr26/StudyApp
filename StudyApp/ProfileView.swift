@@ -10,11 +10,13 @@ struct ProfileView: View {
     @EnvironmentObject var avatarStore: AvatarStore
     @EnvironmentObject var updateChecker: UpdateChecker
     @EnvironmentObject var display: DisplaySettings
+    @EnvironmentObject var overrides: CardOverridesStore
     @Binding var selectedTab: Int
 
     @AppStorage("nickname") private var nickname = ""
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var showPicker = false
+    @State private var showClearAllAlert = false
 
     private var isPad: Bool { sizeClass == .regular }
     private var contentMaxWidth: CGFloat { isPad ? 680 : .infinity }
@@ -26,6 +28,7 @@ struct ProfileView: View {
                 progressCard
                 displaySettingsCard
                 contentUpdateCard
+                editAnnotationCard
                 toolsCard
                 versionCard
             }
@@ -320,6 +323,65 @@ struct ProfileView: View {
             }
 
             Text("内容只换 JSON，不用重装 App；改代码、改功能才需要下新安装包。")
+                .appFont(12, .medium)
+                .foregroundColor(AppTheme.secondaryText)
+        }
+        .padding(16)
+        .studyCard()
+    }
+
+    // MARK: - v2.3.0 编辑与标注（本机覆盖层管理）
+
+    /// 全部卡片 id（教基 + 体育）：用来判断覆盖/墨迹是不是孤儿（内容更新后 id 消失的卡）
+    private var allCardIds: Set<String> {
+        var ids = Set<String>()
+        if let content = contentStore.content {
+            for chapter in content.beisong.chapters {
+                for card in chapter.cards { ids.insert(card.id) }
+            }
+            for card in content.tiyu.cards { ids.insert(card.id) }
+        }
+        return ids
+    }
+
+    private var editAnnotationCard: some View {
+        let orphans = overrides.orphanIds(knownIds: allCardIds)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("编辑与标注")
+                .appFont(isPad ? 19 : 17, .bold)
+            HStack {
+                Text("已编辑卡片")
+                Spacer()
+                Text("\(overrides.editedCardIds.count) 张")
+                    .foregroundColor(AppTheme.secondaryText)
+            }
+            .appFont(15)
+            HStack {
+                Text("已标注卡片")
+                Spacer()
+                Text("\(overrides.annotatedIds.count) 张")
+                    .foregroundColor(AppTheme.secondaryText)
+            }
+            .appFont(15)
+            if !orphans.isEmpty {
+                Button("清理孤儿数据（\(orphans.count) 张）") {
+                    overrides.clearOrphans(knownIds: allCardIds)
+                }
+                .appFont(15, .semibold)
+                .foregroundColor(.orange)
+            }
+            Button("清除全部编辑与标注") {
+                showClearAllAlert = true
+            }
+            .appFont(15, .semibold)
+            .foregroundColor(.red)
+            .alert("清除全部？", isPresented: $showClearAllAlert) {
+                Button("清除", role: .destructive) { overrides.clearAll() }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("会删除本机全部文字覆盖与 Pencil 墨迹，不可恢复。")
+            }
+            Text("编辑与标注只存本机，不会同步到网页；换手机或删 App 会丢。内容更新后，id 不变的卡改动还在。")
                 .appFont(12, .medium)
                 .foregroundColor(AppTheme.secondaryText)
         }
