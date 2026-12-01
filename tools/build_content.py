@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Build content.json for StudyApp v2.1 (native) from the canonical v20 sources.
+"""Build content.json for StudyApp v2.1 (native) from the canonical v21 sources.
 
 Canonical sources (read-only, never modified) live in tools/sources/ inside
-this repo (snapshots of the v20 web data; see tools/sources/README.md for the
+this repo (snapshots of the v21 web data; see tools/sources/README.md for the
 origin of each file). If the repo snapshot is missing (local runs from an old
 checkout), fall back to the absolute ~/workspace paths.
 
-  教基 628 卡: beisong-data-v20-0.json（v20 正文，version 20）
+  教基 628 卡: beisong-data-v21-0.json（v21 正文，version 21，133 板块）
                + beisong_mindmap_v20_0.json（492 条长正文的分点版）
   人物 200 位: beisong_figures_v19_1.json（200 位总表：姓名/生卒年/国别/
                流派原始值/重要度 ★★★103/★★83/★14；西蒙拆 3 条）+
@@ -45,8 +45,8 @@ def _pick(repo_path: Path, ws_path: Path) -> Path:
 
 
 BEISONG_DATA = _pick(
-    SOURCES_DIR / "beisong" / "beisong-data-v20-0.json",
-    WS / "goals/goal-6/files/jiaji-beisong-qingdan-jihua/beisong-data-v20-0.json")
+    SOURCES_DIR / "beisong" / "beisong-data-v21-0.json",
+    WS / "goals/goal-6/files/jiaji-beisong-qingdan-jihua/beisong-data-v21-0.json")
 BEISONG_MINDMAP = _pick(
     SOURCES_DIR / "beisong" / "beisong_mindmap_v20_0.json",
     WS / "goals/goal-6/files/jiaji-beisong-qingdan-jihua/beisong_mindmap_v20_0.json")
@@ -168,7 +168,7 @@ def zg_freq(n):
 # ---------- 教基 ----------
 def build_beisong():
     fb = json.loads(BEISONG_DATA.read_text(encoding="utf-8"))
-    assert fb.get("version") == 20, f"beisong data version={fb.get('version')}，不是 20"
+    assert fb.get("version") == 21, f"beisong data version={fb.get('version')}，不是 21"
     mm_list = json.loads(BEISONG_MINDMAP.read_text(encoding="utf-8"))
     assert isinstance(mm_list, list) and len(mm_list) == 492, f"mindmap={len(mm_list)}，不是 492"
     mm = {m["title"]: m for m in mm_list}
@@ -566,7 +566,7 @@ def main():
         "revision": revision,
         "schemaVersion": 1,
         "updatedAt": now,
-        "source": "beisong-data-v20-0.json (v20 正文) + beisong_mindmap_v20_0.json (492 条分点版) + beisong_figures_v19_1.json (200 位总表) + figures_classified_v18_8.json (7 大类/34 子类/分类补充) + figures_schools_v18_8.json (17 流派组) + portraits.json + tiyu JSON inputs",
+        "source": "beisong-data-v21-0.json (v21 正文) + beisong_mindmap_v20_0.json (492 条分点版) + beisong_figures_v19_1.json (200 位总表) + figures_classified_v18_8.json (7 大类/34 子类/分类补充) + figures_schools_v18_8.json (17 流派组) + portraits.json + tiyu JSON inputs",
         "beisong": beisong,
         "tiyu": tiyu,
         "figures": figures,

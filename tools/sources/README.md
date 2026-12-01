@@ -7,7 +7,8 @@
 
 | 本目录文件 | 原位置（本机 ~/workspace） | 内容 |
 |---|---|---|
-| beisong/beisong-data-v20-0.json | goals/goal-6/files/jiaji-beisong-qingdan-jihua/ | 教基 628 卡 v20 正文（version 20；取代 beisong-cards-v18-5-final.html 的 FALLBACK_DATA） |
+| beisong/beisong-data-v21-0.json | goals/goal-6/files/jiaji-beisong-qingdan-jihua/ | 教基 628 卡 v21 正文（version 21；133 板块，顺序+树结构变、内容一字未动；导图未动仍用 beisong_mindmap_v20_0.json） |
+| beisong/beisong-data-v20-0.json | goals/goal-6/files/jiaji-beisong-qingdan-jihua/ | 教基 628 卡 v20 正文（version 20）——已由 v21 取代，文件保留备查，生成器不再读 |
 | beisong/beisong_mindmap_v20_0.json | goals/goal-6/files/jiaji-beisong-qingdan-jihua/ | 教基 492 条长正文分点版（取代 MINDMAP_DATA） |
 | beisong/beisong_figures_v19_1.json | goals/goal-6/files/jiaji-beisong-qingdan-jihua/ | 人物 200 位总表（姓名/生卒年/国别/重要度 ★★★103/★★83/★14；西蒙拆 3 条） |
 | beisong/beisong-cards-v18-5-final.html | goals/goal-6/files/jiaji-beisong-qingdan-jihua/ | 教基 628 卡：FALLBACK_DATA（v17 正文）+ MINDMAP_DATA（492 条分点版）——已由上面两个 v20 文件取代，文件保留备查，生成器不再读 |

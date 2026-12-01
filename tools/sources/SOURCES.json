@@ -1,6 +1,6 @@
 {
   "snapshot": "2026-12-01",
-  "note": "v20.0 数据快照：教基 v20 正文（628 卡，★★★232/★★319/★77）+ 492 条分点版；人物总表 v19.1（200 位，西蒙拆 3 条，★★★103/★★83/★14）；体育未变。相对已发布的 content.json revision 2，教基+人物内容有变，应触发 revision 3。",
+  "note": "v21.0 数据快照：教基 v21 正文（628 卡，★★★232/★★319/★77，133 板块；顺序+树结构变、内容一字未动）+ 492 条分点版（mindmap 未动，仍用 v20_0）；人物总表 v19.1（200 位，西蒙拆 3 条，★★★103/★★83/★14）；体育未变。相对已发布的 content.json revision 3，教基顺序/树结构有变，应触发 revision 4。",
   "files": {
     "tools/sources/beisong/beisong-cards-v18-5-final.html": {
       "sha256": "48ae8c9f40779ae30a3f9b0b96c33d0ead36248ffdf5801093dbcf53f7464329",
@@ -76,6 +76,11 @@
       "sha256": "f6fa1a5e46ba1ee8a244b2ccfe1c54ecd6a60fd40a875041ef699231c059421e",
       "origin": "extracted from tools/sources/beisong/beisong-cards-v18-5-final.html embedded FIGURES_DATA; verified identical to live v18.8 page",
       "bytes": 9599
+    },
+    "tools/sources/beisong/beisong-data-v21-0.json": {
+      "sha256": "2872110d3afa8ad75145d6b2f4c0c59d6f1d4180bb9e4c4be23ff044cc847f2d",
+      "origin": "/home/hatch/workspace/goals/goal-6/files/jiaji-beisong-qingdan-jihua/beisong-data-v21-0.json",
+      "bytes": 1874582
     }
   }
 }
