@@ -232,18 +232,6 @@ struct ProfileView: View {
                 .pickerStyle(.segmented)
             }
 
-            Divider().background(AppTheme.divider)
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("自测默认").appFont(15)
-                Picker("自测默认", selection: $display.selfTestDefaultRaw) {
-                    ForEach(DisplaySettings.SelfTestDefault.allCases, id: \.self) { opt in
-                        Text(opt.label).tag(opt.rawValue)
-                    }
-                }
-                .pickerStyle(.segmented)
-            }
-
             Button("恢复默认设置") {
                 display.restoreDefaults()
             }

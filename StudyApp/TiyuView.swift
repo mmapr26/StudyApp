@@ -395,15 +395,6 @@ struct TiyuSubchapterCardsView: View {
         }
         .navigationTitle(subchapterName)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Button(progressStore.selfTest ? "退出自测" : "自测") {
-                    progressStore.selfTest.toggle()
-                }
-                .appFont(14, .semibold)
-                .foregroundColor(AppTheme.blue)
-            }
-        }
     }
 }
 
@@ -431,12 +422,10 @@ struct TiyuCardRow: View {
                     Text(card.displayTitle)
                         .appFont(15, .semibold)
                 }
-                if !progressStore.selfTest {
-                    Text(card.previewText)
-                        .appFont(13, .medium)
-                        .foregroundColor(AppTheme.secondaryText)
-                        .lineLimit(2)
-                }
+                Text(card.previewText)
+                    .appFont(13, .medium)
+                    .foregroundColor(AppTheme.secondaryText)
+                    .lineLimit(2)
                 HStack(spacing: 8) {
                     Text(card.type)
                         .appFont(11, .medium)

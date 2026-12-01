@@ -308,7 +308,7 @@ struct BeisongSearchDestination {
 // MARK: - 章内卡片列表
 ///
 /// v2.1.0：iPad 卡片网格（LazyVGrid，按设置 2 列 / 3 列 / 单列列表）；
-/// iPhone 永远单列列表。卡片样式与网页版同款：圆角、阴影、星级徽标、勾选、自测遮正文。
+/// iPhone 永远单列列表。卡片样式与网页版同款：圆角、阴影、星级徽标、勾选。
 
 struct BeisongChapterCardsView: View {
     @EnvironmentObject var progressStore: ProgressStore
@@ -398,12 +398,10 @@ struct BeisongChapterCardsView: View {
                                                 Text(card.title)
                                                     .appFont(15, .semibold)
                                             }
-                                            if !progressStore.selfTest {
-                                                Text(card.body)
-                                                    .appFont(13, .medium)
-                                                    .foregroundColor(AppTheme.secondaryText)
-                                                    .lineLimit(2)
-                                            }
+                                            Text(card.body)
+                                                .appFont(13, .medium)
+                                                .foregroundColor(AppTheme.secondaryText)
+                                                .lineLimit(2)
                                             Text(card.exam)
                                                 .appFont(11, .medium)
                                                 .foregroundColor(AppTheme.secondaryText)
@@ -421,15 +419,6 @@ struct BeisongChapterCardsView: View {
         }
         .navigationTitle(chapter.title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Button(progressStore.selfTest ? "退出自测" : "自测") {
-                    progressStore.selfTest.toggle()
-                }
-                .appFont(14, .semibold)
-                .foregroundColor(AppTheme.blue)
-            }
-        }
     }
 }
 
@@ -473,12 +462,10 @@ struct BeisongCardCell: View {
                         progressStore.toggle(card.id)
                     }
                 }
-                if !progressStore.selfTest {
-                    Text(card.body)
-                        .appFont(13, .medium)
-                        .foregroundColor(AppTheme.secondaryText)
-                        .lineLimit(display.density == .compact ? 1 : 2)
-                }
+                Text(card.body)
+                    .appFont(13, .medium)
+                    .foregroundColor(AppTheme.secondaryText)
+                    .lineLimit(display.density == .compact ? 1 : 2)
                 Text(card.exam)
                     .appFont(11, .medium)
                     .foregroundColor(AppTheme.secondaryText)

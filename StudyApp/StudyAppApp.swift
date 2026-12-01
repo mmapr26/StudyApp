@@ -25,8 +25,6 @@ struct StudyAppApp: App {
                     await updateChecker.checkOnLaunch()
                     // 启动时静默查一次内容更新（有新版只在「我的」页提示，不打扰）
                     await contentStore.checkForUpdate()
-                    // 自测默认按「显示与布局」里的设置来（只在启动时应用一次，之后随手改）
-                    progressStore.selfTest = (displaySettings.selfTestDefault == .shown)
                 }
         }
     }

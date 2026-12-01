@@ -162,30 +162,6 @@ struct NoteBlock: View {
     }
 }
 
-// MARK: - 自测遮住块（按浏览器：整块正文隐藏，只留标题；点一下显示答案）
-
-struct MaskedPlaceholder: View {
-    let onReveal: () -> Void
-
-    var body: some View {
-        Button(action: onReveal) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("••••••••••")
-                    .appFont(15, .medium)
-                    .foregroundColor(AppTheme.secondaryText)
-                Text("已遮住 · 点一下显示答案")
-                    .appFont(13, .medium)
-                    .foregroundColor(AppTheme.secondaryText)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(12)
-            .background(AppTheme.noteBackground)
-            .cornerRadius(10)
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 // MARK: - 搜索结果组行（浏览器同款）
 ///
 /// 主行点进最佳出现的那张卡（直接进详情）；同一题在多个章节出现时，

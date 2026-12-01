@@ -3,7 +3,7 @@ import UIKit
 
 // MARK: - 显示与布局设置（v2.1.0 新增）
 ///
-/// 7 项设置全部存在本机 UserDefaults，改完即时生效；iPhone 与 iPad 各自独立保存（不跨设备同步）。
+/// 6 项设置全部存在本机 UserDefaults，改完即时生效；iPhone 与 iPad 各自独立保存（不跨设备同步）。
 /// 字号：跟随系统时读系统字号档（preferredContentSizeCategory）换算缩放；其余档是固定倍率。
 /// iPad 再放大 7%；标准档以上正文不低于 12pt。
 final class DisplaySettings: ObservableObject {
@@ -59,11 +59,6 @@ final class DisplaySettings: ObservableObject {
         }
     }
 
-    enum SelfTestDefault: String, CaseIterable {
-        case hidden, shown
-        var label: String { self == .hidden ? "默认遮住" : "默认显示" }
-    }
-
     @Published var fontSizeRaw: String = UserDefaults.standard.string(forKey: "display.fontSize") ?? FontSizeOption.system.rawValue {
         didSet { UserDefaults.standard.set(fontSizeRaw, forKey: "display.fontSize") }
     }
@@ -79,9 +74,6 @@ final class DisplaySettings: ObservableObject {
     @Published var appearanceRaw: String = UserDefaults.standard.string(forKey: "display.appearance") ?? Appearance.system.rawValue {
         didSet { UserDefaults.standard.set(appearanceRaw, forKey: "display.appearance") }
     }
-    @Published var selfTestDefaultRaw: String = UserDefaults.standard.string(forKey: "display.selfTestDefault") ?? SelfTestDefault.hidden.rawValue {
-        didSet { UserDefaults.standard.set(selfTestDefaultRaw, forKey: "display.selfTestDefault") }
-    }
 
     /// 跟随系统字号时的系统级缩放（监听系统字号变化）。
     @Published private(set) var systemScale: CGFloat = 1.0
@@ -91,7 +83,6 @@ final class DisplaySettings: ObservableObject {
     var padLayout: PadLayout { PadLayout(rawValue: padLayoutRaw) ?? .grid2 }
     var switchMode: SwitchMode { SwitchMode(rawValue: switchModeRaw) ?? .both }
     var appearance: Appearance { Appearance(rawValue: appearanceRaw) ?? .system }
-    var selfTestDefault: SelfTestDefault { SelfTestDefault(rawValue: selfTestDefaultRaw) ?? .hidden }
 
     var fontScale: CGFloat {
         switch fontSize {
@@ -151,7 +142,6 @@ final class DisplaySettings: ObservableObject {
         padLayoutRaw = PadLayout.grid2.rawValue
         switchModeRaw = SwitchMode.both.rawValue
         appearanceRaw = Appearance.system.rawValue
-        selfTestDefaultRaw = SelfTestDefault.hidden.rawValue
     }
 }
 

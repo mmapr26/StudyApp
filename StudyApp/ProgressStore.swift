@@ -12,7 +12,6 @@ final class ProgressStore: ObservableObject {
     static let tiyuTotal = 1830
 
     @Published private(set) var checked: Set<String> = []
-    @Published var selfTest = false
 
     private let fileManager = FileManager.default
 
