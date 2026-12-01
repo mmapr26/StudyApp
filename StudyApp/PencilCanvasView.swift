@@ -9,9 +9,10 @@ import UIKit
 // 丝滑硬要求：落笔路径上只画线，不写盘、不重算布局、不重渲染；保存只在收笔后防抖 1s
 // 或退出编辑时做；ProMotion 120Hz 下不掉笔。
 
-/// 标注工具
+/// 标注工具（6 个；PencilKit 没有 PKRulerTool 这个类，尺子只能在系统 PKToolPicker 里出现，
+/// 自定义工具条做不了，所以按照片的竖排条只做到 6 个工具）
 enum AnnotationTool: String, CaseIterable, Identifiable {
-    case pen, pencil, highlighter, marker, eraser, lasso, ruler
+    case pen, pencil, highlighter, marker, eraser, lasso
 
     var id: String { rawValue }
 
@@ -23,7 +24,6 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
         case .marker: return "记号笔"
         case .eraser: return "橡皮"
         case .lasso: return "套索"
-        case .ruler: return "尺子"
         }
     }
 
@@ -35,7 +35,6 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
         case .marker: return "paintbrush"
         case .eraser: return "eraser"
         case .lasso: return "lasso"
-        case .ruler: return "ruler"
         }
     }
 
@@ -48,7 +47,6 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
         case .marker: return PKInkingTool(.marker, color: color, width: 8)
         case .eraser: return PKEraserTool(.vector)
         case .lasso: return PKLassoTool()
-        case .ruler: return PKRulerTool()
         }
     }
 }

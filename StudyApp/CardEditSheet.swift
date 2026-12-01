@@ -15,6 +15,8 @@ struct EditableField: Identifiable {
 }
 
 /// 教基卡片可编辑字段（导图长卡改分点文字；短卡改正文+分点；口诀/易混有才改）
+/// @MainActor：CardOverridesStore 是 @MainActor 类，store.text 只能在主线程调
+@MainActor
 func beisongEditableFields(_ card: BeisongCard, store: CardOverridesStore) -> [EditableField] {
     var out: [EditableField] = []
     if let mm = card.mindmap {
@@ -55,6 +57,8 @@ func beisongEditableFields(_ card: BeisongCard, store: CardOverridesStore) -> [E
 }
 
 /// 体育卡片可编辑字段（判断题只改解析与提示，不改题干与对错；导图长卡改分点）
+/// @MainActor：同上，store.text 只能在主线程调
+@MainActor
 func tiyuEditableFields(_ card: TiyuCard, store: CardOverridesStore) -> [EditableField] {
     var out: [EditableField] = []
     if card.kind == "pd" {
