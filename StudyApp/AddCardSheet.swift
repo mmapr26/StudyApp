@@ -108,7 +108,8 @@ struct AddBeisongCardSheet: View {
                         .disabled(!canSave)
                 }
             }
-            .sheet(isPresented: $showLogin) {
+            // 注意：这里已在 sheet 里，嵌套 sheet 打不开，改 fullScreenCover。
+            .fullScreenCover(isPresented: $showLogin) {
                 LoginView(auth: auth)
             }
         }
@@ -226,7 +227,8 @@ struct AddTiyuCardSheet: View {
                         .disabled(!canSave)
                 }
             }
-            .sheet(isPresented: $showLogin) {
+            // 注意：这里已在 sheet 里，嵌套 sheet 打不开，改 fullScreenCover。
+            .fullScreenCover(isPresented: $showLogin) {
                 LoginView(auth: auth)
             }
         }
