@@ -431,7 +431,14 @@ struct TiyuSubchapterCardsView: View {
     @State private var currentCardId: String?
     /// 卡片拖拽态（长按拖动换位；@StateObject，见 CardDragSupport 注释）。
     @StateObject private var dragState = CardDragState()
-    @State private var showAddCard = false
+    /// 同一视图只能挂一个 .sheet（两个 isPresented 会互相遮挡，添加表单打不开）；
+    /// 用枚举二选一：加卡 / 登录。
+    private enum ActiveSheet: Identifiable {
+        case addCard
+        case login
+        var id: Self { self }
+    }
+    @State private var activeSheet: ActiveSheet?
 
     private var cards: [TiyuCard] {
         contentStore.content?.tiyu.cards.filter { $0.subject == subject.name && $0.subchapter == subchapterName } ?? []
@@ -536,18 +543,26 @@ struct TiyuSubchapterCardsView: View {
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button {
-                    showAddCard = true
+                    activeSheet = .addCard
                 } label: {
                     Image(systemName: "plus")
                 }
                 .accessibilityLabel("添加卡片")
             }
         }
-        .sheet(isPresented: $showAddCard) {
-            AddTiyuCardSheet(subject: subject.name, subchapter: subchapterName)
+        .sheet(item: $activeSheet) { sheet in
+            switch sheet {
+            case .addCard:
+                AddTiyuCardSheet(subject: subject.name, subchapter: subchapterName)
+            case .login:
+                LoginView(auth: contentStore.cloudSync.auth)
+            }
         }
-        .sheet(isPresented: $dragState.needsLogin) {
-            LoginView(auth: contentStore.cloudSync.auth)
+        .onChange(of: dragState.needsLogin) { needsLogin in
+            if needsLogin {
+                activeSheet = .login
+                dragState.needsLogin = false
+            }
         }
         .alert("拖动失败", isPresented: Binding(
             get: { dragState.errorMessage != nil },
