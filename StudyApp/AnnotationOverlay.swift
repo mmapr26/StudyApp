@@ -1,4 +1,5 @@
 import SwiftUI
+import PencilKit
 import UIKit
 
 // MARK: - v2.4.0 覆盖层：文本框 / 形状 / 图片 / 虚线笔画

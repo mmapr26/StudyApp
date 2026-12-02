@@ -270,6 +270,10 @@ struct EraseOptions {
     var pixelMode: Bool = false // true = 精确（切分笔画），false = 笔画（整笔删）
 }
 
+/// 画布句柄：详情页持有，退出编辑时强制落盘、工具条撤销/重做用。
+/// 只在主线程用（@StateObject / 画布 delegate 都是主线程），标 @MainActor 才能碰
+/// 同样 @MainActor 的 AnnotationOverlayState（跨层撤销要读它的 canUndo/lastChange）。
+@MainActor
 final class PencilCanvasHandle: ObservableObject {
     weak var canvas: PKCanvasView?
     weak var overlayState: AnnotationOverlayState?
@@ -582,7 +586,7 @@ struct PencilCanvasView: UIViewRepresentable {
 
         /// 直线：首尾连线，最大偏离 < max(6pt, 长度 8%) 且长度 > 30pt 才拉直
         private func straightenedStroke(_ stroke: PKStroke) -> PKStroke? {
-            let pts = stroke.path.interpolatedPoints(by: .distance(2))
+            let pts = Array(stroke.path.interpolatedPoints(by: .distance(2)))
             guard pts.count >= 2 else { return nil }
             let first = pts[0], last = pts[pts.count - 1]
             let dx = last.location.x - first.location.x
@@ -597,7 +601,7 @@ struct PencilCanvasView: UIViewRepresentable {
                 maxDev = max(maxDev, dev)
             }
             guard maxDev < max(6, len * 0.08) else { return nil }
-            let avgSize = pts.map { $0.size }.reduce(0, +) / CGFloat(pts.count)
+            let avgSize = pts.map { $0.size.width }.reduce(0, +) / CGFloat(pts.count)
             let p1 = PKStrokePoint(location: first.location, timeOffset: first.timeOffset,
                                    size: avgSize, opacity: first.opacity, force: first.force,
                                    azimuth: first.azimuth, altitude: first.altitude)
@@ -610,7 +614,7 @@ struct PencilCanvasView: UIViewRepresentable {
 
         /// 稳定性：Chaikin 平滑（收笔后生效；强度 > 5 做两轮）。点数先下采样防爆。
         private func smoothedStroke(_ stroke: PKStroke, strength: Double) -> PKStroke? {
-            var pts = stroke.path.interpolatedPoints(by: .distance(3))
+            var pts = Array(stroke.path.interpolatedPoints(by: .distance(3)))
             guard pts.count >= 4 else { return nil }
             if pts.count > 300 {
                 let step = Double(pts.count) / 300.0
@@ -646,7 +650,8 @@ struct PencilCanvasView: UIViewRepresentable {
                 location: CGPoint(x: a.location.x + (b.location.x - a.location.x) * t,
                                   y: a.location.y + (b.location.y - a.location.y) * t),
                 timeOffset: a.timeOffset + (b.timeOffset - a.timeOffset) * t,
-                size: a.size + (b.size - a.size) * t,
+                size: CGSize(width: a.size.width + (b.size.width - a.size.width) * t,
+                                  height: a.size.height + (b.size.height - a.size.height) * t),
                 opacity: a.opacity + (b.opacity - a.opacity) * t,
                 force: a.force + (b.force - a.force) * t,
                 azimuth: a.azimuth + (b.azimuth - a.azimuth) * t,
@@ -730,7 +735,7 @@ struct PencilCanvasView: UIViewRepresentable {
                 }
             }
             guard anyBBox else { return false }
-            let pts = stroke.path.interpolatedPoints(by: .distance(3))
+            let pts = Array(stroke.path.interpolatedPoints(by: .distance(3)))
             for p in pts {
                 for c in circles where hypot(p.location.x - c.center.x, p.location.y - c.center.y) <= c.radius {
                     return true
@@ -741,7 +746,7 @@ struct PencilCanvasView: UIViewRepresentable {
 
         /// 精确擦：把笔画按擦除圆切分，剩下的每段重建成独立笔画；整段被擦掉就消失
         private func splitStroke(_ stroke: PKStroke, erasing circles: [EraseCircle]) -> (pieces: [PKStroke], erased: Bool) {
-            let pts = stroke.path.interpolatedPoints(by: .distance(2))
+            let pts = Array(stroke.path.interpolatedPoints(by: .distance(2)))
             guard !pts.isEmpty else { return ([stroke], false) }
             var erased = false
             var runs: [[PKStrokePoint]] = []
@@ -1193,7 +1198,7 @@ struct PenSettingsPanel: View {
                     if tool == .pen || tool == .marker || tool == .highlighter {
                         Toggle("直线绘制", isOn: Binding(
                             get: { pen.straighten },
-                            set: { settings.updatePen(tool) { $0.straighten = $1 } }))
+                            set: { value in settings.updatePen(tool) { $0.straighten = value } }))
                     }
                     stabilityRow
                 }
@@ -1201,7 +1206,7 @@ struct PenSettingsPanel: View {
                     colorGrid
                     ColorPicker("自定义颜色", selection: Binding(
                         get: { Color(hexString: pen.colorHex) },
-                        set: { settings.updatePen(tool) { $0.colorHex = UIColor($1).hexString } }),
+                        set: { color in settings.updatePen(tool) { $0.colorHex = UIColor(color).hexString } }),
                         supportsOpacity: false)
                 }
                 Section {
@@ -1239,12 +1244,12 @@ struct PenSettingsPanel: View {
             HStack(spacing: 12) {
                 Stepper("", value: Binding(
                     get: { pen.width },
-                    set: { settings.updatePen(tool) { $0.width = $1 } }),
+                    set: { value in settings.updatePen(tool) { $0.width = value } }),
                     in: tool.widthRange, step: tool == .highlighter ? 1 : 0.5)
                     .labelsHidden()
                 Slider(value: Binding(
                     get: { pen.width },
-                    set: { settings.updatePen(tool) { $0.width = $1 } }),
+                    set: { value in settings.updatePen(tool) { $0.width = value } }),
                     in: tool.widthRange)
             }
         }
@@ -1261,7 +1266,7 @@ struct PenSettingsPanel: View {
             }
             Slider(value: Binding(
                 get: { pen.opacity },
-                set: { settings.updatePen(tool) { $0.opacity = $1 } }),
+                set: { value in settings.updatePen(tool) { $0.opacity = value } }),
                 in: 0.1...1, step: 0.05)
         }
     }
@@ -1271,7 +1276,7 @@ struct PenSettingsPanel: View {
             Text("线型")
             Picker("线型", selection: Binding(
                 get: { pen.lineStyle },
-                set: { settings.updatePen(tool) { $0.lineStyle = $1 } })) {
+                set: { value in settings.updatePen(tool) { $0.lineStyle = value } })) {
                 ForEach(OverlayLineStyle.allCases, id: \.self) { style in
                     Text(style.label).tag(style)
                 }
@@ -1296,7 +1301,7 @@ struct PenSettingsPanel: View {
             }
             Slider(value: Binding(
                 get: { pen.stability },
-                set: { settings.updatePen(tool) { $0.stability = $1 } }),
+                set: { value in settings.updatePen(tool) { $0.stability = value } }),
                 in: 0...10, step: 1)
             Text("收笔后按强度平滑笔画（0 = 关）。落笔时原样、抬笔后变平滑——系统没给实时平滑接口，这是最接近的做法。")
                 .appFont(12)
@@ -1352,10 +1357,10 @@ struct EraserSettingsPanel: View {
                 Section {
                     Toggle("仅擦除荧光笔笔迹", isOn: Binding(
                         get: { eraser.onlyHighlighter },
-                        set: { settings.updateEraser { $0.onlyHighlighter = $1 } }))
+                        set: { value in settings.updateEraser { $0.onlyHighlighter = value } }))
                     Toggle("擦除胶带", isOn: Binding(
                         get: { eraser.erasesOverlay },
-                        set: { settings.updateEraser { $0.erasesOverlay = $1 } }))
+                        set: { value in settings.updateEraser { $0.erasesOverlay = value } }))
                     if eraser.erasesOverlay {
                         Text("打开后橡皮也能删文本框、形状、图片那一层。")
                             .appFont(12)
@@ -1363,7 +1368,7 @@ struct EraserSettingsPanel: View {
                     }
                     Toggle("压感橡皮", isOn: Binding(
                         get: { eraser.pressureSensitive },
-                        set: { settings.updateEraser { $0.pressureSensitive = $1 } }))
+                        set: { value in settings.updateEraser { $0.pressureSensitive = value } }))
                     if eraser.pressureSensitive {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
@@ -1375,7 +1380,7 @@ struct EraserSettingsPanel: View {
                             }
                             Slider(value: Binding(
                                 get: { eraser.sensitivity },
-                                set: { settings.updateEraser { $0.sensitivity = $1 } }),
+                                set: { value in settings.updateEraser { $0.sensitivity = value } }),
                                 in: 0...1, step: 0.05)
                             Text("系统没给压感橡皮接口：这是自研的自定义擦除，橡皮半径跟笔力走（笔越重擦得越宽）。")
                                 .appFont(12)
