@@ -473,8 +473,12 @@ struct PencilCanvasView: UIViewRepresentable {
         canvas.drawingPolicy = .anyInput
         canvas.delegate = context.coordinator
         // 双击笔切橡皮：这是 Apple Pencil 的系统手势，App 必须自己挂
-        // UIPencilInteraction 才会响应（否则双击什么都不发生）
-        canvas.addInteraction(UIPencilInteraction(delegate: context.coordinator))
+        // UIPencilInteraction 才会响应（否则双击什么都不发生）。
+        // 注意：UIPencilInteraction.Tap 是 iOS 17.5+ 才有的类型，部署目标 iOS 16，
+        // 所以挂手势也要用 #available 守着（用户在 iOS 18 上，不受影响）。
+        if #available(iOS 17.5, *) {
+            canvas.addInteraction(UIPencilInteraction(delegate: context.coordinator))
+        }
         canvas.tool = context.coordinator.pkTool()
         context.coordinator.noteAppliedConfig()
         handle.canvas = canvas
@@ -737,6 +741,7 @@ struct PencilCanvasView: UIViewRepresentable {
         // “双击”）决定双击干什么，默认是“在当前工具与橡皮之间切换”。App 必须自己接
         // UIPencilInteraction 并读 UIPencilInteraction.preferredTapAction，否则双击没反应。
         // 这个画布只在详情页点了“编辑”才挂出来，阅读态没有画布，所以只在标注态生效。
+        @available(iOS 17.5, *)
         func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveTap tap: UIPencilInteraction.Tap) {
             switch UIPencilInteraction.preferredTapAction {
             case .switchEraser:
