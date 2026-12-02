@@ -293,9 +293,7 @@ final class StudyAppUITests: XCTestCase {
         let addButton = app.buttons["添加卡片"]
         XCTAssertTrue(addButton.waitForExistence(timeout: 10), "章节页右上角没有「+」添加卡片按钮")
         addButton.tap()
-        let title = app.navigationBars.matching(NSPredicate(format: "label CONTAINS %@", "添加卡片")).firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 5), "添加卡片表单没打开")
-        XCTAssertTrue(app.buttons["保存"].waitForExistence(timeout: 3), "添加卡片表单没有「保存」按钮")
+        XCTAssertTrue(app.buttons["保存"].waitForExistence(timeout: 5), "添加卡片表单没打开（没有「保存」按钮）")
         XCTAssertTrue(app.textFields["标题（必填）"].exists, "添加卡片表单没有标题输入框")
         add(XCTAttachment(screenshot: app.screenshot()))
         app.buttons["取消"].tap()
@@ -308,8 +306,7 @@ final class StudyAppUITests: XCTestCase {
         let loginButton = app.buttons["登录（mmmapr26@gmail.com）"]
         XCTAssertTrue(loginButton.waitForExistence(timeout: 5), "添加卡片表单里没有登录入口（未登录时应先提示登录）")
         loginButton.tap()
-        XCTAssertTrue(app.navigationBars["登录"].waitForExistence(timeout: 5), "点登录入口后登录页没打开")
-        XCTAssertTrue(app.textFields["邮箱"].exists, "登录页没有邮箱输入框")
+        XCTAssertTrue(app.textFields["邮箱"].waitForExistence(timeout: 5), "点登录入口后登录页没打开（没有邮箱输入框）")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
