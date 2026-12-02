@@ -4,10 +4,20 @@ import UIKit
 
 // MARK: - v2.3.0 iPad Pencil 标注（自定义竖排工具条，照片同款）
 //
-// 画画走 PencilKit 原生管线（PKCanvasView，drawingPolicy = .pencilOnly：Pencil 只管画，
-// 手指照常滚页面）；工具条自写，不用系统 PKToolPicker。
+// 画画走 PencilKit 原生管线（PKCanvasView）；工具条自写，不用系统 PKToolPicker。
 // 丝滑硬要求：落笔路径上只画线，不写盘、不重算布局、不重渲染；保存只在收笔后防抖 1s
 // 或退出编辑时做；ProMotion 120Hz 下不掉笔。
+//
+// v2.3.1 教训（2026-12-02 真机报“并不能写”）：
+//   ① drawingPolicy 原来是 .pencilOnly，只认 UITouchType.pencil 的触摸。没配对/没电的
+//      Apple Pencil、第三方主动式手写笔在系统里都只是普通触摸——能点工具条按钮，落笔
+//      永远不出墨，和视频里的症状一模一样。改 .anyInput：笔、手指、任何手写笔都能画。
+//      代价：标注模式下单指在画布上是画画不是滚动；想滚动用双指拖动（PKCanvasView
+//      本身就是 UIScrollView，双指平移仍可滚动），或点“完成”退出标注恢复单指滚动。
+//   ② 原来 canvasViewDrawingDidChange 里每来一个笔点就 handle.objectWillChange.send()，
+//      整页 SwiftUI 跟着重渲染，updateUIView 每次都重新给 canvas.tool 赋值——落笔中途
+//      换工具会把正在画的笔画打断/丢掉（PencilKit + SwiftUI 的经典坑）。改成：工具只在
+//      真换了才赋值；撤销/重做状态只在收笔时刷新，不在落笔路径上碰 SwiftUI 状态。
 
 /// 标注工具（6 个；PencilKit 没有 PKRulerTool 这个类，尺子只能在系统 PKToolPicker 里出现，
 /// 自定义工具条做不了，所以按照片的竖排条只做到 6 个工具）
@@ -81,8 +91,10 @@ final class PencilCanvasHandle: ObservableObject {
     var onFlush: (() -> Void)?
 
     func flush() { onFlush?() }
-    func undo() { canvas?.undoManager?.undo() }
-    func redo() { canvas?.undoManager?.redo() }
+    func undo() { canvas?.undoManager?.undo(); refresh() }
+    func redo() { canvas?.undoManager?.redo(); refresh() }
+    /// 只在收笔 / 点撤销重做后刷新按钮状态，绝不在落笔中途调用（见文件头 v2.3.1）
+    func refresh() { objectWillChange.send() }
     var canUndo: Bool { canvas?.undoManager?.canUndo ?? false }
     var canRedo: Bool { canvas?.undoManager?.canRedo ?? false }
 }
@@ -105,9 +117,12 @@ struct PencilCanvasView: UIViewRepresentable {
         let canvas = PKCanvasView()
         canvas.backgroundColor = .clear
         canvas.isOpaque = false
-        canvas.drawingPolicy = .pencilOnly
+        // v2.3.1：.pencilOnly 只认 Apple Pencil 的触摸，未配对/没电的笔与第三方手写笔
+        // 落笔不出墨（却能点按钮）；.anyInput 让笔、手指、任何手写笔都能画。
+        canvas.drawingPolicy = .anyInput
         canvas.delegate = context.coordinator
         canvas.tool = tool.pkTool(color: color.uiColor)
+        context.coordinator.noteAppliedTool(tool, color: color)
         handle.canvas = canvas
         let coordinator = context.coordinator
         handle.onFlush = { [weak coordinator] in coordinator?.flush() }
@@ -130,11 +145,20 @@ struct PencilCanvasView: UIViewRepresentable {
         private var loadedCardId: String?
         private var loadedToken: Int = -1
         private var currentWidth: CGFloat = 0
+        private var appliedTool: AnnotationTool?
+        private var appliedColor: AnnotationColor?
         private var saveWorkItem: DispatchWorkItem?
 
         init(store: CardOverridesStore, handle: PencilCanvasHandle) {
             self.store = store
             self.handle = handle
+        }
+
+        /// 记下当前已赋给画布的工具；sync 只在工具/颜色真换了才重新赋值——落笔中途
+        /// 绝不碰 canvas.tool，否则正在画的笔画会被打断（v2.3.1）。
+        func noteAppliedTool(_ tool: AnnotationTool, color: AnnotationColor) {
+            appliedTool = tool
+            appliedColor = color
         }
 
         deinit {
@@ -149,8 +173,12 @@ struct PencilCanvasView: UIViewRepresentable {
 
         func sync(canvas: PKCanvasView, cardId: String, token: Int,
                   tool: AnnotationTool, color: AnnotationColor, width: CGFloat) {
-            // 只换工具，不碰墨迹（换工具是廉价操作，落笔时不触发）
-            canvas.tool = tool.pkTool(color: color.uiColor)
+            // 工具/颜色真换了才赋值；每来一次 SwiftUI 更新就重建 PKInkingTool 赋值，
+            // 会把正在画的笔画打断（v2.3.1）。
+            if appliedTool != tool || appliedColor != color {
+                canvas.tool = tool.pkTool(color: color.uiColor)
+                noteAppliedTool(tool, color: color)
+            }
             if cardId != loadedCardId || token != loadedToken {
                 load(canvas: canvas, cardId: cardId, token: token, width: width)
             } else if width > 0, abs(width - currentWidth) > 0.5, !canvas.drawing.strokes.isEmpty {
@@ -191,12 +219,14 @@ struct PencilCanvasView: UIViewRepresentable {
         // MARK: PKCanvasViewDelegate（落笔路径上只排队保存，不碰 SwiftUI 状态）
 
         func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
-            handle.objectWillChange.send()
+            // v2.3.1：这里绝不调 handle.objectWillChange.send()——每来一个笔点就让整页
+            // 重渲染、updateUIView 重设工具，笔画会被打断。只排队防抖保存。
             scheduleSave()
         }
 
         func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
             scheduleSave()
+            handle.refresh()
         }
     }
 }
