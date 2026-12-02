@@ -565,9 +565,21 @@ struct PencilCanvasView: UIViewRepresentable {
         // MARK: PKCanvasViewDelegate（落笔路径上只排队保存，不碰 SwiftUI 状态）
 
         func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
-            // v2.3.1：这里绝不调 handle.objectWillChange.send()——每来一个笔点就让整页
-            // 重渲染、updateUIView 重设工具，笔画会被打断。只排队防抖保存。
+            // v2.3.1：这里绝不直接调 handle.objectWillChange.send()——每来一个笔点就让整页
+            // 重渲染、updateUIView 重设工具，笔画会被打断。只排队防抖保存 + 防抖刷新。
+            // v2.4.3 补：canvasViewDidEndUsingTool 在合成拖动下未必触发，笔画数钩子读不到；
+            // 防抖刷新在落笔停 0.8s 后才调 refresh()，收笔后必触发，落笔中途因笔点不断重置不会触发。
             scheduleSave()
+            scheduleRefresh()
+        }
+
+        private var refreshWorkItem: DispatchWorkItem?
+
+        private func scheduleRefresh() {
+            refreshWorkItem?.cancel()
+            let item = DispatchWorkItem { [weak self] in self?.handle.refresh() }
+            refreshWorkItem = item
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: item)
         }
 
         func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
