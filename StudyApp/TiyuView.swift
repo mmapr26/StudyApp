@@ -8,10 +8,17 @@ struct TiyuView: View {
 
     @State private var searchText = ""
     @State private var selectedSubjectName: String?
+    /// 目录细分（v2.3.2）：学科展开态本机记忆，下次打开还在
+    @AppStorage("tiyu.expandedSubjects") private var expandedSubjectsData = "[]"
+    /// 目录小节跳转：点小节后右侧直接显示该小节卡片；nil = 显示小节列表
+    @State private var selectedSubchapterName: String?
     /// 搜索结果点选（编程式导航，见 searchResults；iOS 16 要用 isPresented 版，
     /// navigationDestination(item:) 要 iOS 17）
     @State private var selectedSearchCard: TiyuSearchDestination?
     @State private var showSearchCard = false
+    /// iPhone 编程式导航目标（iOS 16 用 isPresented 版，见搜索同款）
+    @State private var navTiyu: TiyuNavTarget?
+    @State private var showNavTiyu = false
 
     /// 只按设备分栏（v2.1.0）：iPhone Pro Max 横屏误进分栏会露黑空 pane，见教基页同款修复。
     private var isPad: Bool { DeviceInfo.isPad }
@@ -47,8 +54,15 @@ struct TiyuView: View {
                             }
                         } else if let subject = subjects.first(where: { $0.name == name }) {
                             NavigationStack {
-                                TiyuSubjectView(subject: subject)
+                                if let sub = selectedSubchapterName,
+                                   subject.subchapters.contains(where: { $0.name == sub }) {
+                                    TiyuSubchapterCardsView(subject: subject, subchapterName: sub)
+                                } else {
+                                    TiyuSubjectView(subject: subject)
+                                }
                             }
+                            // 目录点选总回到对应列表（不留在之前钻进去的卡片详情里）
+                            .id("tiyu-detail-\(subject.name)-\(selectedSubchapterName ?? "")")
                         } else {
                             // v2.1.0：空详情整块铺满底色 + 居中占位，不再露黑底
                             VStack(spacing: 12) {
@@ -92,7 +106,7 @@ struct TiyuView: View {
                 searchResults
             } else {
                 ForEach(subjects) { subject in
-                    subjectRow(subject)
+                    subjectDirectoryRow(subject)
                         .tag(subject.name)
                 }
                 // v2.2.0：三维图谱（只进 App 目录，不进网页体育页目录）
@@ -121,9 +135,7 @@ struct TiyuView: View {
                 searchResults
             } else {
                 ForEach(subjects) { subject in
-                    NavigationLink(destination: TiyuSubjectView(subject: subject)) {
-                        subjectRow(subject)
-                    }
+                    subjectDirectoryRow(subject)
                 }
                 // v2.2.0：三维图谱（只进 App 目录，不进网页体育页目录）
                 Section("三维图谱") {
@@ -143,6 +155,102 @@ struct TiyuView: View {
                 TiyuCardPagerView.pager(for: card, contentStore: contentStore, currentCardId: .constant(nil))
             }
         }
+        .navigationDestination(isPresented: $showNavTiyu) {
+            if let dest = navTiyu,
+               let subject = subjects.first(where: { $0.name == dest.subjectName }) {
+                if let sub = dest.subchapterName {
+                    TiyuSubchapterCardsView(subject: subject, subchapterName: sub)
+                } else {
+                    TiyuSubjectView(subject: subject)
+                }
+            }
+        }
+    }
+
+    // MARK: 目录细分（v2.3.2）
+    //
+    // 学科行可展开挂小节子行（教基目录同款做法：折叠开关只切换折叠，行点按才跳转；
+    // 行里按钮都用 .plain，点按不被 List 的行选择吃掉）。
+    // 只有多于 1 个小节的学科才给展开箭头（单小节 = 整科，展开没有意义）。
+
+    private var expandedSubjectNames: Set<String> {
+        Set((try? JSONDecoder().decode([String].self, from: Data(expandedSubjectsData.utf8))) ?? [])
+    }
+
+    private func toggleSubjectExpanded(_ name: String) {
+        var s = expandedSubjectNames
+        if s.contains(name) { s.remove(name) } else { s.insert(name) }
+        expandedSubjectsData = String(data: (try? JSONEncoder().encode(Array(s))) ?? Data("[]".utf8), encoding: .utf8) ?? "[]"
+    }
+
+    /// 点学科名：进小节列表； iPhone 上走编程式导航推详情
+    private func selectSubject(_ subject: TiyuSubject) {
+        selectedSubjectName = subject.name
+        selectedSubchapterName = nil
+        navTiyu = TiyuNavTarget(subjectName: subject.name, subchapterName: nil)
+        showNavTiyu = true
+    }
+
+    /// 点小节：直接进该小节的卡片列表
+    private func selectSubchapter(subject: TiyuSubject, subchapter: TiyuSubchapter) {
+        selectedSubjectName = subject.name
+        selectedSubchapterName = subchapter.name
+        navTiyu = TiyuNavTarget(subjectName: subject.name, subchapterName: subchapter.name)
+        showNavTiyu = true
+    }
+
+    private func subjectDirectoryRow(_ subject: TiyuSubject) -> some View {
+        let subs = subject.subchapters
+        let expandable = subs.count > 1
+        let expanded = expandedSubjectNames.contains(subject.name)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 4) {
+                if expandable {
+                    Button { toggleSubjectExpanded(subject.name) } label: {
+                        Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                            .appFont(12, .semibold)
+                            .foregroundColor(AppTheme.secondaryText)
+                            .frame(width: 20, height: 28)
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Color.clear.frame(width: 20, height: 28)
+                }
+                Button { selectSubject(subject) } label: {
+                    subjectRow(subject)
+                }
+                .buttonStyle(.plain)
+            }
+            if expanded {
+                ForEach(subs) { sub in
+                    subchapterDirectoryRow(subject: subject, subchapter: sub)
+                }
+            }
+        }
+    }
+
+    private func subchapterDirectoryRow(subject: TiyuSubject, subchapter: TiyuSubchapter) -> some View {
+        let done = progressStore.checkedCount(in: subchapter.cardIds)
+        let isCurrent = selectedSubjectName == subject.name && selectedSubchapterName == subchapter.name
+        return Button { selectSubchapter(subject: subject, subchapter: subchapter) } label: {
+            HStack(spacing: 6) {
+                Text(subchapter.name)
+                    .appFont(14, isCurrent ? .semibold : .medium)
+                    .foregroundColor(isCurrent ? AppTheme.blue : .primary)
+                    .lineLimit(1)
+                Text("· \(subchapter.cardIds.count) 卡")
+                    .appFont(12, .medium)
+                    .foregroundColor(AppTheme.secondaryText)
+                Spacer()
+                Text("\(done)/\(subchapter.cardIds.count)")
+                    .appFont(12, .semibold)
+                    .foregroundColor(AppTheme.blue)
+            }
+            .padding(.leading, 28)
+            .padding(.vertical, 5)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func subjectRow(_ subject: TiyuSubject) -> some View {
@@ -222,6 +330,12 @@ struct TiyuView: View {
 /// 搜索结果点选目标（编程式导航用：先存目标、再把 showSearchCard 置 true 推详情）。
 struct TiyuSearchDestination {
     let cardId: String
+}
+
+/// 目录点选目标（v2.3.2 目录细分：学科名进小节列表，小节直接进该小节卡片）。
+struct TiyuNavTarget {
+    let subjectName: String
+    let subchapterName: String?
 }
 
 // MARK: - 科目内子章节列表
