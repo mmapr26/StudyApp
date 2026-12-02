@@ -23,6 +23,12 @@ enum AppTheme {
             ? UIColor(red: 0.82, green: 0.84, blue: 0.88, alpha: 1)
             : UIColor(red: 0.28, green: 0.30, blue: 0.36, alpha: 1)
     })
+    /// 次要文字·深（v2.4.2 方案 A：“例：”这类原来是浅灰，看着发虚；改成只比正文浅一级）
+    static let deepSecondaryText = Color(UIColor { trait in
+        trait.userInterfaceStyle == .dark
+            ? UIColor(red: 0.82, green: 0.84, blue: 0.88, alpha: 1)
+            : UIColor(red: 0.16, green: 0.17, blue: 0.20, alpha: 1)
+    })
     /// 分隔线
     static let divider = Color(UIColor { trait in
         trait.userInterfaceStyle == .dark

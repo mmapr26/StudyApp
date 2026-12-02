@@ -327,13 +327,13 @@ struct BeisongCardPagerView: View {
                     ForEach(detail.indices, id: \.self) { di in
                         HStack(alignment: .top, spacing: 6) {
                             Text("•").foregroundColor(AppTheme.blue)
-                            Text(detail[di]).appFont(14, .medium)
+                            Text(detail[di]).appFontSerif(15, .semibold)
                         }
                     }
                 }
             }
             Text(overrides.effectiveBody(card))
-                .appFont(15, .medium)
+                .appFontSerif(16, .semibold)
                 .lineSpacing(4)
             if let yihun = overrides.effectiveYihun(card), !yihun.isEmpty {
                 NoteBlock(title: "易混", text: yihun)
@@ -701,13 +701,13 @@ struct TiyuCardPagerView: View {
     private var answerBody: some View {
         if card.kind == "pd" {
             Text(card.statement ?? "")
-                .appFont(15, .medium)
+                .appFontSerif(16, .semibold)
             Text((card.correct ?? false) ? "√ 正确" : "× 错误")
                 .appFont(16, .bold)
                 .foregroundColor((card.correct ?? false) ? .green : .red)
             if let exp = overrides.effectiveExplanation(card), !exp.isEmpty {
                 Text(exp)
-                    .appFont(14, .medium)
+                    .appFontSerif(15, .semibold)
                     .lineSpacing(4)
             }
             if let src = card.source, !src.isEmpty,
@@ -733,7 +733,7 @@ struct TiyuCardPagerView: View {
             AnswerLinesView(lines: overrides.effectiveLines(lines, cardId: card.id))
         } else if !overrides.effectiveAnswer(card).isEmpty {
             Text(overrides.effectiveAnswer(card))
-                .appFont(15, .medium)
+                .appFontSerif(16, .semibold)
                 .lineSpacing(4)
         } else {
             Text("这道题的答案在原资料里就是空的（和网页上一样），等你用书核对后再补。")
@@ -743,7 +743,7 @@ struct TiyuCardPagerView: View {
         // 以下是不进答案区的附加块。
         if let warn = overrides.effectiveWarn(card), !warn.isEmpty {
             Text(warn)
-                .appFont(13, .medium)
+                .appFontSerif(14, .semibold)
                 .padding(12)
                 .background(AppTheme.warnBackground)
                 .cornerRadius(10)
@@ -757,7 +757,7 @@ struct TiyuCardPagerView: View {
         }
         if let kp = card.knowledgePoint, !kp.isEmpty {
             Text("知识点：" + kp)
-                .appFont(12, .medium)
+                .appFontSerif(14, .semibold)
                 .foregroundColor(AppTheme.secondaryText)
         }
         if let related = card.relatedIds, !related.isEmpty {

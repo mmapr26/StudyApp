@@ -69,14 +69,14 @@ struct MindmapSectionsView: View {
                                     .foregroundColor(AppTheme.blue)
                             }
                             Text(point.text)
-                                .appFont(14, .medium)
+                                .appFontSerif(15, .semibold)
                         }
                         if let examples = point.examples, !examples.isEmpty {
                             ForEach(examples.indices, id: \.self) { ei in
                                 let eg = examples[ei]
                                 Text("例：" + eg)
-                                    .appFont(13, .medium)
-                                    .foregroundColor(AppTheme.secondaryText)
+                                    .appFontSerif(14, .semibold)
+                                    .foregroundColor(AppTheme.deepSecondaryText)
                                     .padding(.leading, 12)
                             }
                         }
@@ -102,13 +102,13 @@ struct AnswerLinesView: View {
                             .appFont(14, .bold)
                             .foregroundColor(AppTheme.blue)
                         Text(line.text)
-                            .appFont(14, .medium)
+                            .appFontSerif(15, .semibold)
                     }
                     ForEach(line.examples.indices, id: \.self) { ei in
                         let eg = line.examples[ei]
                         Text("例：" + eg)
-                            .appFont(13, .medium)
-                            .foregroundColor(AppTheme.secondaryText)
+                            .appFontSerif(14, .semibold)
+                            .foregroundColor(AppTheme.deepSecondaryText)
                             .padding(.leading, 14)
                     }
                 }
@@ -130,7 +130,7 @@ struct PitfallsView: View {
                     .foregroundColor(.orange)
                 ForEach(pitfalls.indices, id: \.self) { pi in
                     Text("• " + pitfalls[pi])
-                        .appFont(13, .medium)
+                        .appFontSerif(14, .semibold)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -153,7 +153,7 @@ struct NoteBlock: View {
                 .appFont(14, .bold)
                 .foregroundColor(AppTheme.blue)
             Text(text)
-                .appFont(14, .medium)
+                .appFontSerif(15, .semibold)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)

@@ -170,9 +170,19 @@ struct AppFontModifier: ViewModifier {
     @Environment(\.horizontalSizeClass) private var sizeClass
     let base: CGFloat
     let weight: Font.Weight
+    /// true = 宋体（Songti SC，系统自带衬线体）：笔画有粗细对比，质感像纸质书。
+    /// 只用在详情页正文（方案 A）；标题/标签/按钮保持黑体。
+    let serif: Bool
 
     func body(content: Content) -> some View {
-        content.font(.system(size: scaledSize, weight: weight))
+        content.font(font)
+    }
+
+    private var font: Font {
+        if serif {
+            return Font.custom("Songti SC", size: scaledSize).weight(weight)
+        }
+        return .system(size: scaledSize, weight: weight)
     }
 
     private var scaledSize: CGFloat {
@@ -184,7 +194,12 @@ struct AppFontModifier: ViewModifier {
 
 extension View {
     func appFont(_ base: CGFloat, _ weight: Font.Weight = .regular) -> some View {
-        modifier(AppFontModifier(base: base, weight: weight))
+        modifier(AppFontModifier(base: base, weight: weight, serif: false))
+    }
+
+    /// 正文专用：宋体（方案 A，v2.4.2）。只用在详情页正文，标题/标签/按钮保持黑体。
+    func appFontSerif(_ base: CGFloat, _ weight: Font.Weight = .semibold) -> some View {
+        modifier(AppFontModifier(base: base, weight: weight, serif: true))
     }
 }
 
