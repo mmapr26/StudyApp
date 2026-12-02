@@ -106,6 +106,14 @@ final class DisplaySettings: ObservableObject {
     }
 
     init() {
+        // v2.4.1：用户要求字体调到最高——一次性把字号切到“特大”（1.25×，App 内最大档，
+        // iPad 再放大 7%）。只迁一次，之后他在“我的 → 显示与布局”里仍可自由改，不会再被强制改回去。
+        // 注意：init 里给属性赋值不触发 didSet，所以 UserDefaults 要显式再写一遍，否则下次启动会弹回旧档。
+        if !UserDefaults.standard.bool(forKey: "display.fontMaxMigrated") {
+            fontSizeRaw = FontSizeOption.extraLarge.rawValue
+            UserDefaults.standard.set(FontSizeOption.extraLarge.rawValue, forKey: "display.fontSize")
+            UserDefaults.standard.set(true, forKey: "display.fontMaxMigrated")
+        }
         updateSystemScale()
         NotificationCenter.default.addObserver(
             self,

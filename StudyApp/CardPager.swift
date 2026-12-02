@@ -138,6 +138,10 @@ struct BeisongCardPagerView: View {
                                 CardTextEditForm(fields: editFields, draft: $draft)
                             } else {
                                 ZStack(alignment: .topLeading) {
+                                    // v2.4.1：标注时外层 ScrollView 别扣触摸——单指/单笔写字、双指滚动；
+                                    // 不标注时原样恢复（active=false 时 restore）
+                                    AnnotationScrollConfigurator(active: isAnnotating)
+                                        .frame(width: 1, height: 1)
                                     VStack(alignment: .leading, spacing: 16) {
                                         header
                                         answerBody
@@ -516,6 +520,10 @@ struct TiyuCardPagerView: View {
                                 CardTextEditForm(fields: editFields, draft: $draft)
                             } else {
                                 ZStack(alignment: .topLeading) {
+                                    // v2.4.1：标注时外层 ScrollView 别扣触摸——单指/单笔写字、双指滚动；
+                                    // 不标注时原样恢复（active=false 时 restore）
+                                    AnnotationScrollConfigurator(active: isAnnotating)
+                                        .frame(width: 1, height: 1)
                                     VStack(alignment: .leading, spacing: 16) {
                                         header
                                         answerBody

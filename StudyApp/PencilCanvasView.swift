@@ -22,6 +22,77 @@ import UIKit
 //      “仅擦除荧光笔”是自定义擦除：按墨水类型 + 半透明认荧光笔（记号笔调得很淡时也可能
 //      一起被擦；荧光笔浓度拉到 100% 时认不出来——墨迹里没有“哪支笔写的”这个信息，
 //      只能按墨水特征猜）。
+//
+// v2.4.1 修复（用户 2026-12-02 视频报障：装了 2.4.0 还是不能写；点工具弹出的设置面板
+// 跑到页面上方且被顶边裁掉；字体/工具像素调到最高）：
+//   ① 不能写：真凶不是 drawingPolicy（.anyInput 早就对了），是画布外面那层 ScrollView——
+//      UIScrollView 默认 delaysContentTouches=true，会把落笔扣住等它自己先判是不是滚动，
+//      笔一动就被判成滚动、触摸直接取消，画布永远收不到笔画。修法：标注时让外层滚动视图
+//      delaysContentTouches=false + pan 最少 2 指（单指/单笔写字，双指滚动），
+//      见 AnnotationScrollConfigurator。之前 v2.3.0/v2.3.1 都没修到点子上。
+//   ② 设置面板被顶边裁：.popover 挂在用 .position() 挪过位置的工具条上，UIKit 锚点取的是
+//      工具条的布局帧（在容器左上角），不是渲染位置，所以面板跑到页面上方被裁。修法：不用
+//      系统 popover，改自定义悬浮面板，按工具条当前停靠边贴着工具条放（下边停靠就放上方，
+//      上边停靠就放下方，左右停靠就放旁边），点外面空白处关。
+//   ③ 字体/工具像素最高：App 字号切到“特大”（1.25×，App 内最大档，一次性迁移，之后用户
+//      在“我的 → 显示与布局”里仍可自由改）；工具条图标放大一档（工具 17→21pt、色点 26→30、
+//      按钮 36→44、条厚 52→60）。
+
+/// 标注时外层 ScrollView 的触摸配置：单指/单笔写字，双指滚动。
+///
+/// PKCanvasView 嵌在 SwiftUI ScrollView 里时，外层 UIScrollView 默认会把触摸扣住
+///（delaysContentTouches=true，等它自己先判是不是滚动），笔一动就被判成滚动、触摸取消，
+/// 画布永远收不到笔画——这就是 v2.3.0 起“落笔不出墨”的真凶（drawingPolicy 早就是对的）。
+/// 做法：沿视图层级往上找到外层 UIScrollView，标注时 delaysContentTouches=false +
+/// panGestureRecognizer.minimumNumberOfTouches=2；退出标注时原样恢复。
+/// 挂在卡片内容里（active=isAnnotating），updateUIView 里开关，退出即恢复，不留副作用。
+struct AnnotationScrollConfigurator: UIViewRepresentable {
+    var active: Bool
+
+    func makeUIView(context: Context) -> ConfigView { ConfigView() }
+
+    func updateUIView(_ uiView: ConfigView, context: Context) {
+        if active { uiView.apply() } else { uiView.restore() }
+    }
+
+    final class ConfigView: UIView {
+        private weak var scrollView: UIScrollView?
+        private var origMinTouches = 1
+        private var origDelays = true
+
+        /// 沿父视图往上找第一层 UIScrollView（配置器挂在卡片内容里，不经过画布，
+        /// 所以找到的必然是外层滚动视图，不是 PKCanvasView 自己）。
+        private func findScrollView() -> UIScrollView? {
+            var v: UIView? = self
+            while let s = v?.superview {
+                if let sv = s as? UIScrollView { return sv }
+                v = s
+            }
+            return nil
+        }
+
+        func apply() {
+            guard let sv = findScrollView() else { return }
+            if scrollView == nil {
+                scrollView = sv
+                origMinTouches = sv.panGestureRecognizer.minimumNumberOfTouches
+                origDelays = sv.delaysContentTouches
+            }
+            sv.panGestureRecognizer.minimumNumberOfTouches = 2
+            sv.delaysContentTouches = false
+        }
+
+        func restore() {
+            guard let sv = scrollView else { return }
+            sv.panGestureRecognizer.minimumNumberOfTouches = origMinTouches
+            sv.delaysContentTouches = origDelays
+            scrollView = nil
+        }
+
+        /// 兜底：视图被销毁时也恢复（正常路径是 updateUIView(active: false) 时恢复）
+        deinit { restore() }
+    }
+}
 
 /// 标注工具（6 个；PencilKit 没有 PKRulerTool 这个类，尺子只能在系统 PKToolPicker 里出现，
 /// 自定义工具条做不了，所以按照片的竖排条只做到 6 个工具）
@@ -903,14 +974,14 @@ struct AnnotationToolbarView: View {
     @State private var showInsertMenu = false
     @State private var showMoreMenu = false
 
-    private static let thickness: CGFloat = 52
+    private static let thickness: CGFloat = 60
 
     private var edge: ToolbarEdge { ToolbarEdge(rawValue: edgeRaw) ?? .trailing }
     private var isVertical: Bool { edge == .leading || edge == .trailing }
 
-    /// 6 工具 + 6 色 + 撤销重做 + 插入 + 更多 ≈ 680，窄屏时缩到容器内
+    /// 6 工具 + 6 色 + 撤销重做 + 插入 + 更多 ≈ 860（v2.4.1 按钮 36→44，680 会夹断），窄屏时缩到容器内
     private var length: CGFloat {
-        max(200, min(680, (isVertical ? containerSize.height : containerSize.width) - 16))
+        max(200, min(860, (isVertical ? containerSize.height : containerSize.width) - 16))
     }
 
     private var center: CGPoint {
@@ -932,40 +1003,103 @@ struct AnnotationToolbarView: View {
     }
 
     var body: some View {
-        Group {
-            if isVertical {
-                VStack(spacing: 4) { toolbarContent }
-            } else {
-                HStack(spacing: 4) { toolbarContent }
+        ZStack {
+            // 面板开着时：点外面空白处关面板。这层只在面板打开时挂，平时不挡画布。
+            if panelOpen {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture { closePanels() }
+                panelView
+                    .position(panelCenter)
             }
-        }
-        .padding(8)
-        .frame(width: isVertical ? Self.thickness : length,
-               height: isVertical ? length : Self.thickness)
-        .background(AppTheme.cardBackground)
-        .cornerRadius(26)
-        .shadow(color: .black.opacity(0.15), radius: 8, x: 0, y: 2)
-        .position(CGPoint(x: center.x + dragOffset.width, y: center.y + dragOffset.height))
-        .gesture(
-            DragGesture()
-                .updating($dragOffset) { value, state, _ in state = value.translation }
-                .onEnded { value in
-                    snap(to: CGPoint(x: center.x + value.translation.width,
-                                     y: center.y + value.translation.height))
+            Group {
+                if isVertical {
+                    VStack(spacing: 4) { toolbarContent }
+                } else {
+                    HStack(spacing: 4) { toolbarContent }
                 }
-        )
-        .popover(item: $settingsTool) { tool in
-            if tool == .eraser {
-                EraserSettingsPanel(settings: settings, overlayState: overlayState, handle: handle)
-            } else {
-                PenSettingsPanel(tool: tool, settings: settings)
+            }
+            .padding(8)
+            .frame(width: isVertical ? Self.thickness : length,
+                   height: isVertical ? length : Self.thickness)
+            .background(AppTheme.cardBackground)
+            .cornerRadius(30)
+            .shadow(color: .black.opacity(0.15), radius: 8, x: 0, y: 2)
+            .position(CGPoint(x: center.x + dragOffset.width, y: center.y + dragOffset.height))
+            .gesture(
+                DragGesture()
+                    .onChanged { _ in
+                        // 拖工具条换边时先把面板关了，免得面板留在原地
+                        if panelOpen { closePanels() }
+                    }
+                    .updating($dragOffset) { value, state, _ in state = value.translation }
+                    .onEnded { value in
+                        snap(to: CGPoint(x: center.x + value.translation.width,
+                                         y: center.y + value.translation.height))
+                    }
+            )
+        }
+        .frame(width: containerSize.width, height: containerSize.height)
+    }
+
+    /// 任一面板是否开着
+    private var panelOpen: Bool { settingsTool != nil || showInsertMenu || showMoreMenu }
+
+    private func closePanels() {
+        settingsTool = nil
+        showInsertMenu = false
+        showMoreMenu = false
+    }
+
+    /// 自定义悬浮面板（v2.4.1：系统 popover 锚点取工具条布局帧，会跑到页面上方被顶边裁掉，
+    /// 所以改成按工具条当前停靠边贴着放——下边停靠放上方、上边停靠放下方、左右停靠放旁边）。
+    @ViewBuilder
+    private var panelView: some View {
+        Group {
+            if let tool = settingsTool {
+                if tool == .eraser {
+                    EraserSettingsPanel(settings: settings, overlayState: overlayState, handle: handle, onClose: closePanels)
+                } else {
+                    PenSettingsPanel(tool: tool, settings: settings, onClose: closePanels)
+                }
+            } else if showInsertMenu {
+                insertMenu
+            } else if showMoreMenu {
+                moreMenu
             }
         }
-        .popover(isPresented: $showInsertMenu) {
-            insertMenu
-        }
-        .popover(isPresented: $showMoreMenu) {
-            moreMenu
+        .frame(width: panelWidth, height: panelHeight)
+        .background(AppTheme.cardBackground)
+        .cornerRadius(16)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .shadow(color: .black.opacity(0.2), radius: 12, x: 0, y: 4)
+    }
+
+    private var panelWidth: CGFloat { min(380, containerSize.width - 16) }
+
+    /// 设置面板固定高（Form 内部自己滚）；插入/更多菜单按内容自适应
+    private var panelHeight: CGFloat? {
+        settingsTool != nil ? min(540, containerSize.height - 150) : nil
+    }
+
+    private var panelCenter: CGPoint {
+        let w = containerSize.width, h = containerSize.height
+        let halfT: CGFloat = Self.thickness / 2
+        let margin: CGFloat = 8
+        let ph = panelHeight ?? 300
+        let pw = panelWidth
+        let cx = min(max(center.x, pw / 2 + 8), w - pw / 2 - 8)
+        let cy = min(max(center.y, ph / 2 + 8), h - ph / 2 - 8)
+        switch edge {
+        case .bottom:
+            // 工具条在下边：面板贴在工具条上方（再夹不进就顶到屏顶留 8pt）
+            return CGPoint(x: cx, y: max(ph / 2 + 8, center.y - halfT - margin - ph / 2))
+        case .top:
+            return CGPoint(x: cx, y: min(h - ph / 2 - 8, center.y + halfT + margin + ph / 2))
+        case .leading:
+            return CGPoint(x: min(w - pw / 2 - 8, center.x + halfT + margin + pw / 2), y: cy)
+        case .trailing:
+            return CGPoint(x: max(pw / 2 + 8, center.x - halfT - margin - pw / 2), y: cy)
         }
     }
 
@@ -1009,18 +1143,18 @@ struct AnnotationToolbarView: View {
         Divider()
         Button(action: { handle.undoCombined() }) {
             Image(systemName: "arrow.uturn.backward")
-                .appFont(16, .semibold)
+                .appFont(18, .semibold)
                 .foregroundColor(handle.canUndoCombined ? .primary : AppTheme.secondaryText)
-                .frame(width: 36, height: 36)
+                .frame(width: 44, height: 44)
         }
         .buttonStyle(.plain)
         .disabled(!handle.canUndoCombined)
         .opacity(handle.canUndoCombined ? 1 : 0.35)
         Button(action: { handle.redoCombined() }) {
             Image(systemName: "arrow.uturn.forward")
-                .appFont(16, .semibold)
+                .appFont(18, .semibold)
                 .foregroundColor(handle.canRedoCombined ? .primary : AppTheme.secondaryText)
-                .frame(width: 36, height: 36)
+                .frame(width: 44, height: 44)
         }
         .buttonStyle(.plain)
         .disabled(!handle.canRedoCombined)
@@ -1028,17 +1162,17 @@ struct AnnotationToolbarView: View {
         Divider()
         Button(action: { showInsertMenu = true }) {
             Image(systemName: "plus")
-                .appFont(17, .semibold)
+                .appFont(21, .semibold)
                 .foregroundColor(.primary)
-                .frame(width: 36, height: 36)
+                .frame(width: 44, height: 44)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("插入")
         Button(action: { showMoreMenu = true }) {
             Image(systemName: "ellipsis")
-                .appFont(17, .semibold)
+                .appFont(21, .semibold)
                 .foregroundColor(.primary)
-                .frame(width: 36, height: 36)
+                .frame(width: 44, height: 44)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("更多")
@@ -1057,13 +1191,13 @@ struct AnnotationToolbarView: View {
                     AngularGradient(gradient: Gradient(colors: [.red, .yellow, .green, .blue, .purple, .red]),
                                     center: .center)
                 )
-                .frame(width: 26, height: 26)
+                .frame(width: 30, height: 30)
                 .overlay(
                     Circle()
                         .stroke(AppTheme.blue, lineWidth: 2)
-                        .frame(width: 32, height: 32)
+                        .frame(width: 36, height: 36)
                 )
-                .frame(width: 36, height: 36)
+                .frame(width: 44, height: 44)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("自定义颜色")
@@ -1079,9 +1213,9 @@ struct AnnotationToolbarView: View {
             }
         }) {
             Image(systemName: t.systemImage)
-                .appFont(17, .semibold)
+                .appFont(21, .semibold)
                 .foregroundColor(settings.currentTool == t ? .white : .primary)
-                .frame(width: 36, height: 36)
+                .frame(width: 44, height: 44)
                 .background(Circle().fill(settings.currentTool == t ? AppTheme.blue : Color.clear))
         }
         .buttonStyle(.plain)
@@ -1102,13 +1236,13 @@ struct AnnotationToolbarView: View {
         }) {
             Circle()
                 .fill(c.color)
-                .frame(width: 26, height: 26)
+                .frame(width: 30, height: 30)
                 .overlay(
                     Circle()
                         .stroke(selected ? AppTheme.blue : Color.clear, lineWidth: 2)
-                        .frame(width: 32, height: 32)
+                        .frame(width: 36, height: 36)
                 )
-                .frame(width: 36, height: 36)
+                .frame(width: 44, height: 44)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(c.id)
@@ -1187,8 +1321,15 @@ struct PenSettingsPanel: View {
     let tool: AnnotationTool
     @ObservedObject var settings: AnnotationSettingsStore
     @Environment(\.dismiss) private var dismiss
+    /// v2.4.1 自定义悬浮面板里没有 presentation 可 dismiss，关面板走这个
+    var onClose: (() -> Void)? = nil
 
     private var pen: PenSettings { settings.settings.penSettings(for: tool) }
+
+    /// 有 onClose 就走它（悬浮面板），没有就走系统 dismiss（旧 popover 兜底）
+    private func close() {
+        if let onClose { onClose() } else { dismiss() }
+    }
 
     var body: some View {
         NavigationStack {
@@ -1214,7 +1355,7 @@ struct PenSettingsPanel: View {
                 Section {
                     Button("移除\(tool.settingsTitle)", role: .destructive) {
                         settings.hide(tool: tool)
-                        dismiss()
+                        close()
                     }
                 }
             }
@@ -1225,13 +1366,12 @@ struct PenSettingsPanel: View {
                     Button("重置") { settings.reset(tool: tool) }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("完成") { dismiss() }
+                    Button("完成") { close() }
                         .appFont(14, .semibold)
                         .foregroundColor(AppTheme.blue)
                 }
             }
         }
-        .frame(width: 340)
     }
 
     private var widthRow: some View {
@@ -1337,9 +1477,16 @@ struct EraserSettingsPanel: View {
     @ObservedObject var overlayState: AnnotationOverlayState
     @ObservedObject var handle: PencilCanvasHandle
     @Environment(\.dismiss) private var dismiss
+    /// v2.4.1 自定义悬浮面板里没有 presentation 可 dismiss，关面板走这个
+    var onClose: (() -> Void)? = nil
     @State private var showClearConfirm = false
 
     private var eraser: EraserSettings { settings.settings.eraser }
+
+    /// 有 onClose 就走它（悬浮面板），没有就走系统 dismiss（旧 popover 兜底）
+    private func close() {
+        if let onClose { onClose() } else { dismiss() }
+    }
 
     var body: some View {
         NavigationStack {
@@ -1407,7 +1554,7 @@ struct EraserSettingsPanel: View {
                 Section {
                     Button("移除橡皮擦", role: .destructive) {
                         settings.hide(tool: .eraser)
-                        dismiss()
+                        close()
                     }
                 }
             }
@@ -1418,13 +1565,12 @@ struct EraserSettingsPanel: View {
                     Button("重置") { settings.reset(tool: .eraser) }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("完成") { dismiss() }
+                    Button("完成") { close() }
                         .appFont(14, .semibold)
                         .foregroundColor(AppTheme.blue)
                 }
             }
         }
-        .frame(width: 340)
     }
 
     private func modeButton(_ mode: EraserMode) -> some View {
