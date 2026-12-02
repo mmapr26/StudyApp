@@ -469,7 +469,14 @@ struct PencilCanvasView: UIViewRepresentable {
                 let color = (UIColor(hexString: pen.colorHex) ?? .black).withAlphaComponent(pen.opacity)
                 switch tool {
                 case .pen: return PKInkingTool(.pen, color: color, width: pen.width)
-                case .fountainPen: return PKInkingTool(.fountainPen, color: color, width: pen.width)
+                case .fountainPen:
+                    // .fountainPen 是 iOS 17 才有的墨水类型（部署目标 iOS 16 编不过），
+                    // iOS 17+ 用真钢笔，iOS 16 回退成普通圆珠笔。用户在 iOS 18 上，走的是真钢笔。
+                    if #available(iOS 17.0, *) {
+                        return PKInkingTool(.fountainPen, color: color, width: pen.width)
+                    } else {
+                        return PKInkingTool(.pen, color: color, width: pen.width)
+                    }
                 case .pencil: return PKInkingTool(.pencil, color: color, width: pen.width)
                 case .highlighter: return PKInkingTool(.marker, color: color, width: pen.width)
                 case .marker: return PKInkingTool(.marker, color: color, width: pen.width)
