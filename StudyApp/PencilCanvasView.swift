@@ -43,7 +43,9 @@ import UIKit
 /// 钢笔（v2.4.4）与细线笔/蜡笔/水彩笔/书法笔（v2.4.5）：按 OwlLuna（owaisazmal/OwlLuna，MIT）的
 /// 办法接——备忘录/自由笔记同款 PencilKit 引擎，PKInkingTool 换墨水类型就行，压感粗细是墨水
 /// 类型自带的，不用换引擎；图标也照 OwlLuna（水彩笔改用 "drop.fill"，因 "paintbrush" 已被记号笔占）。
-/// 书法笔就是 iOS 26+ 的芦苇笔 .reed，iOS 18 上不显示，升级系统后自己出来。
+/// 书法笔就是 iOS 26+ 的芦苇笔 .reed，iOS 18 上不显示，升级系统后自己出来；
+/// 但 CI 的 Xcode 16.4 自带 iOS 18 SDK、没有 .reed 符号，现暂用钢笔墨水顶着，
+/// 等 CI 升 Xcode 26 再接真芦苇笔。
 enum AnnotationTool: String, CaseIterable, Identifiable {
     // 顺序照 OwlLuna：圆珠笔、细线笔、钢笔、书法笔、铅笔、荧光笔、记号笔、蜡笔、水彩笔、橡皮、套索
     case pen, fineliner, fountainPen, calligraphy, pencil, highlighter, marker, crayon, watercolor, eraser, lasso
@@ -536,15 +538,11 @@ struct PencilCanvasView: UIViewRepresentable {
                         return PKInkingTool(.pen, color: color, width: pen.width)
                     }
                 case .calligraphy:
-                    // .reed（芦苇笔）是 iOS 26+ 的墨水（版本 4）；iOS 17–25 回退钢笔，
-                    // iOS 16 回退圆珠笔。用户在 iOS 18 上，书法笔不显示，升级系统后自己出来。
-                    if #available(iOS 26.0, *) {
-                        return PKInkingTool(.reed, color: color, width: pen.width)
-                    } else if #available(iOS 17.0, *) {
-                        return PKInkingTool(.fountainPen, color: color, width: pen.width)
-                    } else {
-                        return PKInkingTool(.pen, color: color, width: pen.width)
-                    }
+                    // .reed（芦苇笔）是 iOS 26+ 的墨水（版本 4），但 CI 用的 Xcode 16.4
+                    // 自带 iOS 18 SDK，里面根本没有 .reed 这个符号——#available 救不了
+                    // 不存在的符号，编译直接报错。先回退成钢笔，等 CI 升到 Xcode 26 再接
+                    // 真芦苇笔（一行）。用户在 iOS 18 上，书法笔本来就不显示，不影响。
+                    return PKInkingTool(.fountainPen, color: color, width: pen.width)
                 case .pencil: return PKInkingTool(.pencil, color: color, width: pen.width)
                 case .highlighter: return PKInkingTool(.marker, color: color, width: pen.width)
                 case .marker: return PKInkingTool(.marker, color: color, width: pen.width)
