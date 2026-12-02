@@ -246,16 +246,20 @@ final class StudyAppUITests: XCTestCase {
     func testTextBoxEditorReopens() {
         openFirstBeisongCard()
         enterAnnotationMode()
-        // 点「插入」开菜单。注意：工具条整个条都挂着拖动手势，XCTest 的合成点按
-        // 偶尔会被当成拖动开头、把刚开的菜单秒关（真机上手抖也一样，App 里已加
-        // >10pt 才关面板的阈值兜底）。所以这里最多点 3 次、每次等一等：
+        // 点「插入」开菜单。注意两点：
+        // ① 刚进标注模式工具条还在滑入动画里，立刻点「插入」可能点空，先等 1 秒让它落稳；
+        // ② 工具条整个条都挂着拖动手势，XCTest 的元素点按偶尔会被当成拖动开头、
+        // 把刚开的菜单秒关（真机上手抖也一样，App 里已加 >10pt 才关面板的阈值兜底）。
+        // 所以用坐标点按（绕过元素点按的拖动判定），最多点 3 次、每次等一等：
         // 「插入」只是 showInsertMenu = true，重复点是幂等的，菜单开着再点也不会关。
+        Thread.sleep(forTimeInterval: 1)
         let insert = app.buttons["插入"]
         XCTAssertTrue(insert.waitForExistence(timeout: 5), "工具条「插入」按钮没出现")
+        let insertCoord = insert.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let textBoxRow = app.buttons["文本框"]
         var menuOpened = false
         for _ in 0..<3 {
-            insert.tap()
+            insertCoord.tap()
             if textBoxRow.waitForExistence(timeout: 3) { menuOpened = true; break }
         }
         XCTAssertTrue(menuOpened, "插入菜单里没有「文本框」（点了 3 次「插入」都没开）")
