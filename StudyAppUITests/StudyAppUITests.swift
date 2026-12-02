@@ -306,7 +306,9 @@ final class StudyAppUITests: XCTestCase {
         let loginButton = app.buttons["登录（mmmapr26@gmail.com）"]
         XCTAssertTrue(loginButton.waitForExistence(timeout: 5), "添加卡片表单里没有登录入口（未登录时应先提示登录）")
         loginButton.tap()
-        XCTAssertTrue(app.textFields["邮箱"].waitForExistence(timeout: 5), "点登录入口后登录页没打开（没有邮箱输入框）")
+        // 内嵌登录已展开：邮箱框是预填的（占位不显示，查不到），改查空着的密码框和登录按钮。
+        XCTAssertTrue(app.secureTextFields["密码"].waitForExistence(timeout: 5), "点登录入口后登录表单没展开（没有密码输入框）")
+        XCTAssertTrue(app.buttons["登录"].exists, "登录表单没有「登录」按钮")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
