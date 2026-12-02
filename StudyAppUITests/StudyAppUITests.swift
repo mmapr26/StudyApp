@@ -299,17 +299,16 @@ final class StudyAppUITests: XCTestCase {
         app.buttons["取消"].tap()
     }
 
-    /// ⑩ 添加卡片未登录时先弹登录：表单里有「登录」入口，点开是登录页（邮箱+密码），不写云端。
+    /// ⑩ 添加卡片未登录时先登录：表单顶部直接有邮箱+密码登录框（不写云端）。
     func testAddCardSheetShowsLoginWhenNotSignedIn() {
         waitForChapterList().tap()
-        app.buttons["添加卡片"].tap()
-        let loginButton = app.buttons["登录（mmmapr26@gmail.com）"]
-        XCTAssertTrue(loginButton.waitForExistence(timeout: 5), "添加卡片表单里没有登录入口（未登录时应先提示登录）")
-        loginButton.tap()
-        // 内嵌登录已展开：邮箱框是预填的（占位不显示，查不到），改查空着的密码框和登录按钮。
-        XCTAssertTrue(app.secureTextFields["密码"].waitForExistence(timeout: 5), "点登录入口后登录表单没展开（没有密码输入框）")
+        let addButton = app.buttons["添加卡片"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10), "章节页右上角没有「+」添加卡片按钮")
+        addButton.tap()
+        XCTAssertTrue(app.secureTextFields["密码"].waitForExistence(timeout: 5), "添加卡片表单里没有登录密码框（未登录时应先提示登录）")
         XCTAssertTrue(app.buttons["登录"].exists, "登录表单没有「登录」按钮")
         add(XCTAttachment(screenshot: app.screenshot()))
+        app.buttons["取消"].tap()
     }
 
     /// ⑪ 卡片拖动未登录时先弹登录：长按第一张卡拖到第二张卡上，松手后应弹出登录页

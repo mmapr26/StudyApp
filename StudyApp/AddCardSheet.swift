@@ -26,8 +26,7 @@ struct AddBeisongCardSheet: View {
     @State private var detailText = ""
     @State private var koujue = ""
     @State private var sectionTitle: String
-    /// 登录表单直接嵌在本页展开（从 sheet 里再弹模态打不开，见测试 ⑩）。
-    @State private var loginExpanded = false
+    /// 未登录时邮箱/密码框直接显示在本页（Form 里的按钮在 sheet 下点按不触发，见测试 ⑩）。
     @State private var loginEmail = "mmmapr26@gmail.com"
     @State private var loginPassword = ""
     @State private var isSaving = false
@@ -56,30 +55,24 @@ struct AddBeisongCardSheet: View {
                         Text("添加卡片要先登录，登录后新卡才会同步到网页和另一台设备。")
                             .appFont(14, .medium)
                             .foregroundColor(AppTheme.secondaryText)
-                        if !loginExpanded {
-                            Button("登录（mmmapr26@gmail.com）") { loginExpanded = true }
-                                .appFont(15, .semibold)
-                                .foregroundColor(AppTheme.blue)
-                        } else {
-                            TextField("邮箱", text: $loginEmail)
-                                .appFont(16)
-                                .keyboardType(.emailAddress)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                            SecureField("密码", text: $loginPassword)
-                                .appFont(16)
-                            if let loginError = auth.errorMessage {
-                                Text(loginError)
-                                    .appFont(14, .medium)
-                                    .foregroundColor(.red)
-                            }
-                            Button("登录") {
-                                Task { await auth.signIn(email: loginEmail, password: loginPassword) }
-                            }
-                            .appFont(15, .semibold)
-                            .foregroundColor(AppTheme.blue)
-                            .disabled(auth.isBusy || loginEmail.isEmpty || loginPassword.isEmpty)
+                        TextField("邮箱", text: $loginEmail)
+                            .appFont(16)
+                            .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        SecureField("密码", text: $loginPassword)
+                            .appFont(16)
+                        if let loginError = auth.errorMessage {
+                            Text(loginError)
+                                .appFont(14, .medium)
+                                .foregroundColor(.red)
                         }
+                        Button("登录") {
+                            Task { await auth.signIn(email: loginEmail, password: loginPassword) }
+                        }
+                        .appFont(15, .semibold)
+                        .foregroundColor(AppTheme.blue)
+                        .disabled(auth.isBusy || loginEmail.isEmpty || loginPassword.isEmpty)
                     }
                 }
                 Section("卡片内容") {
@@ -189,8 +182,7 @@ struct AddTiyuCardSheet: View {
     @State private var answer = ""
     @State private var stars = 0
     @State private var type = "问答"
-    /// 登录表单直接嵌在本页展开（从 sheet 里再弹模态打不开，见测试 ⑩）。
-    @State private var loginExpanded = false
+    /// 未登录时邮箱/密码框直接显示在本页（Form 里的按钮在 sheet 下点按不触发，见测试 ⑩）。
     @State private var loginEmail = "mmmapr26@gmail.com"
     @State private var loginPassword = ""
     @State private var isSaving = false
@@ -210,30 +202,24 @@ struct AddTiyuCardSheet: View {
                         Text("添加卡片要先登录，登录后新卡才会同步到网页和另一台设备。")
                             .appFont(14, .medium)
                             .foregroundColor(AppTheme.secondaryText)
-                        if !loginExpanded {
-                            Button("登录（mmmapr26@gmail.com）") { loginExpanded = true }
-                                .appFont(15, .semibold)
-                                .foregroundColor(AppTheme.blue)
-                        } else {
-                            TextField("邮箱", text: $loginEmail)
-                                .appFont(16)
-                                .keyboardType(.emailAddress)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                            SecureField("密码", text: $loginPassword)
-                                .appFont(16)
-                            if let loginError = auth.errorMessage {
-                                Text(loginError)
-                                    .appFont(14, .medium)
-                                    .foregroundColor(.red)
-                            }
-                            Button("登录") {
-                                Task { await auth.signIn(email: loginEmail, password: loginPassword) }
-                            }
-                            .appFont(15, .semibold)
-                            .foregroundColor(AppTheme.blue)
-                            .disabled(auth.isBusy || loginEmail.isEmpty || loginPassword.isEmpty)
+                        TextField("邮箱", text: $loginEmail)
+                            .appFont(16)
+                            .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        SecureField("密码", text: $loginPassword)
+                            .appFont(16)
+                        if let loginError = auth.errorMessage {
+                            Text(loginError)
+                                .appFont(14, .medium)
+                                .foregroundColor(.red)
                         }
+                        Button("登录") {
+                            Task { await auth.signIn(email: loginEmail, password: loginPassword) }
+                        }
+                        .appFont(15, .semibold)
+                        .foregroundColor(AppTheme.blue)
+                        .disabled(auth.isBusy || loginEmail.isEmpty || loginPassword.isEmpty)
                     }
                 }
                 Section("卡片内容") {
