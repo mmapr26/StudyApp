@@ -137,9 +137,12 @@ final class StudyAppUITests: XCTestCase {
         // 松手后把手仍在屏内（把手在工具条顶端，它在屏内说明工具条没消失）
         XCTAssertTrue(handle.waitForExistence(timeout: 3), "工具条拖动后消失了")
         let after = handle.frame
-        let wf = window.frame
-        XCTAssertTrue(after.minX >= 0 && after.minY >= 0 &&
-                      after.maxX <= wf.width && after.maxY <= wf.height,
+        // 用 app.frame（整屏）当边界，不用 window.frame——window.frame 在横屏下
+        // 有时会按竖屏报宽高（宽 834），会把明明在屏内的工具条误判出屏
+        // （v2.4.5 第六轮：把手明明在 (1048,68)，却因 window.frame 宽 834 误报）。
+        let screen = app.frame
+        XCTAssertTrue(after.minX >= screen.minX && after.minY >= screen.minY &&
+                      after.maxX <= screen.maxX && after.maxY <= screen.maxY,
                       "工具条拖出屏幕外：把手框 \(after)")
         // 拖动生效：把手往左挪了
         XCTAssertLessThan(after.minX, before.minX, "工具条拖不动：把手 minX 没变小")
@@ -147,8 +150,8 @@ final class StudyAppUITests: XCTestCase {
         let more = app.buttons["更多"]
         XCTAssertTrue(more.waitForExistence(timeout: 3), "工具条拖动后「更多」按钮不见了")
         let moreFrame = more.frame
-        XCTAssertTrue(moreFrame.minX >= 0 && moreFrame.minY >= 0 &&
-                      moreFrame.maxX <= wf.width && moreFrame.maxY <= wf.height,
+        XCTAssertTrue(moreFrame.minX >= screen.minX && moreFrame.minY >= screen.minY &&
+                      moreFrame.maxX <= screen.maxX && moreFrame.maxY <= screen.maxY,
                       "工具条底端拖出屏幕外：「更多」框 \(moreFrame)")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
