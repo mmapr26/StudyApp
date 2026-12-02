@@ -601,7 +601,9 @@ struct PencilCanvasView: UIViewRepresentable {
                 maxDev = max(maxDev, dev)
             }
             guard maxDev < max(6, len * 0.08) else { return nil }
-            let avgSize = pts.map { $0.size.width }.reduce(0, +) / CGFloat(pts.count)
+            // PKStrokePoint.size 是 CGSize（宽高分开），取平均宽高
+            let avgSize = CGSize(width: pts.map { $0.size.width }.reduce(0, +) / CGFloat(pts.count),
+                                 height: pts.map { $0.size.height }.reduce(0, +) / CGFloat(pts.count))
             let p1 = PKStrokePoint(location: first.location, timeOffset: first.timeOffset,
                                    size: avgSize, opacity: first.opacity, force: first.force,
                                    azimuth: first.azimuth, altitude: first.altitude)
