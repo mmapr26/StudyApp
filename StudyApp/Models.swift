@@ -150,7 +150,7 @@ struct MindmapPoint: Codable, Identifiable {
 }
 
 /// 章节导图树（可折叠大纲；kind=item 的节点点按跳卡片）。
-struct MindmapNode: Decodable, Identifiable {
+struct MindmapNode: Codable, Identifiable {
     let id: String
     let title: String
     let kind: String

@@ -270,21 +270,3 @@ enum BeisongTree {
     }
 }
 
-// MARK: - MindmapNode 需要可编码（写回 Firestore 时用 JSON 编码）
-
-extension MindmapNode: Encodable {
-    public func encode(to encoder: Encoder) throws {
-        var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encode(id, forKey: .id)
-        try c.encode(title, forKey: .title)
-        try c.encode(kind, forKey: .kind)
-        try c.encodeIfPresent(level, forKey: .level)
-        try c.encodeIfPresent(key, forKey: .key)
-        try c.encodeIfPresent(hl, forKey: .hl)
-        try c.encodeIfPresent(children, forKey: .children)
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case id, title, kind, level, key, hl, children
-    }
-}
