@@ -138,9 +138,6 @@ struct BeisongCardPagerView: View {
                         PrevNextBar(index: index, total: cards.count,
                                     onPrev: { goTo(index - 1) }, onNext: { goTo(index + 1) })
                             .disabled(isEditing)
-                        // 临时诊断：显示 contentSize 实测值（确认后拆掉）
-                        Text("DBG size \(Int(contentSize.width))x\(Int(contentSize.height)) off \(Int(scrollMinY))")
-                            .font(.system(size: 11)).foregroundColor(.red)
                         if isEditing {
                             editSegmentBar
                         }
@@ -188,7 +185,6 @@ struct BeisongCardPagerView: View {
                                                          reloadToken: reloadToken, width: canvasSize.width,
                                                          handle: annotationHandle)
                                             .frame(width: canvasSize.width, height: canvasSize.height)
-                                            .border(Color.red, width: 3)
                                         AnnotationOverlayView(state: overlayState, interactive: true)
                                     }
                                     if isAnnotating && (overlayState.creation != .none || isDashedStrokeMode) {
@@ -534,9 +530,6 @@ struct TiyuCardPagerView: View {
                         PrevNextBar(index: index, total: cards.count,
                                     onPrev: { goTo(index - 1) }, onNext: { goTo(index + 1) })
                             .disabled(isEditing)
-                        // 临时诊断：显示 contentSize 实测值（确认后拆掉）
-                        Text("DBG size \(Int(contentSize.width))x\(Int(contentSize.height)) off \(Int(scrollMinY))")
-                            .font(.system(size: 11)).foregroundColor(.red)
                         if isEditing {
                             editSegmentBar
                         }
@@ -584,7 +577,6 @@ struct TiyuCardPagerView: View {
                                                          reloadToken: reloadToken, width: canvasSize.width,
                                                          handle: annotationHandle)
                                             .frame(width: canvasSize.width, height: canvasSize.height)
-                                            .border(Color.red, width: 3)
                                         AnnotationOverlayView(state: overlayState, interactive: true)
                                     }
                                     if isAnnotating && (overlayState.creation != .none || isDashedStrokeMode) {
