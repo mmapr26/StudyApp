@@ -206,8 +206,12 @@ enum BeisongTree {
                 let lastKey = last.key ?? last.title
                 if insertAfter(node: &root, predecessorKey: lastKey, item: item) { return root }
             }
-            // 节内无 item：直接挂节下。
-            root.children?[sectionIndex].children = (root.children?[sectionIndex].children ?? []) + [item]
+            // 节内无 item：直接挂节下（先拷到局部变量再写回，避免重叠访问 root.children）。
+            var sections = root.children ?? []
+            var sectionChildren = sections[sectionIndex].children ?? []
+            sectionChildren.append(item)
+            sections[sectionIndex].children = sectionChildren
+            root.children = sections
             return root
         }
         // 新建一节挂树尾。
