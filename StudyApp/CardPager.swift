@@ -28,17 +28,18 @@ private struct ScrollOffsetKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
-/// v2.4.7：滚动偏移改走 onScrollGeometryChange（iOS 17+）。
+/// v2.4.7：滚动偏移改走 onScrollGeometryChange（iOS 18+）。
 /// 根因：ScrollOffsetKey 是 GeometryReader + PreferenceKey，GeometryReader 只在 SwiftUI
 /// 排版时算一次；滚动是 UIKit 层的 contentOffset 变化，不触发 SwiftUI 排版，
 /// 所以 PreferenceKey 在滚动时永远不更新，scrollMinY 恒为 0，画布从不跟着动，
 /// 墨迹就钉死在屏幕上、正文在底下滚（v2.4.6 用户视频）。contentSize 恒为 0 也是同一条链。
 /// onScrollGeometryChange 是系统专门用来跟滚动几何的接口，滚动中会持续回调。
-/// iOS 16 没有这个接口，回退到 PreferenceKey（排版时那一次的值，聊胜于无）。
+/// 注意它要 iOS 18.0+（Xcode 16.4 的 iOS 18 SDK 里才有），iOS 16/17 回退到
+/// PreferenceKey（排版时那一次的值，聊胜于无）；用户 iOS 18 不受影响。
 private extension View {
     @ViewBuilder
     func trackCardScrollOffset(_ onChange: @escaping (CGFloat) -> Void) -> some View {
-        if #available(iOS 17.0, *) {
+        if #available(iOS 18.0, *) {
             self.onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y }) { _, newY in
                 onChange(newY)
             }
