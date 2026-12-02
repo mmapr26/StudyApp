@@ -542,7 +542,12 @@ struct PencilCanvasView: UIViewRepresentable {
                     // 自带 iOS 18 SDK，里面根本没有 .reed 这个符号——#available 救不了
                     // 不存在的符号，编译直接报错。先回退成钢笔，等 CI 升到 Xcode 26 再接
                     // 真芦苇笔（一行）。用户在 iOS 18 上，书法笔本来就不显示，不影响。
-                    return PKInkingTool(.fountainPen, color: color, width: pen.width)
+                    // （钢笔墨水本身也要 iOS 17+，所以这里仍要 #available 守着，iOS 16 回退圆珠笔。）
+                    if #available(iOS 17.0, *) {
+                        return PKInkingTool(.fountainPen, color: color, width: pen.width)
+                    } else {
+                        return PKInkingTool(.pen, color: color, width: pen.width)
+                    }
                 case .pencil: return PKInkingTool(.pencil, color: color, width: pen.width)
                 case .highlighter: return PKInkingTool(.marker, color: color, width: pen.width)
                 case .marker: return PKInkingTool(.marker, color: color, width: pen.width)
