@@ -286,6 +286,53 @@ final class StudyAppUITests: XCTestCase {
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
+    /// ⑨ 添加卡片：章节页右上角「+」能打开添加表单（标题/正文/星级/归属都有），
+    /// 只验表单能开、不点保存（测试里不真写 Firestore）。
+    func testAddCardSheetOpens() {
+        waitForChapterList().tap()
+        let addButton = app.buttons["添加卡片"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10), "章节页右上角没有「+」添加卡片按钮")
+        addButton.tap()
+        let title = app.navigationBars.matching(NSPredicate(format: "label CONTAINS %@", "添加卡片")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "添加卡片表单没打开")
+        XCTAssertTrue(app.buttons["保存"].waitForExistence(timeout: 3), "添加卡片表单没有「保存」按钮")
+        XCTAssertTrue(app.textFields["标题（必填）"].exists, "添加卡片表单没有标题输入框")
+        add(XCTAttachment(screenshot: app.screenshot()))
+        app.buttons["取消"].tap()
+    }
+
+    /// ⑩ 添加卡片未登录时先弹登录：表单里有「登录」入口，点开是登录页（邮箱+密码），不写云端。
+    func testAddCardSheetShowsLoginWhenNotSignedIn() {
+        waitForChapterList().tap()
+        app.buttons["添加卡片"].tap()
+        let loginButton = app.buttons["登录（mmmapr26@gmail.com）"]
+        XCTAssertTrue(loginButton.waitForExistence(timeout: 5), "添加卡片表单里没有登录入口（未登录时应先提示登录）")
+        loginButton.tap()
+        XCTAssertTrue(app.navigationBars["登录"].waitForExistence(timeout: 5), "点登录入口后登录页没打开")
+        XCTAssertTrue(app.textFields["邮箱"].exists, "登录页没有邮箱输入框")
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
+    /// ⑪ 卡片拖动未登录时先弹登录：长按第一张卡拖到第二张卡上，松手后应弹出登录页
+    /// （不写云端；登录后拖动才能真正换位并写 Firestore）。
+    /// 注意：这是 XCTest 合成拖拽触发系统 .onDrag/.onDrop 的路径，若模拟器下拖拽发起不稳，
+    /// 失败时先看截图确认是拖拽没发起还是登录没弹，不要直接当成功能坏了
+    /// （v2.4.6 文本框测试的前车之鉴：XCTest 合成点按与自定义手势的兼容问题）。
+    func testCardDragPromptsLoginWhenNotSignedIn() {
+        waitForChapterList().tap()
+        let first = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "教育的本质与属性")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 10), "第一张卡没出现")
+        let second = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "教育的基本要素")).firstMatch
+        XCTAssertTrue(second.waitForExistence(timeout: 10), "第二张卡没出现")
+        // 长按 0.6 秒进拖拽态，拖到第二张卡中心松手
+        let start = first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let target = second.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.6, thenDragTo: target)
+        XCTAssertTrue(app.navigationBars["登录"].waitForExistence(timeout: 5),
+                      "拖动后登录页没弹（拖拽可能没发起，或登录门禁没接上）")
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
     // 注意（v2.4.6）：文本框编辑器“关掉再点能重开”的回归测试本想放这里，但它在模拟器里
     // 跑不通——前置步骤“点『插入』开菜单”在 XCTest 下 5 轮都打不开（元素点按、坐标点按、
     // 重试 3 次、等 1 秒、insertRow 加 accessibilityLabel、拖动手势加 >10pt 阈值全试过）。

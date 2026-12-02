@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 // MARK: - 学科体育页（原生）：21 科 / 116 子章节 / 1830 卡
 
@@ -428,6 +429,9 @@ struct TiyuSubchapterCardsView: View {
     let subchapterName: String
     /// 当前在看的卡（详情页切卡后回列表时高亮 + 定位到这一行）
     @State private var currentCardId: String?
+    /// 卡片拖拽态（长按拖动换位；@StateObject，见 CardDragSupport 注释）。
+    @StateObject private var dragState = CardDragState()
+    @State private var showAddCard = false
 
     private var cards: [TiyuCard] {
         contentStore.content?.tiyu.cards.filter { $0.subject == subject.name && $0.subchapter == subchapterName } ?? []
@@ -442,7 +446,15 @@ struct TiyuSubchapterCardsView: View {
                 NavigationLink(destination: TiyuCardPagerView.pager(for: card, contentStore: contentStore, currentCardId: $currentCardId)) {
                     TiyuCardRow(card: card)
                 }
-                .listRowBackground(currentCardId == card.id ? AppTheme.blue.opacity(0.10) : Color.clear)
+                .listRowBackground(dragState.dropTargetCardId == card.id ? AppTheme.blue.opacity(0.20) : (currentCardId == card.id ? AppTheme.blue.opacity(0.10) : Color.clear))
+                .onDrag {
+                    dragState.draggedCardId = card.id
+                    CardDrag.haptic()
+                    return CardDrag.itemProvider(cardId: card.id)
+                }
+                .onDrop(of: [.text], delegate: CardDropDelegate(targetId: card.id, dragState: dragState) { dragged, target in
+                    commitTiyuMove(draggedId: dragged, targetId: target, subject: subject.name, subchapter: subchapterName, cards: self.cards, cloudSync: contentStore.cloudSync, dragState: dragState)
+                })
             }
         }
     }
@@ -466,6 +478,18 @@ struct TiyuSubchapterCardsView: View {
                     }
                     .buttonStyle(.plain)
                     .id(card.id)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16)
+                            .stroke(AppTheme.blue, lineWidth: dragState.dropTargetCardId == card.id ? 2 : 0)
+                    )
+                    .onDrag {
+                        dragState.draggedCardId = card.id
+                        CardDrag.haptic()
+                        return CardDrag.itemProvider(cardId: card.id)
+                    }
+                    .onDrop(of: [.text], delegate: CardDropDelegate(targetId: card.id, dragState: dragState) { dragged, target in
+                        commitTiyuMove(draggedId: dragged, targetId: target, subject: subject.name, subchapter: subchapterName, cards: self.cards, cloudSync: contentStore.cloudSync, dragState: dragState)
+                    })
                 }
             }
         }
@@ -509,6 +533,30 @@ struct TiyuSubchapterCardsView: View {
         }
         .navigationTitle(subchapterName)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button {
+                    showAddCard = true
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel("添加卡片")
+            }
+        }
+        .sheet(isPresented: $showAddCard) {
+            AddTiyuCardSheet(subject: subject.name, subchapter: subchapterName)
+        }
+        .sheet(isPresented: $dragState.needsLogin) {
+            LoginView(auth: contentStore.cloudSync.auth)
+        }
+        .alert("拖动失败", isPresented: Binding(
+            get: { dragState.errorMessage != nil },
+            set: { if !$0 { dragState.errorMessage = nil } }
+        )) {
+            Button("好") { dragState.errorMessage = nil }
+        } message: {
+            Text(dragState.errorMessage ?? "")
+        }
     }
 }
 

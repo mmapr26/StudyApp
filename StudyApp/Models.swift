@@ -129,19 +129,19 @@ struct BeisongCard: Decodable, Identifiable {
 
 // MARK: 思维导图式答案（总括 + 分层分点）
 
-struct MindmapBlock: Decodable {
+struct MindmapBlock: Codable {
     let branches: [String]
     let sections: [MindmapSection]
 }
 
-struct MindmapSection: Decodable, Identifiable {
+struct MindmapSection: Codable, Identifiable {
     var id: String { heading }
     let heading: String
     let note: String
     let points: [MindmapPoint]
 }
 
-struct MindmapPoint: Decodable, Identifiable {
+struct MindmapPoint: Codable, Identifiable {
     var id: String { label + "|" + text }
     let label: String
     let text: String
@@ -157,7 +157,7 @@ struct MindmapNode: Decodable, Identifiable {
     let level: String?
     let key: String?
     let hl: Bool?
-    let children: [MindmapNode]?
+    var children: [MindmapNode]?
 }
 
 // MARK: 体育
@@ -170,7 +170,7 @@ struct TiyuData: Decodable {
 struct TiyuSubject: Decodable, Identifiable {
     var id: String { name }
     let name: String
-    let subchapters: [TiyuSubchapter]
+    var subchapters: [TiyuSubchapter]
 
     /// 全部子章节的卡片总数
     var cardCount: Int { subchapters.reduce(0) { $0 + $1.cardIds.count } }
@@ -179,10 +179,10 @@ struct TiyuSubject: Decodable, Identifiable {
 struct TiyuSubchapter: Decodable, Identifiable {
     var id: String { name }
     let name: String
-    let cardIds: [String]
+    var cardIds: [String]
 }
 
-struct TiyuCard: Decodable, Identifiable {
+struct TiyuCard: Codable, Identifiable {
     let id: String
     let subject: String
     let subchapter: String
@@ -228,7 +228,7 @@ struct TiyuCard: Decodable, Identifiable {
     }
 }
 
-struct AnswerLine: Decodable, Identifiable {
+struct AnswerLine: Codable, Identifiable {
     var id: String { text }
     let text: String
     let examples: [String]

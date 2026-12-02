@@ -17,6 +17,11 @@ struct ProfileView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var showPicker = false
     @State private var showClearAllAlert = false
+    @State private var showLogin = false
+    /// 直接观察 auth + cloudSync（登录/同步状态变化后账号卡要立即刷新；
+    /// 只读 contentStore.cloudSync 不会触发视图更新）。
+    @ObservedObject private var auth = FirebaseAuthStore.shared
+    @ObservedObject private var cloudSync = CloudSyncStore.shared
 
     private var isPad: Bool { sizeClass == .regular }
     private var contentMaxWidth: CGFloat { isPad ? 680 : .infinity }
@@ -25,6 +30,7 @@ struct ProfileView: View {
         ScrollView {
             VStack(spacing: 16) {
                 profileCard
+                cloudAccountCard
                 progressCard
                 displaySettingsCard
                 contentUpdateCard
@@ -38,11 +44,78 @@ struct ProfileView: View {
             .padding(.vertical, 16)
         }
         .background(AppTheme.pageBackground)
+        .onAppear {
+            // 内容更新后，已删卡的勾选记录要清掉，否则“已勾”计数虚增
+            progressStore.prune(knownIds: allCardIds)
+        }
         .sheet(isPresented: $showPicker) {
             PhotoPicker { image in
                 avatarStore.save(image)
             }
         }
+        .sheet(isPresented: $showLogin) {
+            LoginView(auth: contentStore.cloudSync.auth)
+        }
+    }
+
+    // MARK: - 账号与云端同步（Route 2：登录后才能写云端）
+
+    private var cloudAccountCard: some View {
+        let sync = cloudSync
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("账号与云端同步")
+                .appFont(isPad ? 19 : 17, .bold)
+            if auth.isSignedIn {
+                HStack {
+                    Text("已登录")
+                    Spacer()
+                    Text(auth.email ?? "")
+                        .foregroundColor(AppTheme.secondaryText)
+                }
+                .appFont(15)
+                if let last = sync.lastSyncAt {
+                    HStack {
+                        Text("上次同步")
+                        Spacer()
+                        Text(last, style: .relative)
+                            .foregroundColor(AppTheme.secondaryText)
+                    }
+                    .appFont(13, .medium)
+                }
+                HStack(spacing: 16) {
+                    Button("立即同步") {
+                        Task { await contentStore.refreshCloud() }
+                    }
+                    .disabled(sync.isSyncing)
+                    .appFont(15, .semibold)
+                    .foregroundColor(AppTheme.blue)
+                    Button("退出登录") {
+                        auth.signOut()
+                    }
+                    .appFont(15, .semibold)
+                    .foregroundColor(.red)
+                }
+                if let err = sync.syncError {
+                    Text(err)
+                        .appFont(13, .medium)
+                        .foregroundColor(AppTheme.secondaryText)
+                }
+            } else {
+                Text("未登录。登录后才能添加卡片、拖动排序并同步到网页。")
+                    .appFont(14, .medium)
+                    .foregroundColor(AppTheme.secondaryText)
+                Button("登录（mmmapr26@gmail.com）") {
+                    showLogin = true
+                }
+                .appFont(15, .semibold)
+                .foregroundColor(AppTheme.blue)
+            }
+            Text("新卡和拖动后的顺序会写进共享内容库，网页上立即能看到，另一台设备同步后也有。")
+                .appFont(12, .medium)
+                .foregroundColor(AppTheme.secondaryText)
+        }
+        .padding(16)
+        .studyCard()
     }
 
     // MARK: - 账号卡片：头像 + 昵称 + 账号

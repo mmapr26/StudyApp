@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 // MARK: - 教基页（原生）：4 部分 / 32 章 / 628 卡 + 人物总表
 
@@ -424,10 +425,14 @@ struct BeisongChapterNavTarget {
 /// iPhone 永远单列列表。卡片样式与网页版同款：圆角、阴影、星级徽标、勾选。
 
 struct BeisongChapterCardsView: View {
+    @EnvironmentObject var contentStore: ContentStore
     @EnvironmentObject var progressStore: ProgressStore
     @EnvironmentObject var display: DisplaySettings
     @EnvironmentObject var overrides: CardOverridesStore
     let chapter: BeisongChapter
+    /// 卡片拖拽态（长按拖动换位；@StateObject，见 CardDragSupport 注释）。
+    @StateObject private var dragState = CardDragState()
+    @State private var showAddCard = false
     /// 目录跳转目标（v2.3.2）：点板块后滚到该板块首卡；nil = 章顶 / 回列表定位
     var jumpToCardId: String? = nil
     var jumpToken: Int = 0
@@ -472,6 +477,18 @@ struct BeisongChapterCardsView: View {
                                         ForEach(section.cards) { card in
                                             BeisongCardCell(chapter: chapter, card: card, highlighted: currentCardId == card.id, currentCardId: $currentCardId)
                                                 .id(card.id)
+                                                .overlay(
+                                                    RoundedRectangle(cornerRadius: 16)
+                                                        .stroke(AppTheme.blue, lineWidth: dragState.dropTargetCardId == card.id ? 2 : 0)
+                                                )
+                                                .onDrag {
+                                                    dragState.draggedCardId = card.id
+                                                    CardDrag.haptic()
+                                                    return CardDrag.itemProvider(cardId: card.id)
+                                                }
+                                                .onDrop(of: [.text], delegate: CardDropDelegate(targetId: card.id, dragState: dragState) { dragged, target in
+                                                    commitBeisongMove(draggedId: dragged, targetId: target, chapter: chapter, cloudSync: contentStore.cloudSync, dragState: dragState)
+                                                })
                                         }
                                     }
                                 }
@@ -542,7 +559,15 @@ struct BeisongChapterCardsView: View {
                                         .padding(.vertical, 2)
                                     }
                                     .id(card.id)
-                                    .listRowBackground(currentCardId == card.id ? AppTheme.blue.opacity(0.10) : Color.clear)
+                                    .listRowBackground(dragState.dropTargetCardId == card.id ? AppTheme.blue.opacity(0.20) : (currentCardId == card.id ? AppTheme.blue.opacity(0.10) : Color.clear))
+                                    .onDrag {
+                                        dragState.draggedCardId = card.id
+                                        CardDrag.haptic()
+                                        return CardDrag.itemProvider(cardId: card.id)
+                                    }
+                                    .onDrop(of: [.text], delegate: CardDropDelegate(targetId: card.id, dragState: dragState) { dragged, target in
+                                        commitBeisongMove(draggedId: dragged, targetId: target, chapter: chapter, cloudSync: contentStore.cloudSync, dragState: dragState)
+                                    })
                                 }
                             }
                         }
@@ -565,6 +590,30 @@ struct BeisongChapterCardsView: View {
         }
         .navigationTitle(chapter.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button {
+                    showAddCard = true
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel("添加卡片")
+            }
+        }
+        .sheet(isPresented: $showAddCard) {
+            AddBeisongCardSheet(chapter: chapter)
+        }
+        .sheet(isPresented: $dragState.needsLogin) {
+            LoginView(auth: contentStore.cloudSync.auth)
+        }
+        .alert("拖动失败", isPresented: Binding(
+            get: { dragState.errorMessage != nil },
+            set: { if !$0 { dragState.errorMessage = nil } }
+        )) {
+            Button("好") { dragState.errorMessage = nil }
+        } message: {
+            Text(dragState.errorMessage ?? "")
+        }
     }
 }
 

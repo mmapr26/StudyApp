@@ -8,9 +8,6 @@ import Foundation
 /// 覆盖安装保留 Documents，进度跟着走；删除重装会清空。
 @MainActor
 final class ProgressStore: ObservableObject {
-    static let beisongTotal = 628
-    static let tiyuTotal = 1830
-
     @Published private(set) var checked: Set<String> = []
 
     private let fileManager = FileManager.default
@@ -40,6 +37,17 @@ final class ProgressStore: ObservableObject {
 
     func checkedCount(in ids: [String]) -> Int {
         ids.reduce(0) { $0 + (checked.contains($1) ? 1 : 0) }
+    }
+
+    /// 清掉内容里已不存在的卡 id（卡被软删除后 content.json 里消失，
+    /// 勾选记录里还留着会虚增“已勾”计数）。knownIds 为空时不做任何事
+    /// （内容还没加载完，不能误判为全部删除）。
+    func prune(knownIds: Set<String>) {
+        guard !knownIds.isEmpty else { return }
+        let stale = checked.subtracting(knownIds)
+        guard !stale.isEmpty else { return }
+        checked.subtract(stale)
+        save()
     }
 
     private func load() {

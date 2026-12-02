@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 // MARK: - 内容源（content.json）
@@ -30,6 +31,12 @@ final class ContentStore: ObservableObject {
     @Published private(set) var loadState: LoadState = .loading
     @Published var updateState: UpdateState = .idle
 
+    /// 云端同步（Route 2）：Firestore 增量 overlay 的持有者。
+    let cloudSync = CloudSyncStore.shared
+    /// content.json 的原始内容（未叠加 overlay）；`content` 是合并后的生效内容。
+    private var baseContent: StudyContent?
+    private var cancellables = Set<AnyCancellable>()
+
     private let fileManager = FileManager.default
 
     var documentsURL: URL {
@@ -41,15 +48,50 @@ final class ContentStore: ObservableObject {
     var revision: Int { content?.revision ?? 0 }
     var updatedAt: String { content?.updatedAt ?? "" }
 
+    /// 总数以 content.json 实际卡数为准（编辑器新增/删除后会变，不写死）；
+    /// 内容还没加载出来时为 0（App 启动即同步加载内置快照，正常不会走到这里）。
     var beisongTotal: Int {
-        content?.beisong.chapters.reduce(0) { $0 + $1.cards.count } ?? ProgressStore.beisongTotal
+        content?.beisong.chapters.reduce(0) { $0 + $1.cards.count } ?? 0
     }
     var tiyuTotal: Int {
-        content?.tiyu.cards.count ?? ProgressStore.tiyuTotal
+        content?.tiyu.cards.count ?? 0
     }
 
     init() {
+        cloudSync.setBaseContentProvider { [weak self] in self?.baseContent }
+        cloudSync.$overlay
+            .dropFirst()
+            .sink { [weak self] _ in self?.recomputeContent() }
+            .store(in: &cancellables)
         loadLocal()
+        // 后台静默拉一次云端增量（有网才更新，没网用本地 overlay，不阻塞启动）。
+        Task { [weak self] in
+            guard let self else { return }
+            await self.cloudSync.refreshFromCloud(baseContent: self.baseContent)
+        }
+    }
+
+    /// 手动拉一次云端增量（我的页「立即同步」用；内部用 baseContent 做比对）。
+    func refreshCloud() async {
+        await cloudSync.refreshFromCloud(baseContent: baseContent)
+    }
+
+    /// baseContent + cloudSync.overlay → 合并后的生效 content（视图只读 content，不用改）。
+    func recomputeContent() {
+        guard let base = baseContent else {
+            content = nil
+            return
+        }
+        let overlay = cloudSync.overlay
+        let mergedChapters = base.beisong.chapters.map { chapter in
+            CloudSyncStore.mergedBeisongChapter(base: chapter, overlayChapter: overlay.beisongChapters[chapter.id])
+        }
+        let mergedTiyu = CloudSyncStore.mergedTiyu(base: base.tiyu, overlay: overlay)
+        content = StudyContent(
+            revision: base.revision, schemaVersion: base.schemaVersion, updatedAt: base.updatedAt,
+            beisong: BeisongData(parts: base.beisong.parts, chapters: mergedChapters),
+            tiyu: mergedTiyu, figures: base.figures
+        )
     }
 
     // MARK: 本地加载（缓存优先，内置快照兜底）
@@ -58,14 +100,16 @@ final class ContentStore: ObservableObject {
         loadState = .loading
         if let data = try? Data(contentsOf: cacheURL),
            let decoded = try? JSONDecoder().decode(StudyContent.self, from: data) {
-            content = decoded
+            baseContent = decoded
+            recomputeContent()
             loadState = .ready
             return
         }
         if let url = Self.bundledContentURL(),
            let data = try? Data(contentsOf: url),
            let decoded = try? JSONDecoder().decode(StudyContent.self, from: data) {
-            content = decoded
+            baseContent = decoded
+            recomputeContent()
             loadState = .ready
             return
         }
@@ -123,7 +167,8 @@ final class ContentStore: ObservableObject {
               let decoded = try? JSONDecoder().decode(StudyContent.self, from: data) else { return }
         try? fileManager.removeItem(at: cacheURL)
         try? data.write(to: cacheURL, options: .atomic)
-        content = decoded
+        baseContent = decoded
+        recomputeContent()
         updateState = .idle
     }
 
@@ -148,7 +193,8 @@ final class ContentStore: ObservableObject {
             try fileManager.copyItem(at: cacheURL, to: prevURL)
         }
         try data.write(to: cacheURL, options: .atomic)
-        content = decoded
+        baseContent = decoded
+        recomputeContent()
     }
 
     // MARK: 查找
