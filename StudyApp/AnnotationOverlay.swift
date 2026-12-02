@@ -281,17 +281,20 @@ final class AnnotationOverlayState: ObservableObject {
 struct AnnotationOverlayView: View {
     @ObservedObject var state: AnnotationOverlayState
     @EnvironmentObject var store: CardOverridesStore
-    let width: CGFloat
-    let height: CGFloat
     let interactive: Bool
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            ForEach(state.items) { item in
-                OverlayItemView(item: item, state: state, interactive: interactive)
-            }
+        // v2.4.3 根治“写不上”的真凶：之前这里包了一层满尺寸 ZStack + .frame(contentSize)，
+        // 盖在画布上面——满尺寸透明容器会吃掉所有落到它上面的触摸（哪怕那块地方根本没有
+        // 覆盖层条目），手指/笔的触摸既到不了画布（不出墨）、也到不了滚动视图（卡片不滚动），
+        // 云端模拟器测试（落笔笔画数仍为 0、内容也不滚动）当场抓到了它。
+        // 改成只渲染条目本身：每个条目自带 .position 与 .contentShape(Rectangle())，
+        // 只在自己那块矩形里接手势；空白处直接漏到下面的画布去画画。
+        // 注意：条目的 .position 是相对外层 overlay ZStack（内容同尺寸）的坐标，
+        // 所以这里绝不能再套一层定尺寸的容器，否则坐标系和点按都会错。
+        ForEach(state.items) { item in
+            OverlayItemView(item: item, state: state, interactive: interactive)
         }
-        .frame(width: width, height: height)
         .sheet(isPresented: $state.showTextEditor) {
             if let item = state.selectedItem, item.kind == .text {
                 OverlayTextEditor(item: item, state: state)

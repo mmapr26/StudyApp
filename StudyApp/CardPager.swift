@@ -184,10 +184,7 @@ struct BeisongCardPagerView: View {
                                                          reloadToken: reloadToken, width: contentSize.width,
                                                          handle: annotationHandle)
                                             .frame(width: contentSize.width, height: contentSize.height)
-                                        AnnotationOverlayView(state: overlayState,
-                                                              width: contentSize.width, height: contentSize.height,
-                                                              interactive: true)
-                                            .frame(width: contentSize.width, height: contentSize.height)
+                                        AnnotationOverlayView(state: overlayState, interactive: true)
                                     }
                                     if isAnnotating && (overlayState.creation != .none || isDashedStrokeMode) {
                                         OverlayCreationView(state: overlayState, settings: annotationSettings, size: contentSize)
@@ -202,10 +199,7 @@ struct BeisongCardPagerView: View {
                                         InkDisplayView(cardId: card.id, store: overrides,
                                                        width: contentSize.width, reloadToken: reloadToken)
                                             .frame(width: contentSize.width, height: contentSize.height)
-                                        AnnotationOverlayView(state: overlayState,
-                                                              width: contentSize.width, height: contentSize.height,
-                                                              interactive: false)
-                                            .frame(width: contentSize.width, height: contentSize.height)
+                                        AnnotationOverlayView(state: overlayState, interactive: false)
                                     }
                                 }
                                 // x 方向不用再偏：overlay 跟着 ScrollView 自身的 .offset(x: dragOffset) 一起走；
@@ -581,10 +575,7 @@ struct TiyuCardPagerView: View {
                                                          reloadToken: reloadToken, width: contentSize.width,
                                                          handle: annotationHandle)
                                             .frame(width: contentSize.width, height: contentSize.height)
-                                        AnnotationOverlayView(state: overlayState,
-                                                              width: contentSize.width, height: contentSize.height,
-                                                              interactive: true)
-                                            .frame(width: contentSize.width, height: contentSize.height)
+                                        AnnotationOverlayView(state: overlayState, interactive: true)
                                     }
                                     if isAnnotating && (overlayState.creation != .none || isDashedStrokeMode) {
                                         OverlayCreationView(state: overlayState, settings: annotationSettings, size: contentSize)
@@ -599,10 +590,7 @@ struct TiyuCardPagerView: View {
                                         InkDisplayView(cardId: card.id, store: overrides,
                                                        width: contentSize.width, reloadToken: reloadToken)
                                             .frame(width: contentSize.width, height: contentSize.height)
-                                        AnnotationOverlayView(state: overlayState,
-                                                              width: contentSize.width, height: contentSize.height,
-                                                              interactive: false)
-                                            .frame(width: contentSize.width, height: contentSize.height)
+                                        AnnotationOverlayView(state: overlayState, interactive: false)
                                     }
                                 }
                                 // x 方向不用再偏：overlay 跟着 ScrollView 自身的 .offset(x: dragOffset) 一起走；
