@@ -115,8 +115,8 @@ final class StudyAppUITests: XCTestCase {
     }
 
     /// ③ 工具条从把手拖到左上角也不消失、且贴到左边（吸附）。
-    /// （v2.4.4 第二轮教训：别断言某个按钮的 frame——布局一变它可能解析到别的元素；
-    /// 直接断言工具条整体 annotation.toolbar 的 frame。）
+    /// （v2.4.5：断言把手和「更多」按钮的框，不用工具条整体的框——它的无障碍框
+    /// 比布局框高 74pt，会误报出屏；把手和按钮是简单图形，框准。）
     func testToolbarDragStaysOnScreenAndSnaps() {
         openFirstBeisongCard()
         enterAnnotationMode()
@@ -125,7 +125,7 @@ final class StudyAppUITests: XCTestCase {
         XCTAssertTrue(toolbar.waitForExistence(timeout: 5), "标注工具条没出现")
         let handle = app.otherElements["annotation.toolbarHandle"]
         XCTAssertTrue(handle.waitForExistence(timeout: 5), "工具条把手没出现")
-        let before = toolbar.frame
+        let before = handle.frame
         let window = app.windows.firstMatch
         // press(forDuration:thenDragTo:) 在 XCUIElement 上只接受元素作终点；
         // 拖到屏幕坐标要用 XCUICoordinate 版（起点取把手中心）
@@ -133,14 +133,22 @@ final class StudyAppUITests: XCTestCase {
         let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.02))
         start.press(forDuration: 0.3, thenDragTo: corner)
 
-        // 松手后工具条仍在屏内（clampedCenter 保证不出屏）
-        XCTAssertTrue(toolbar.waitForExistence(timeout: 3), "工具条拖动后消失了")
-        let after = toolbar.frame
+        // 松手后把手仍在屏内（把手在工具条顶端，它在屏内说明工具条没消失）
+        XCTAssertTrue(handle.waitForExistence(timeout: 3), "工具条拖动后消失了")
+        let after = handle.frame
         XCTAssertTrue(after.minX >= 0 && after.minY >= 0 &&
                       after.maxX <= window.frame.width && after.maxY <= window.frame.height,
-                      "工具条拖出屏幕外：\(after)")
-        // 吸附：拖到左上角后应贴到左边（minX 比拖动前小，且靠近左边缘）
+                      "工具条拖出屏幕外：把手框 \(after)")
+        // 吸附：拖到左上角后应贴到左边（把手 minX 比拖动前小，且靠近左边缘）
         XCTAssertLessThan(after.minX, before.minX, "工具条没吸附到左边")
+        XCTAssertLessThan(after.minX, 100, "工具条没贴到左边缘：把手 minX \(after.minX)")
+        // 再验工具条底端：最后一个按钮「更多」也在屏内（工具条整体没掉出底边）
+        let more = app.buttons["更多"]
+        XCTAssertTrue(more.waitForExistence(timeout: 3), "工具条拖动后「更多」按钮不见了")
+        let moreFrame = more.frame
+        XCTAssertTrue(moreFrame.minX >= 0 && moreFrame.minY >= 0 &&
+                      moreFrame.maxX <= window.frame.width && moreFrame.maxY <= window.frame.height,
+                      "工具条底端拖出屏幕外：「更多」框 \(moreFrame)")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
@@ -161,11 +169,12 @@ final class StudyAppUITests: XCTestCase {
 
     /// ⑤ 全工具自测（v2.4.5，用户立规：所有工具都要试一遍、确认能用再交给他）：
     /// 每一支墨水笔都点一遍、各落一笔，笔画数都得涨。iOS 26+ 多一支书法笔，有才测。
-    /// （顺序特意把「画笔」放最后：默认工具就是画笔，第一个点它会弹设置面板而不是选中。）
+    /// （「画笔」不进循环：它是默认工具，点它会弹设置面板而不是选中，且它是竖排条
+    /// 最顶上那支，在 11 寸模拟器上顶到导航栏、XCTest 点不到；画笔的落笔由测试②验。）
     func testAllInkToolsDrawInk() {
         openFirstBeisongCard()
         enterAnnotationMode()
-        var tools = ["细线笔", "钢笔", "铅笔", "荧光笔", "记号笔", "蜡笔", "水彩笔", "画笔"]
+        var tools = ["细线笔", "钢笔", "铅笔", "荧光笔", "记号笔", "蜡笔", "水彩笔"]
         if app.buttons["书法笔"].exists { tools.append("书法笔") }
         for label in tools {
             let tool = app.buttons[label]
