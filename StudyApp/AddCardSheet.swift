@@ -26,7 +26,10 @@ struct AddBeisongCardSheet: View {
     @State private var detailText = ""
     @State private var koujue = ""
     @State private var sectionTitle: String
-    @State private var showLogin = false
+    /// 登录表单直接嵌在本页展开（从 sheet 里再弹模态打不开，见测试 ⑩）。
+    @State private var loginExpanded = false
+    @State private var loginEmail = "mmmapr26@gmail.com"
+    @State private var loginPassword = ""
     @State private var isSaving = false
     @State private var errorMessage: String?
 
@@ -53,9 +56,30 @@ struct AddBeisongCardSheet: View {
                         Text("添加卡片要先登录，登录后新卡才会同步到网页和另一台设备。")
                             .appFont(14, .medium)
                             .foregroundColor(AppTheme.secondaryText)
-                        Button("登录（mmmapr26@gmail.com）") { showLogin = true }
+                        if !loginExpanded {
+                            Button("登录（mmmapr26@gmail.com）") { loginExpanded = true }
+                                .appFont(15, .semibold)
+                                .foregroundColor(AppTheme.blue)
+                        } else {
+                            TextField("邮箱", text: $loginEmail)
+                                .appFont(16)
+                                .keyboardType(.emailAddress)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                            SecureField("密码", text: $loginPassword)
+                                .appFont(16)
+                            if let loginError = auth.errorMessage {
+                                Text(loginError)
+                                    .appFont(14, .medium)
+                                    .foregroundColor(.red)
+                            }
+                            Button("登录") {
+                                Task { await auth.signIn(email: loginEmail, password: loginPassword) }
+                            }
                             .appFont(15, .semibold)
                             .foregroundColor(AppTheme.blue)
+                            .disabled(auth.isBusy || loginEmail.isEmpty || loginPassword.isEmpty)
+                        }
                     }
                 }
                 Section("卡片内容") {
@@ -108,10 +132,7 @@ struct AddBeisongCardSheet: View {
                         .disabled(!canSave)
                 }
             }
-            // 注意：这里已在 sheet 里，嵌套 sheet 打不开，改 fullScreenCover。
-            .fullScreenCover(isPresented: $showLogin) {
-                LoginView(auth: auth)
-            }
+
         }
     }
 
@@ -168,7 +189,10 @@ struct AddTiyuCardSheet: View {
     @State private var answer = ""
     @State private var stars = 0
     @State private var type = "问答"
-    @State private var showLogin = false
+    /// 登录表单直接嵌在本页展开（从 sheet 里再弹模态打不开，见测试 ⑩）。
+    @State private var loginExpanded = false
+    @State private var loginEmail = "mmmapr26@gmail.com"
+    @State private var loginPassword = ""
     @State private var isSaving = false
     @State private var errorMessage: String?
 
@@ -186,9 +210,30 @@ struct AddTiyuCardSheet: View {
                         Text("添加卡片要先登录，登录后新卡才会同步到网页和另一台设备。")
                             .appFont(14, .medium)
                             .foregroundColor(AppTheme.secondaryText)
-                        Button("登录（mmmapr26@gmail.com）") { showLogin = true }
+                        if !loginExpanded {
+                            Button("登录（mmmapr26@gmail.com）") { loginExpanded = true }
+                                .appFont(15, .semibold)
+                                .foregroundColor(AppTheme.blue)
+                        } else {
+                            TextField("邮箱", text: $loginEmail)
+                                .appFont(16)
+                                .keyboardType(.emailAddress)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                            SecureField("密码", text: $loginPassword)
+                                .appFont(16)
+                            if let loginError = auth.errorMessage {
+                                Text(loginError)
+                                    .appFont(14, .medium)
+                                    .foregroundColor(.red)
+                            }
+                            Button("登录") {
+                                Task { await auth.signIn(email: loginEmail, password: loginPassword) }
+                            }
                             .appFont(15, .semibold)
                             .foregroundColor(AppTheme.blue)
+                            .disabled(auth.isBusy || loginEmail.isEmpty || loginPassword.isEmpty)
+                        }
                     }
                 }
                 Section("卡片内容") {
@@ -227,10 +272,7 @@ struct AddTiyuCardSheet: View {
                         .disabled(!canSave)
                 }
             }
-            // 注意：这里已在 sheet 里，嵌套 sheet 打不开，改 fullScreenCover。
-            .fullScreenCover(isPresented: $showLogin) {
-                LoginView(auth: auth)
-            }
+
         }
     }
 
