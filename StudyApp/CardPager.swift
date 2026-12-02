@@ -138,6 +138,9 @@ struct BeisongCardPagerView: View {
                         PrevNextBar(index: index, total: cards.count,
                                     onPrev: { goTo(index - 1) }, onNext: { goTo(index + 1) })
                             .disabled(isEditing)
+                        // 临时诊断：显示 contentSize 实测值（确认后拆掉）
+                        Text("DBG size \(Int(contentSize.width))x\(Int(contentSize.height)) off \(Int(scrollMinY))")
+                            .font(.system(size: 11)).foregroundColor(.red)
                         if isEditing {
                             editSegmentBar
                         }
@@ -176,30 +179,31 @@ struct BeisongCardPagerView: View {
                         // 之前两版修法都没打中真凶（drawingPolicy / ScrollView 配置器）：
                         // 用户画的时候卡片也不滚动，说明触摸根本没到画布，也不是滚动视图在抢。
                         .overlay(alignment: .topLeading) {
-                            if contentSize.width > 0 && (isAnnotating || overrides.hasAnnotation(card.id)) {
+                            if isAnnotating || overrides.hasAnnotation(card.id) {
+                                let canvasSize = contentSize.width > 0 ? contentSize : geo.size
                                 ZStack(alignment: .topLeading) {
                                     if isAnnotating {
                                         PencilCanvasView(cardId: card.id, store: overrides,
                                                          settings: annotationSettings, overlayState: overlayState,
-                                                         reloadToken: reloadToken, width: contentSize.width,
+                                                         reloadToken: reloadToken, width: canvasSize.width,
                                                          handle: annotationHandle)
-                                            .frame(width: contentSize.width, height: contentSize.height)
+                                            .frame(width: canvasSize.width, height: canvasSize.height)
                                             .border(Color.red, width: 3)
                                         AnnotationOverlayView(state: overlayState, interactive: true)
                                     }
                                     if isAnnotating && (overlayState.creation != .none || isDashedStrokeMode) {
-                                        OverlayCreationView(state: overlayState, settings: annotationSettings, size: contentSize)
-                                            .frame(width: contentSize.width, height: contentSize.height)
+                                        OverlayCreationView(state: overlayState, settings: annotationSettings, size: canvasSize)
+                                            .frame(width: canvasSize.width, height: canvasSize.height)
                                     }
                                     if isAnnotating && isCustomErase {
-                                        EraseInterceptorView(handle: annotationHandle, options: eraseOptions, size: contentSize)
-                                            .frame(width: contentSize.width, height: contentSize.height)
+                                        EraseInterceptorView(handle: annotationHandle, options: eraseOptions, size: canvasSize)
+                                            .frame(width: canvasSize.width, height: canvasSize.height)
                                     }
                                     // v2.4.0：阅读态也展示墨迹和覆盖层，不只在编辑页出现
                                     if !isAnnotating && overrides.hasAnnotation(card.id) {
                                         InkDisplayView(cardId: card.id, store: overrides,
-                                                       width: contentSize.width, reloadToken: reloadToken)
-                                            .frame(width: contentSize.width, height: contentSize.height)
+                                                       width: canvasSize.width, reloadToken: reloadToken)
+                                            .frame(width: canvasSize.width, height: canvasSize.height)
                                         AnnotationOverlayView(state: overlayState, interactive: false)
                                     }
                                 }
@@ -530,6 +534,9 @@ struct TiyuCardPagerView: View {
                         PrevNextBar(index: index, total: cards.count,
                                     onPrev: { goTo(index - 1) }, onNext: { goTo(index + 1) })
                             .disabled(isEditing)
+                        // 临时诊断：显示 contentSize 实测值（确认后拆掉）
+                        Text("DBG size \(Int(contentSize.width))x\(Int(contentSize.height)) off \(Int(scrollMinY))")
+                            .font(.system(size: 11)).foregroundColor(.red)
                         if isEditing {
                             editSegmentBar
                         }
@@ -568,30 +575,31 @@ struct TiyuCardPagerView: View {
                         // 之前两版修法都没打中真凶（drawingPolicy / ScrollView 配置器）：
                         // 用户画的时候卡片也不滚动，说明触摸根本没到画布，也不是滚动视图在抢。
                         .overlay(alignment: .topLeading) {
-                            if contentSize.width > 0 && (isAnnotating || overrides.hasAnnotation(card.id)) {
+                            if isAnnotating || overrides.hasAnnotation(card.id) {
+                                let canvasSize = contentSize.width > 0 ? contentSize : geo.size
                                 ZStack(alignment: .topLeading) {
                                     if isAnnotating {
                                         PencilCanvasView(cardId: card.id, store: overrides,
                                                          settings: annotationSettings, overlayState: overlayState,
-                                                         reloadToken: reloadToken, width: contentSize.width,
+                                                         reloadToken: reloadToken, width: canvasSize.width,
                                                          handle: annotationHandle)
-                                            .frame(width: contentSize.width, height: contentSize.height)
+                                            .frame(width: canvasSize.width, height: canvasSize.height)
                                             .border(Color.red, width: 3)
                                         AnnotationOverlayView(state: overlayState, interactive: true)
                                     }
                                     if isAnnotating && (overlayState.creation != .none || isDashedStrokeMode) {
-                                        OverlayCreationView(state: overlayState, settings: annotationSettings, size: contentSize)
-                                            .frame(width: contentSize.width, height: contentSize.height)
+                                        OverlayCreationView(state: overlayState, settings: annotationSettings, size: canvasSize)
+                                            .frame(width: canvasSize.width, height: canvasSize.height)
                                     }
                                     if isAnnotating && isCustomErase {
-                                        EraseInterceptorView(handle: annotationHandle, options: eraseOptions, size: contentSize)
-                                            .frame(width: contentSize.width, height: contentSize.height)
+                                        EraseInterceptorView(handle: annotationHandle, options: eraseOptions, size: canvasSize)
+                                            .frame(width: canvasSize.width, height: canvasSize.height)
                                     }
                                     // v2.4.0：阅读态也展示墨迹和覆盖层，不只在编辑页出现
                                     if !isAnnotating && overrides.hasAnnotation(card.id) {
                                         InkDisplayView(cardId: card.id, store: overrides,
-                                                       width: contentSize.width, reloadToken: reloadToken)
-                                            .frame(width: contentSize.width, height: contentSize.height)
+                                                       width: canvasSize.width, reloadToken: reloadToken)
+                                            .frame(width: canvasSize.width, height: canvasSize.height)
                                         AnnotationOverlayView(state: overlayState, interactive: false)
                                     }
                                 }
