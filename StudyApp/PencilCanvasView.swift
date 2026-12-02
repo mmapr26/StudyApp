@@ -25,11 +25,11 @@ import UIKit
 //
 // v2.4.1 修复（用户 2026-12-02 视频报障：装了 2.4.0 还是不能写；点工具弹出的设置面板
 // 跑到页面上方且被顶边裁掉；字体/工具像素调到最高）：
-//   ① 不能写：真凶不是 drawingPolicy（.anyInput 早就对了），是画布外面那层 ScrollView——
-//      UIScrollView 默认 delaysContentTouches=true，会把落笔扣住等它自己先判是不是滚动，
-//      笔一动就被判成滚动、触摸直接取消，画布永远收不到笔画。修法：标注时让外层滚动视图
-//      delaysContentTouches=false + pan 最少 2 指（单指/单笔写字，双指滚动），
-//      见 AnnotationScrollConfigurator。之前 v2.3.0/v2.3.1 都没修到点子上。
+//   ① 不能写：真凶不是 drawingPolicy（.anyInput 早就对了），当时以为是画布外面那层
+//      ScrollView 扣触摸（delaysContentTouches + pan 抢触摸），修法是配置器改外层滚动视图。
+//      但用户视频证伪了这个说法：他画的时候卡片也不滚动——触摸既没到画布，也没被滚动视图抢走。
+//      v2.4.3 根治：画布不再嵌在 ScrollView 里，改成盖在滚动视图上面的独立层（见 CardPager），
+//      触摸不再经过滚动视图；配置器已删。
 //   ② 设置面板被顶边裁：.popover 挂在用 .position() 挪过位置的工具条上，UIKit 锚点取的是
 //      工具条的布局帧（在容器左上角），不是渲染位置，所以面板跑到页面上方被裁。修法：不用
 //      系统 popover，改自定义悬浮面板，按工具条当前停靠边贴着工具条放（下边停靠就放上方，
@@ -37,62 +37,6 @@ import UIKit
 //   ③ 字体/工具像素最高：App 字号切到“特大”（1.25×，App 内最大档，一次性迁移，之后用户
 //      在“我的 → 显示与布局”里仍可自由改）；工具条图标放大一档（工具 17→21pt、色点 26→30、
 //      按钮 36→44、条厚 52→60）。
-
-/// 标注时外层 ScrollView 的触摸配置：单指/单笔写字，双指滚动。
-///
-/// PKCanvasView 嵌在 SwiftUI ScrollView 里时，外层 UIScrollView 默认会把触摸扣住
-///（delaysContentTouches=true，等它自己先判是不是滚动），笔一动就被判成滚动、触摸取消，
-/// 画布永远收不到笔画——这就是 v2.3.0 起“落笔不出墨”的真凶（drawingPolicy 早就是对的）。
-/// 做法：沿视图层级往上找到外层 UIScrollView，标注时 delaysContentTouches=false +
-/// panGestureRecognizer.minimumNumberOfTouches=2；退出标注时原样恢复。
-/// 挂在卡片内容里（active=isAnnotating），updateUIView 里开关，退出即恢复，不留副作用。
-struct AnnotationScrollConfigurator: UIViewRepresentable {
-    var active: Bool
-
-    func makeUIView(context: Context) -> ConfigView { ConfigView() }
-
-    func updateUIView(_ uiView: ConfigView, context: Context) {
-        if active { uiView.apply() } else { uiView.restore() }
-    }
-
-    final class ConfigView: UIView {
-        private weak var scrollView: UIScrollView?
-        private var origMinTouches = 1
-        private var origDelays = true
-
-        /// 沿父视图往上找第一层 UIScrollView（配置器挂在卡片内容里，不经过画布，
-        /// 所以找到的必然是外层滚动视图，不是 PKCanvasView 自己）。
-        private func findScrollView() -> UIScrollView? {
-            var v: UIView? = self
-            while let s = v?.superview {
-                if let sv = s as? UIScrollView { return sv }
-                v = s
-            }
-            return nil
-        }
-
-        func apply() {
-            guard let sv = findScrollView() else { return }
-            if scrollView == nil {
-                scrollView = sv
-                origMinTouches = sv.panGestureRecognizer.minimumNumberOfTouches
-                origDelays = sv.delaysContentTouches
-            }
-            sv.panGestureRecognizer.minimumNumberOfTouches = 2
-            sv.delaysContentTouches = false
-        }
-
-        func restore() {
-            guard let sv = scrollView else { return }
-            sv.panGestureRecognizer.minimumNumberOfTouches = origMinTouches
-            sv.delaysContentTouches = origDelays
-            scrollView = nil
-        }
-
-        /// 兜底：视图被销毁时也恢复（正常路径是 updateUIView(active: false) 时恢复）
-        deinit { restore() }
-    }
-}
 
 /// 标注工具（6 个；PencilKit 没有 PKRulerTool 这个类，尺子只能在系统 PKToolPicker 里出现，
 /// 自定义工具条做不了，所以按照片的竖排条只做到 6 个工具）
@@ -357,6 +301,10 @@ final class PencilCanvasHandle: ObservableObject {
     /// 墨迹层最近一次改动时间（跨层撤销排序用）
     var inkLastChange: Date = .distantPast
 
+    /// 当前笔画数（v2.4.3：UI 测试钩子，确认落笔真的出了墨；只在 refresh() 时更新，
+    /// 绝不在落笔中途碰 SwiftUI 状态，见文件头 v2.3.1）
+    var strokeCount: Int = 0
+
     func flush() { onFlush?() }
     func clearPage() { onClearPage?() }
     func beginCustomErase() { onBeginCustomErase?() }
@@ -366,7 +314,10 @@ final class PencilCanvasHandle: ObservableObject {
     func undo() { canvas?.undoManager?.undo(); refresh() }
     func redo() { canvas?.undoManager?.redo(); refresh() }
     /// 只在收笔 / 点撤销重做后刷新按钮状态，绝不在落笔中途调用（见文件头 v2.3.1）
-    func refresh() { objectWillChange.send() }
+    func refresh() {
+        strokeCount = canvas?.drawing.strokes.count ?? 0
+        objectWillChange.send()
+    }
     var canUndo: Bool { canvas?.undoManager?.canUndo ?? false }
     var canRedo: Bool { canvas?.undoManager?.canRedo ?? false }
 
@@ -970,18 +921,21 @@ struct AnnotationToolbarView: View {
     @AppStorage("annotation.toolbarEdge") private var edgeRaw: String = ToolbarEdge.trailing.rawValue
     @AppStorage("annotation.toolbarAlong") private var along: Double = 0.5
     @GestureState private var dragOffset: CGSize = .zero
+    /// 拖动起点中心（v2.4.3：拖动时位置 = 起点 + 手指位移，不再用 center + dragOffset；
+    /// 旧写法拖动中途 center 会因 edge/along 变化而跳变，位置也不夹取，拖出屏外就“消失”了）
+    @State private var dragStartCenter: CGPoint?
     @State private var settingsTool: AnnotationTool?
     @State private var showInsertMenu = false
     @State private var showMoreMenu = false
 
-    private static let thickness: CGFloat = 60
+    private static let thickness: CGFloat = 48
 
     private var edge: ToolbarEdge { ToolbarEdge(rawValue: edgeRaw) ?? .trailing }
     private var isVertical: Bool { edge == .leading || edge == .trailing }
 
-    /// 6 工具 + 6 色 + 撤销重做 + 插入 + 更多 ≈ 860（v2.4.1 按钮 36→44，680 会夹断），窄屏时缩到容器内
+    /// 6 工具 + 6 色 + 撤销重做 + 插入 + 更多 ≈ 700（v2.4.3 按钮 44→36 收小；把手占一点），窄屏时缩到容器内
     private var length: CGFloat {
-        max(200, min(860, (isVertical ? containerSize.height : containerSize.width) - 16))
+        max(200, min(720, (isVertical ? containerSize.height : containerSize.width) - 16))
     }
 
     private var center: CGPoint {
@@ -1002,6 +956,48 @@ struct AnnotationToolbarView: View {
         }
     }
 
+    /// 拖动中显示的中心（v2.4.3）：起点 + 手指位移，先夹到屏内（拖出屏外就“消失”的 bug 在此根治），
+    /// 离边 48pt 内吸附到边上；不拖时就是停靠边算出来的 center
+    private var displayedCenter: CGPoint {
+        guard let start = dragStartCenter else { return center }
+        let p = CGPoint(x: start.x + dragOffset.width, y: start.y + dragOffset.height)
+        return snappedCenter(for: p) ?? clampedCenter(p)
+    }
+
+    /// 把中心夹到容器内（工具条半宽/半厚留边），保证任何时候都在屏内、不会消失
+    private func clampedCenter(_ p: CGPoint) -> CGPoint {
+        let w = containerSize.width, h = containerSize.height
+        let m: CGFloat = Self.thickness / 2 + 8
+        let halfL = length / 2
+        if isVertical {
+            return CGPoint(x: min(max(p.x, m), w - m),
+                           y: min(max(p.y, halfL), h - halfL))
+        }
+        return CGPoint(x: min(max(p.x, halfL), w - halfL),
+                       y: min(max(p.y, m), h - m))
+    }
+
+    /// 离边 48pt 内吸附到边上（v2.4.3：移动碰到边框时边框会吸附）；离边远返回 nil，不吸附
+    private func snappedCenter(for p: CGPoint) -> CGPoint? {
+        let w = containerSize.width, h = containerSize.height
+        let t: CGFloat = 48
+        let m: CGFloat = Self.thickness / 2 + 8
+        let halfL = length / 2
+        if p.x < t {
+            return CGPoint(x: m, y: min(max(p.y, halfL), h - halfL))
+        }
+        if p.x > w - t {
+            return CGPoint(x: w - m, y: min(max(p.y, halfL), h - halfL))
+        }
+        if p.y < t {
+            return CGPoint(x: min(max(p.x, halfL), w - halfL), y: m)
+        }
+        if p.y > h - t {
+            return CGPoint(x: min(max(p.x, halfL), w - halfL), y: h - m)
+        }
+        return nil
+    }
+
     var body: some View {
         ZStack {
             // 面板开着时：点外面空白处关面板。这层只在面板打开时挂，平时不挡画布。
@@ -1012,6 +1008,11 @@ struct AnnotationToolbarView: View {
                 panelView
                     .position(panelCenter)
             }
+            // 测试钩子：UI 测试读笔画数，确认落笔真的出了墨（平时看不见）
+            Text("\(handle.strokeCount)")
+                .font(.system(size: 1))
+                .opacity(0)
+                .accessibilityIdentifier("annotation.strokeCount")
             Group {
                 if isVertical {
                     VStack(spacing: 4) { toolbarContent }
@@ -1023,19 +1024,25 @@ struct AnnotationToolbarView: View {
             .frame(width: isVertical ? Self.thickness : length,
                    height: isVertical ? length : Self.thickness)
             .background(AppTheme.cardBackground)
-            .cornerRadius(30)
+            .cornerRadius(24)
             .shadow(color: .black.opacity(0.15), radius: 8, x: 0, y: 2)
-            .position(CGPoint(x: center.x + dragOffset.width, y: center.y + dragOffset.height))
+            .position(displayedCenter)
             .gesture(
                 DragGesture()
                     .onChanged { _ in
-                        // 拖工具条换边时先把面板关了，免得面板留在原地
+                        // 第一次变化时记下拖动起点中心；拖工具条换边时先把面板关了，免得面板留在原地
+                        if dragStartCenter == nil { dragStartCenter = center }
                         if panelOpen { closePanels() }
                     }
                     .updating($dragOffset) { value, state, _ in state = value.translation }
                     .onEnded { value in
-                        snap(to: CGPoint(x: center.x + value.translation.width,
-                                         y: center.y + value.translation.height))
+                        // 用 onEnded 自带的最终位移（不依赖 dragOffset：GestureState 在手势结束时复位，
+                        // 时序不保证，用它算最终位置可能读到 0、工具条弹回原位）
+                        let start = dragStartCenter ?? center
+                        let p = CGPoint(x: start.x + value.translation.width,
+                                        y: start.y + value.translation.height)
+                        snap(to: snappedCenter(for: p) ?? clampedCenter(p))
+                        dragStartCenter = nil
                     }
             )
         }
@@ -1130,6 +1137,10 @@ struct AnnotationToolbarView: View {
 
     @ViewBuilder
     private var toolbarContent: some View {
+        // 拖动把手（v2.4.3：工具条可以拖动换边，给个把手让人一眼看出能拖；UI 提升的一部分）
+        Capsule()
+            .fill(Color.secondary.opacity(0.5))
+            .frame(width: isVertical ? 20 : 4, height: isVertical ? 4 : 20)
         ForEach(settings.visibleTools) { t in
             toolButton(t)
         }
@@ -1143,18 +1154,18 @@ struct AnnotationToolbarView: View {
         Divider()
         Button(action: { handle.undoCombined() }) {
             Image(systemName: "arrow.uturn.backward")
-                .appFont(18, .semibold)
+                .appFont(16, .semibold)
                 .foregroundColor(handle.canUndoCombined ? .primary : AppTheme.secondaryText)
-                .frame(width: 44, height: 44)
+                .frame(width: 36, height: 36)
         }
         .buttonStyle(.plain)
         .disabled(!handle.canUndoCombined)
         .opacity(handle.canUndoCombined ? 1 : 0.35)
         Button(action: { handle.redoCombined() }) {
             Image(systemName: "arrow.uturn.forward")
-                .appFont(18, .semibold)
+                .appFont(16, .semibold)
                 .foregroundColor(handle.canRedoCombined ? .primary : AppTheme.secondaryText)
-                .frame(width: 44, height: 44)
+                .frame(width: 36, height: 36)
         }
         .buttonStyle(.plain)
         .disabled(!handle.canRedoCombined)
@@ -1162,17 +1173,17 @@ struct AnnotationToolbarView: View {
         Divider()
         Button(action: { showInsertMenu = true }) {
             Image(systemName: "plus")
-                .appFont(21, .semibold)
+                .appFont(16, .semibold)
                 .foregroundColor(.primary)
-                .frame(width: 44, height: 44)
+                .frame(width: 36, height: 36)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("插入")
         Button(action: { showMoreMenu = true }) {
             Image(systemName: "ellipsis")
-                .appFont(21, .semibold)
+                .appFont(16, .semibold)
                 .foregroundColor(.primary)
-                .frame(width: 44, height: 44)
+                .frame(width: 36, height: 36)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("更多")
@@ -1191,13 +1202,13 @@ struct AnnotationToolbarView: View {
                     AngularGradient(gradient: Gradient(colors: [.red, .yellow, .green, .blue, .purple, .red]),
                                     center: .center)
                 )
-                .frame(width: 30, height: 30)
+                .frame(width: 24, height: 24)
                 .overlay(
                     Circle()
                         .stroke(AppTheme.blue, lineWidth: 2)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 30, height: 30)
                 )
-                .frame(width: 44, height: 44)
+                .frame(width: 36, height: 36)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("自定义颜色")
@@ -1213,9 +1224,9 @@ struct AnnotationToolbarView: View {
             }
         }) {
             Image(systemName: t.systemImage)
-                .appFont(21, .semibold)
+                .appFont(18, .semibold)
                 .foregroundColor(settings.currentTool == t ? .white : .primary)
-                .frame(width: 44, height: 44)
+                .frame(width: 36, height: 36)
                 .background(Circle().fill(settings.currentTool == t ? AppTheme.blue : Color.clear))
         }
         .buttonStyle(.plain)
@@ -1236,13 +1247,13 @@ struct AnnotationToolbarView: View {
         }) {
             Circle()
                 .fill(c.color)
-                .frame(width: 30, height: 30)
+                .frame(width: 24, height: 24)
                 .overlay(
                     Circle()
                         .stroke(selected ? AppTheme.blue : Color.clear, lineWidth: 2)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 30, height: 30)
                 )
-                .frame(width: 44, height: 44)
+                .frame(width: 36, height: 36)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(c.id)

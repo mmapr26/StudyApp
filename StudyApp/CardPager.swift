@@ -21,6 +21,13 @@ private struct ContentSizeKey: PreferenceKey {
     static func reduce(value: inout CGSize, nextValue: () -> CGSize) { value = nextValue() }
 }
 
+/// 详情内容的滚动偏移（v2.4.3：画布盖在 ScrollView 上面当独立层，偏移同步给它，墨迹始终对齐正文；
+/// 未滚动时为 0，往下滚多少就为负多少）
+private struct ScrollOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
 // MARK: - 上一张 / 下一张栏
 
 struct PrevNextBar: View {
@@ -72,6 +79,7 @@ struct BeisongCardPagerView: View {
     @State private var draft: [String: String] = [:]
     @State private var showOriginalSheet = false
     @State private var contentSize: CGSize = .zero
+    @State private var scrollMinY: CGFloat = 0
     @StateObject private var annotationHandle = PencilCanvasHandle()
     @StateObject private var annotationSettings = AnnotationSettingsStore()
     @StateObject private var overlayState = AnnotationOverlayState()
@@ -137,22 +145,40 @@ struct BeisongCardPagerView: View {
                             if isEditing && editSegment == 0 {
                                 CardTextEditForm(fields: editFields, draft: $draft)
                             } else {
-                                ZStack(alignment: .topLeading) {
-                                    // v2.4.1：标注时外层 ScrollView 别扣触摸——单指/单笔写字、双指滚动；
-                                    // 不标注时原样恢复（active=false 时 restore）
-                                    AnnotationScrollConfigurator(active: isAnnotating)
-                                        .frame(width: 1, height: 1)
-                                    VStack(alignment: .leading, spacing: 16) {
-                                        header
-                                        answerBody
+                                VStack(alignment: .leading, spacing: 16) {
+                                    header
+                                    answerBody
+                                }
+                                .padding(16)
+                                .background(
+                                    GeometryReader { g in
+                                        Color.clear
+                                            .preference(key: ContentSizeKey.self, value: g.size)
+                                            .preference(key: ScrollOffsetKey.self, value: g.frame(in: .named("cardScroll")).minY)
                                     }
-                                    .padding(16)
-                                    .background(
-                                        GeometryReader { g in
-                                            Color.clear.preference(key: ContentSizeKey.self, value: g.size)
-                                        }
-                                    )
-                                    if isAnnotating && contentSize.width > 0 {
+                                )
+                            }
+                        }
+                        .coordinateSpace(name: "cardScroll")
+                        .id(index)
+                        .transition(.asymmetric(insertion: .move(edge: slideEdge).combined(with: .opacity),
+                                                removal: .opacity))
+                        .animation(.easeOut(duration: 0.22), value: index)
+                        .offset(x: dragOffset)
+                        .simultaneousGesture(drag, including: isEditing ? .none : .all)
+                        .background(AppTheme.pageBackground)
+                        .onPreferenceChange(ContentSizeKey.self) { contentSize = $0 }
+                        .onPreferenceChange(ScrollOffsetKey.self) { scrollMinY = $0 }
+                        // v2.4.3：画布不再嵌在 ScrollView 里——它以 .overlay 盖在滚动视图上面当独立层，
+                        // 触摸不再经过滚动视图；滚动偏移同步给它，墨迹始终对齐正文。
+                        // 必须用 .overlay 而不是再包一层 ZStack：ZStack 会按最矮的孩子定高，
+                        // 画布（内容同高）会把整页撑到 1500pt、滚动视图就不滚动了；.overlay 不参与父视图定高。
+                        // 之前两版修法都没打中真凶（drawingPolicy / ScrollView 配置器）：
+                        // 用户画的时候卡片也不滚动，说明触摸根本没到画布，也不是滚动视图在抢。
+                        .overlay(alignment: .topLeading) {
+                            if contentSize.width > 0 && (isAnnotating || overrides.hasAnnotation(card.id)) {
+                                ZStack(alignment: .topLeading) {
+                                    if isAnnotating {
                                         PencilCanvasView(cardId: card.id, store: overrides,
                                                          settings: annotationSettings, overlayState: overlayState,
                                                          reloadToken: reloadToken, width: contentSize.width,
@@ -163,16 +189,16 @@ struct BeisongCardPagerView: View {
                                                               interactive: true)
                                             .frame(width: contentSize.width, height: contentSize.height)
                                     }
-                                    if isAnnotating && (overlayState.creation != .none || isDashedStrokeMode) && contentSize.width > 0 {
+                                    if isAnnotating && (overlayState.creation != .none || isDashedStrokeMode) {
                                         OverlayCreationView(state: overlayState, settings: annotationSettings, size: contentSize)
                                             .frame(width: contentSize.width, height: contentSize.height)
                                     }
-                                    if isAnnotating && isCustomErase && contentSize.width > 0 {
+                                    if isAnnotating && isCustomErase {
                                         EraseInterceptorView(handle: annotationHandle, options: eraseOptions, size: contentSize)
                                             .frame(width: contentSize.width, height: contentSize.height)
                                     }
                                     // v2.4.0：阅读态也展示墨迹和覆盖层，不只在编辑页出现
-                                    if !isAnnotating && contentSize.width > 0 && overrides.hasAnnotation(card.id) {
+                                    if !isAnnotating && overrides.hasAnnotation(card.id) {
                                         InkDisplayView(cardId: card.id, store: overrides,
                                                        width: contentSize.width, reloadToken: reloadToken)
                                             .frame(width: contentSize.width, height: contentSize.height)
@@ -182,16 +208,12 @@ struct BeisongCardPagerView: View {
                                             .frame(width: contentSize.width, height: contentSize.height)
                                     }
                                 }
+                                // x 方向不用再偏：overlay 跟着 ScrollView 自身的 .offset(x: dragOffset) 一起走；
+                                // y 方向按滚动偏移同步，墨迹对齐正文
+                                .offset(y: scrollMinY)
                             }
                         }
-                        .id(index)
-                        .transition(.asymmetric(insertion: .move(edge: slideEdge).combined(with: .opacity),
-                                                removal: .opacity))
-                        .animation(.easeOut(duration: 0.22), value: index)
-                        .offset(x: dragOffset)
-                        .simultaneousGesture(drag, including: isEditing ? .none : .all)
-                        .background(AppTheme.pageBackground)
-                        .onPreferenceChange(ContentSizeKey.self) { contentSize = $0 }
+                        .clipped()
                     }
                     .background(AppTheme.pageBackground)
                     if isAnnotating {
@@ -436,6 +458,7 @@ struct TiyuCardPagerView: View {
     @State private var draft: [String: String] = [:]
     @State private var showOriginalSheet = false
     @State private var contentSize: CGSize = .zero
+    @State private var scrollMinY: CGFloat = 0
     @StateObject private var annotationHandle = PencilCanvasHandle()
     @StateObject private var annotationSettings = AnnotationSettingsStore()
     @StateObject private var overlayState = AnnotationOverlayState()
@@ -519,22 +542,40 @@ struct TiyuCardPagerView: View {
                             if isEditing && editSegment == 0 {
                                 CardTextEditForm(fields: editFields, draft: $draft)
                             } else {
-                                ZStack(alignment: .topLeading) {
-                                    // v2.4.1：标注时外层 ScrollView 别扣触摸——单指/单笔写字、双指滚动；
-                                    // 不标注时原样恢复（active=false 时 restore）
-                                    AnnotationScrollConfigurator(active: isAnnotating)
-                                        .frame(width: 1, height: 1)
-                                    VStack(alignment: .leading, spacing: 16) {
-                                        header
-                                        answerBody
+                                VStack(alignment: .leading, spacing: 16) {
+                                    header
+                                    answerBody
+                                }
+                                .padding(16)
+                                .background(
+                                    GeometryReader { g in
+                                        Color.clear
+                                            .preference(key: ContentSizeKey.self, value: g.size)
+                                            .preference(key: ScrollOffsetKey.self, value: g.frame(in: .named("cardScroll")).minY)
                                     }
-                                    .padding(16)
-                                    .background(
-                                        GeometryReader { g in
-                                            Color.clear.preference(key: ContentSizeKey.self, value: g.size)
-                                        }
-                                    )
-                                    if isAnnotating && contentSize.width > 0 {
+                                )
+                            }
+                        }
+                        .coordinateSpace(name: "cardScroll")
+                        .id(index)
+                        .transition(.asymmetric(insertion: .move(edge: slideEdge).combined(with: .opacity),
+                                                removal: .opacity))
+                        .animation(.easeOut(duration: 0.22), value: index)
+                        .offset(x: dragOffset)
+                        .simultaneousGesture(drag, including: isEditing ? .none : .all)
+                        .background(AppTheme.pageBackground)
+                        .onPreferenceChange(ContentSizeKey.self) { contentSize = $0 }
+                        .onPreferenceChange(ScrollOffsetKey.self) { scrollMinY = $0 }
+                        // v2.4.3：画布不再嵌在 ScrollView 里——它以 .overlay 盖在滚动视图上面当独立层，
+                        // 触摸不再经过滚动视图；滚动偏移同步给它，墨迹始终对齐正文。
+                        // 必须用 .overlay 而不是再包一层 ZStack：ZStack 会按最矮的孩子定高，
+                        // 画布（内容同高）会把整页撑到 1500pt、滚动视图就不滚动了；.overlay 不参与父视图定高。
+                        // 之前两版修法都没打中真凶（drawingPolicy / ScrollView 配置器）：
+                        // 用户画的时候卡片也不滚动，说明触摸根本没到画布，也不是滚动视图在抢。
+                        .overlay(alignment: .topLeading) {
+                            if contentSize.width > 0 && (isAnnotating || overrides.hasAnnotation(card.id)) {
+                                ZStack(alignment: .topLeading) {
+                                    if isAnnotating {
                                         PencilCanvasView(cardId: card.id, store: overrides,
                                                          settings: annotationSettings, overlayState: overlayState,
                                                          reloadToken: reloadToken, width: contentSize.width,
@@ -545,16 +586,16 @@ struct TiyuCardPagerView: View {
                                                               interactive: true)
                                             .frame(width: contentSize.width, height: contentSize.height)
                                     }
-                                    if isAnnotating && (overlayState.creation != .none || isDashedStrokeMode) && contentSize.width > 0 {
+                                    if isAnnotating && (overlayState.creation != .none || isDashedStrokeMode) {
                                         OverlayCreationView(state: overlayState, settings: annotationSettings, size: contentSize)
                                             .frame(width: contentSize.width, height: contentSize.height)
                                     }
-                                    if isAnnotating && isCustomErase && contentSize.width > 0 {
+                                    if isAnnotating && isCustomErase {
                                         EraseInterceptorView(handle: annotationHandle, options: eraseOptions, size: contentSize)
                                             .frame(width: contentSize.width, height: contentSize.height)
                                     }
                                     // v2.4.0：阅读态也展示墨迹和覆盖层，不只在编辑页出现
-                                    if !isAnnotating && contentSize.width > 0 && overrides.hasAnnotation(card.id) {
+                                    if !isAnnotating && overrides.hasAnnotation(card.id) {
                                         InkDisplayView(cardId: card.id, store: overrides,
                                                        width: contentSize.width, reloadToken: reloadToken)
                                             .frame(width: contentSize.width, height: contentSize.height)
@@ -564,16 +605,12 @@ struct TiyuCardPagerView: View {
                                             .frame(width: contentSize.width, height: contentSize.height)
                                     }
                                 }
+                                // x 方向不用再偏：overlay 跟着 ScrollView 自身的 .offset(x: dragOffset) 一起走；
+                                // y 方向按滚动偏移同步，墨迹对齐正文
+                                .offset(y: scrollMinY)
                             }
                         }
-                        .id(index)
-                        .transition(.asymmetric(insertion: .move(edge: slideEdge).combined(with: .opacity),
-                                                removal: .opacity))
-                        .animation(.easeOut(duration: 0.22), value: index)
-                        .offset(x: dragOffset)
-                        .simultaneousGesture(drag, including: isEditing ? .none : .all)
-                        .background(AppTheme.pageBackground)
-                        .onPreferenceChange(ContentSizeKey.self) { contentSize = $0 }
+                        .clipped()
                     }
                     .background(AppTheme.pageBackground)
                     if isAnnotating {

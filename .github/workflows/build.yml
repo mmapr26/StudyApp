@@ -21,7 +21,54 @@ on:
   workflow_dispatch:
 
 jobs:
+  # v2.4.3 起：每次 push 先在云端 iPad 模拟器里真点真画（UI 测试），过了才编译发版；
+  # 之前三版“写不上”都是发到用户手里才发现——以后这类问题在发版前就拦住。
+  # 标注只在 iPad 上，所以测试必须跑在 iPad 模拟器上。
+  uitest:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 找一台 iPad 模拟器
+        id: sim
+        run: |
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)
+          for runtime, devs in d['devices'].items():
+              for dev in devs:
+                  ok = dev.get('isAvailable') is True or dev.get('availability') == '(available)'
+                  if ok and 'iPad' in dev['name']:
+                      print(dev['name']); raise SystemExit
+          ")
+          if [ -z "$DEVICE" ]; then
+            echo "::error::没有可用的 iPad 模拟器（标注只在 iPad 上，测试跑不了）"
+            xcrun simctl list devices available | head -30
+            exit 1
+          fi
+          echo "device=$DEVICE" >> "$GITHUB_OUTPUT"
+          echo "用模拟器：$DEVICE"
+
+      - name: 跑 UI 测试（模拟器里真点真画：启动、落笔出墨、工具条拖动不消失）
+        run: |
+          xcodebuild test \
+            -project StudyApp.xcodeproj \
+            -scheme StudyApp \
+            -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.device }}" \
+            -only-testing:StudyAppUITests \
+            -resultBundlePath build/TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: 上传测试结果（截图在里面，失败时看）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uitest-results
+          path: build/TestResults.xcresult
+          retention-days: 7
+
   build:
+    needs: uitest
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
