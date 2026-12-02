@@ -62,6 +62,8 @@ final class CloudSyncStore: ObservableObject {
     private var beisongDocCache: [String: BeisongFirestoreDoc] = [:]
     private var tiyuDocCache: [String: TiyuFirestoreDoc] = [:]
     private var tiyuMetaCache: TiyuFirestoreMeta?
+    /// 由 ContentStore 注入：取 base 内容查章的 part（写回时定 docId 用）。
+    private var baseContentProvider: (() -> StudyContent?)?
 
     private var cancellables = Set<AnyCancellable>()
 
@@ -533,7 +535,6 @@ extension CloudSyncStore {
     // MARK: 内部：取章的 part（写回时定 docId 用）
 
     /// 由 ContentStore 注入的 base 内容查章的 part；拿不到时按章 id 猜（edu 缺省）。
-    private var baseContentProvider: (() -> StudyContent?)?
     func setBaseContentProvider(_ provider: @escaping () -> StudyContent?) {
         baseContentProvider = provider
     }

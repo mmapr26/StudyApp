@@ -19,7 +19,7 @@ struct BeisongData: Decodable {
     let chapters: [BeisongChapter]
 }
 
-struct BeisongPart: Decodable, Identifiable {
+struct BeisongPart: Codable, Identifiable {
     let id: String
     let name: String
     let subtitle: String
