@@ -78,6 +78,7 @@ enum CardDrag {
 // 按节内扁平序号算 from/to，调 cloudSync.moveBeisongCard（内部乐观更新 + 写 Firestore）。
 // 未登录时置 dragState.needsLogin（视图弹登录）；写失败置 errorMessage。
 
+@MainActor
 func commitBeisongMove(
     draggedId: String, targetId: String,
     chapter: BeisongChapter, cloudSync: CloudSyncStore, dragState: CardDragState
@@ -126,6 +127,7 @@ private func tiyuKindGroup(_ kind: String) -> String {
     }
 }
 
+@MainActor
 func commitTiyuMove(
     draggedId: String, targetId: String,
     subject: String, subchapter: String, cards: [TiyuCard],
