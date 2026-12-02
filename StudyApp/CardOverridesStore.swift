@@ -15,6 +15,7 @@ final class CardOverridesStore: ObservableObject {
 
     private let fileManager = FileManager.default
     private var inkCache: [String: PKDrawing] = [:]
+    private var overlayCache: [String: OverlayDocument] = [:]
 
     private var documentsURL: URL {
         fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -186,9 +187,85 @@ final class CardOverridesStore: ObservableObject {
     func deleteDrawing(cardId: String) {
         inkCache.removeValue(forKey: cardId)
         inkWidths.removeValue(forKey: cardId)
-        annotatedIds.remove(cardId)
+        if !hasOverlay(cardId) { annotatedIds.remove(cardId) }
         try? fileManager.removeItem(at: inkURL(cardId: cardId))
         save()
+    }
+
+    // MARK: 覆盖层（v2.4.0：文本框 / 形状 / 图片 / 虚线笔画）
+    //
+    // 存 Documents/annotations/<cardId>.overlay.json；图片另存 annotations/images/<uuid>.img
+    // （原数据原样存，UIImage(data:) 能认格式）。宽度变化时按比例缩放（与墨迹同款做法）。
+
+    private func overlayFileURL(cardId: String) -> URL {
+        annotationsURL.appendingPathComponent("\(cardId).overlay.json")
+    }
+
+    private var overlayImagesURL: URL { annotationsURL.appendingPathComponent("images") }
+
+    func hasOverlay(_ cardId: String) -> Bool {
+        if let doc = overlayCache[cardId], !doc.items.isEmpty { return true }
+        return fileManager.fileExists(atPath: overlayFileURL(cardId: cardId).path)
+    }
+
+    /// 卡片是否有墨迹或覆盖层（目录“已标注”标记、阅读态展示用）
+    func hasAnnotation(_ cardId: String) -> Bool {
+        hasInk(cardId) || hasOverlay(cardId)
+    }
+
+    func loadOverlay(cardId: String, width: CGFloat) -> OverlayDocument? {
+        let doc: OverlayDocument
+        if let cached = overlayCache[cardId] {
+            doc = cached
+        } else {
+            guard let data = try? Data(contentsOf: overlayFileURL(cardId: cardId)),
+                  let decoded = try? JSONDecoder().decode(OverlayDocument.self, from: data) else { return nil }
+            overlayCache[cardId] = decoded
+            doc = decoded
+        }
+        guard width > 0, doc.width > 0, abs(doc.width - width) > 0.5 else { return doc }
+        return doc.scaled(to: width)
+    }
+
+    func saveOverlay(_ doc: OverlayDocument, cardId: String, width: CGFloat) {
+        if doc.items.isEmpty {
+            deleteOverlay(cardId: cardId)
+            return
+        }
+        try? fileManager.createDirectory(at: annotationsURL, withIntermediateDirectories: true)
+        var toSave = doc
+        toSave.width = width
+        guard let data = try? JSONEncoder().encode(toSave) else { return }
+        try? data.write(to: overlayFileURL(cardId: cardId), options: .atomic)
+        overlayCache[cardId] = toSave
+        annotatedIds.insert(cardId)
+        save()
+    }
+
+    func deleteOverlay(cardId: String) {
+        overlayCache.removeValue(forKey: cardId)
+        try? fileManager.removeItem(at: overlayFileURL(cardId: cardId))
+        if !hasInk(cardId) { annotatedIds.remove(cardId) }
+        save()
+    }
+
+    /// 存一张贴纸图，返回文件名
+    func saveOverlayImage(_ data: Data) -> String? {
+        try? fileManager.createDirectory(at: overlayImagesURL, withIntermediateDirectories: true)
+        let name = UUID().uuidString + ".img"
+        let url = overlayImagesURL.appendingPathComponent(name)
+        do {
+            try data.write(to: url, options: .atomic)
+        } catch { return nil }
+        return name
+    }
+
+    func overlayImageURL(fileName: String) -> URL {
+        overlayImagesURL.appendingPathComponent(fileName)
+    }
+
+    func overlayImageData(fileName: String) -> Data? {
+        try? Data(contentsOf: overlayImageURL(fileName: fileName))
     }
 
     // MARK: 清理
@@ -203,6 +280,7 @@ final class CardOverridesStore: ObservableObject {
         for id in orphanIds(knownIds: knownIds) {
             textOverrides.removeValue(forKey: id)
             deleteDrawing(cardId: id)
+            deleteOverlay(cardId: id)
         }
         save()
     }
@@ -212,6 +290,7 @@ final class CardOverridesStore: ObservableObject {
         textOverrides = [:]
         inkWidths = [:]
         inkCache = [:]
+        overlayCache = [:]
         annotatedIds = []
         try? fileManager.removeItem(at: annotationsURL)
         try? fileManager.removeItem(at: overridesURL)
@@ -234,7 +313,10 @@ final class CardOverridesStore: ObservableObject {
 
     private func scanAnnotations() {
         guard let files = try? fileManager.contentsOfDirectory(atPath: annotationsURL.path) else { return }
-        annotatedIds = Set(files.filter { $0.hasSuffix(".drawing") }
-            .map { ($0 as NSString).deletingPathExtension })
+        let drawingIds = files.filter { $0.hasSuffix(".drawing") }
+            .map { ($0 as NSString).deletingPathExtension }
+        let overlayIds = files.filter { $0.hasSuffix(".overlay.json") }
+            .map { ($0 as NSString).deletingPathExtension.replacingOccurrences(of: ".overlay", with: "") }
+        annotatedIds = Set(drawingIds).union(overlayIds)
     }
 }

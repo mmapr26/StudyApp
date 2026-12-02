@@ -1,12 +1,12 @@
 # 背诵助手 StudyApp
 
 教基背诵清单 + 学科体育复习，做进一个原生 iOS App 里。
-**v2.3.2：全原生 SwiftUI，不包网页**，零第三方依赖；最低 iOS 16.0； iPhone + iPad 通用。
+**v2.4.0：全原生 SwiftUI，不包网页**，零第三方依赖；最低 iOS 16.0； iPhone + iPad 通用。
 
 - **教基**：原生界面，4 部分 / 32 章 / 628 卡（总括 + 分层分点，易混 / 口诀，导图大纲，人物总表 200 位）
 - **学科体育**：原生界面，21 科 / 116 子章节 / 1830 卡（18考点 / 客观题 / 判断 / 问答）
 - **我的**：头像（相册选，存沙盒）、昵称、学习进度（本机勾选）、内容更新、工具入口、检查更新
-- **v2.3.2 目录细分**：教基目录章行可展开，挂它自己的板块子行（133 板块，名 + 条数 + 背过进度），点板块右侧章详情滚到该板块；体育目录学科行可展开挂小节子行，点小节直接进该小节卡片。展开态本机记忆，默认收起；iPad 侧栏与 iPhone 列表都做。
+- **v2.4.0 标注升级**：每支笔独立设置（粗细/浓度/颜色/线型/直线绘制/稳定性），点工具再点一下弹设置面板（GoodNotes 式），设置存本机；橡皮三档（笔画/精确/圈选）+ 仅擦荧光笔 + 擦除胶带 + 压感橡皮 + 清除整页；覆盖层（文本框/形状/图片/点线虚线笔画），可点选拖动改大小；标注后阅读态也展示墨迹和覆盖层，目录有“已标注”标记。稳定性与压感橡皮是近似版（系统没接口，iOS 27 才有）：稳定性收笔后平滑重建，压感橡皮自研像素擦、半径跟笔力走；自动取消选择 iOS 18 做不了（切工具或点空白处选区本来就没了）。
 - **v2.3.1 标注修复**：教基/体育详情页点「编辑」改文字（字段级本机覆盖，只存本机不写回网页，点「已编辑」看原文对比/恢复原文）；iPad 上点了编辑进「标注」段，在卡片上写涂，自定义竖排工具条（画笔/荧光笔/橡皮/套索/尺子/颜色/撤销重做），点了编辑后才出现，可拖到上下左右四边。v2.3.1 修了“落笔不出墨”：画布改 anyInput，Apple Pencil / 手指 / 第三方手写笔都能画（v2.3.0 的 pencilOnly 只认已配对的 Apple Pencil），并止住落笔中途重设工具打断笔画；标注模式下单指是画画，滚动用双指拖动或退出标注。自测功能已删除（真机上一直没用）。
 
 ## 内容同步（content.json）
@@ -66,8 +66,9 @@
 | `StudyApp/FiguresView.swift` | 人物总表：时间线 / 分类、人物详情、肖像 |
 | `StudyApp/CardViews.swift` | 共享小组件：星级、勾选、分点答案、易错点、肖像 |
 | `StudyApp/CardPager.swift` | 卡片详情翻页器（教基/体育/人物）+ v2.3.0 编辑入口 |
-| `StudyApp/CardOverridesStore.swift` | v2.3.0 文字覆盖 + Pencil 墨迹（本机覆盖层，Documents/overrides.json + annotations/） |
-| `StudyApp/PencilCanvasView.swift` | v2.3.0 Pencil 画布（PencilKit）+ 自定义竖排工具条 |
+| `StudyApp/CardOverridesStore.swift` | v2.3.0 文字覆盖 + Pencil 墨迹（本机覆盖层，Documents/overrides.json + annotations/）；v2.4.0 加覆盖层 JSON + 贴纸图 |
+| `StudyApp/PencilCanvasView.swift` | v2.3.0 Pencil 画布（PencilKit）+ 自定义竖排工具条；v2.4.0 每支笔独立设置 + 设置面板 + 直线/平滑/橡皮三档/自定义擦除 |
+| `StudyApp/AnnotationOverlay.swift` | v2.4.0 覆盖层（文本框/形状/图片/虚线笔画）+ 阅读态墨迹展示 + 插入/擦除拦截层 |
 | `StudyApp/CardEditSheet.swift` | v2.3.0 文字编辑表单 + 已编辑原文对比/恢复 |
 | `StudyApp/ProfileView.swift` | 我的页 |
 | `StudyApp/AvatarStore.swift` / `PhotoPicker.swift` | 头像存取、相册选图 |

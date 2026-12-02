@@ -536,6 +536,12 @@ struct TiyuCardRow: View {
                     }
                     Text(card.displayTitle)
                         .appFont(15, .semibold)
+                    if overrides.hasAnnotation(card.id) {
+                        Image(systemName: "pencil.circle.fill")
+                            .appFont(13)
+                            .foregroundColor(AppTheme.blue)
+                            .accessibilityLabel("已标注")
+                    }
                 }
                 Text(overrides.effectivePreviewText(card))
                     .appFont(13, .medium)

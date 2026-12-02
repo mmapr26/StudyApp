@@ -73,12 +73,32 @@ struct BeisongCardPagerView: View {
     @State private var showOriginalSheet = false
     @State private var contentSize: CGSize = .zero
     @StateObject private var annotationHandle = PencilCanvasHandle()
-    @State private var annotationTool: AnnotationTool = .pen
-    @State private var annotationColor: AnnotationColor = .black
+    @StateObject private var annotationSettings = AnnotationSettingsStore()
+    @StateObject private var overlayState = AnnotationOverlayState()
     @State private var reloadToken = 0
 
     private var isPad: Bool { DeviceInfo.isPad }
     private var isAnnotating: Bool { isEditing && editSegment == 1 && isPad }
+
+    /// 虚线/点线笔画：PencilKit 不支持，走覆盖层自绘（拦截层盖在画布上接手势）
+    private var isDashedStrokeMode: Bool {
+        isAnnotating && annotationSettings.currentTool.isInk
+            && annotationSettings.currentPen.lineStyle != .solid
+    }
+
+    /// 自定义擦除：仅擦荧光笔 / 压感橡皮 / 擦除胶带其一开时，拦截层接手势（系统橡皮做不了）
+    private var isCustomErase: Bool {
+        guard isAnnotating, annotationSettings.currentTool == .eraser else { return false }
+        let e = annotationSettings.settings.eraser
+        return e.mode != .lasso && (e.onlyHighlighter || e.pressureSensitive || e.erasesOverlay)
+    }
+
+    private var eraseOptions: EraseOptions {
+        let e = annotationSettings.settings.eraser
+        return EraseOptions(onlyHighlighter: e.onlyHighlighter, erasesOverlay: e.erasesOverlay,
+                            pressureSensitive: e.pressureSensitive, sensitivity: e.sensitivity,
+                            pixelMode: e.mode == .pixel)
+    }
     private var editFields: [EditableField] { beisongEditableFields(card, store: overrides) }
     private var overriddenRows: [(label: String, base: String, edited: String)] {
         editFields.compactMap { field in
@@ -130,9 +150,31 @@ struct BeisongCardPagerView: View {
                                     )
                                     if isAnnotating && contentSize.width > 0 {
                                         PencilCanvasView(cardId: card.id, store: overrides,
-                                                         tool: $annotationTool, color: $annotationColor,
+                                                         settings: annotationSettings, overlayState: overlayState,
                                                          reloadToken: reloadToken, width: contentSize.width,
                                                          handle: annotationHandle)
+                                            .frame(width: contentSize.width, height: contentSize.height)
+                                        AnnotationOverlayView(state: overlayState,
+                                                              width: contentSize.width, height: contentSize.height,
+                                                              interactive: true)
+                                            .frame(width: contentSize.width, height: contentSize.height)
+                                    }
+                                    if isAnnotating && (overlayState.creation != .none || isDashedStrokeMode) && contentSize.width > 0 {
+                                        OverlayCreationView(state: overlayState, settings: annotationSettings, size: contentSize)
+                                            .frame(width: contentSize.width, height: contentSize.height)
+                                    }
+                                    if isAnnotating && isCustomErase && contentSize.width > 0 {
+                                        EraseInterceptorView(handle: annotationHandle, options: eraseOptions, size: contentSize)
+                                            .frame(width: contentSize.width, height: contentSize.height)
+                                    }
+                                    // v2.4.0：阅读态也展示墨迹和覆盖层，不只在编辑页出现
+                                    if !isAnnotating && contentSize.width > 0 && overrides.hasAnnotation(card.id) {
+                                        InkDisplayView(cardId: card.id, store: overrides,
+                                                       width: contentSize.width, reloadToken: reloadToken)
+                                            .frame(width: contentSize.width, height: contentSize.height)
+                                        AnnotationOverlayView(state: overlayState,
+                                                              width: contentSize.width, height: contentSize.height,
+                                                              interactive: false)
                                             .frame(width: contentSize.width, height: contentSize.height)
                                     }
                                 }
@@ -149,7 +191,7 @@ struct BeisongCardPagerView: View {
                     }
                     .background(AppTheme.pageBackground)
                     if isAnnotating {
-                        AnnotationToolbarView(tool: $annotationTool, color: $annotationColor,
+                        AnnotationToolbarView(settings: annotationSettings, overlayState: overlayState,
                                               handle: annotationHandle, containerSize: geo.size)
                     }
                 }
@@ -180,14 +222,28 @@ struct BeisongCardPagerView: View {
                     }
                 }
             }
-            .onAppear { currentCardId = card.id }
+            .onAppear {
+                currentCardId = card.id
+                annotationHandle.overlayState = overlayState
+                overlayState.load(cardId: card.id, width: contentSize.width, store: overrides)
+            }
             .onChange(of: index) { _ in
                 resetForNewCard()
                 currentCardId = card.id
+                overlayState.load(cardId: card.id, width: contentSize.width, store: overrides)
+            }
+            .onChange(of: contentSize) { _ in
+                // 旋转改宽度：覆盖层按比例缩放（墨迹由画布 sync 自己缩放）
+                overlayState.load(cardId: card.id, width: contentSize.width, store: overrides)
             }
             .onChange(of: editSegment) { _ in
                 // 离开标注段先落盘（画布随即销毁，防抖保存来不及）
-                if editSegment != 1 { annotationHandle.flush() }
+                if editSegment != 1 {
+                    annotationHandle.flush()
+                    overlayState.flush()
+                } else {
+                    overlayState.load(cardId: card.id, width: contentSize.width, store: overrides)
+                }
             }
             .sheet(isPresented: $showOriginalSheet) {
                 EditedOriginalSheet(rows: overriddenRows) {
@@ -318,6 +374,7 @@ struct BeisongCardPagerView: View {
             }
         }
         annotationHandle.flush()
+        overlayState.flush()
         isEditing = false
     }
 
@@ -376,12 +433,32 @@ struct TiyuCardPagerView: View {
     @State private var showOriginalSheet = false
     @State private var contentSize: CGSize = .zero
     @StateObject private var annotationHandle = PencilCanvasHandle()
-    @State private var annotationTool: AnnotationTool = .pen
-    @State private var annotationColor: AnnotationColor = .black
+    @StateObject private var annotationSettings = AnnotationSettingsStore()
+    @StateObject private var overlayState = AnnotationOverlayState()
     @State private var reloadToken = 0
 
     private var isPad: Bool { DeviceInfo.isPad }
     private var isAnnotating: Bool { isEditing && editSegment == 1 && isPad }
+
+    /// 虚线/点线笔画：PencilKit 不支持，走覆盖层自绘（拦截层盖在画布上接手势）
+    private var isDashedStrokeMode: Bool {
+        isAnnotating && annotationSettings.currentTool.isInk
+            && annotationSettings.currentPen.lineStyle != .solid
+    }
+
+    /// 自定义擦除：仅擦荧光笔 / 压感橡皮 / 擦除胶带其一开时，拦截层接手势（系统橡皮做不了）
+    private var isCustomErase: Bool {
+        guard isAnnotating, annotationSettings.currentTool == .eraser else { return false }
+        let e = annotationSettings.settings.eraser
+        return e.mode != .lasso && (e.onlyHighlighter || e.pressureSensitive || e.erasesOverlay)
+    }
+
+    private var eraseOptions: EraseOptions {
+        let e = annotationSettings.settings.eraser
+        return EraseOptions(onlyHighlighter: e.onlyHighlighter, erasesOverlay: e.erasesOverlay,
+                            pressureSensitive: e.pressureSensitive, sensitivity: e.sensitivity,
+                            pixelMode: e.mode == .pixel)
+    }
     private var editFields: [EditableField] { tiyuEditableFields(card, store: overrides) }
     private var overriddenRows: [(label: String, base: String, edited: String)] {
         editFields.compactMap { field in
@@ -451,9 +528,31 @@ struct TiyuCardPagerView: View {
                                     )
                                     if isAnnotating && contentSize.width > 0 {
                                         PencilCanvasView(cardId: card.id, store: overrides,
-                                                         tool: $annotationTool, color: $annotationColor,
+                                                         settings: annotationSettings, overlayState: overlayState,
                                                          reloadToken: reloadToken, width: contentSize.width,
                                                          handle: annotationHandle)
+                                            .frame(width: contentSize.width, height: contentSize.height)
+                                        AnnotationOverlayView(state: overlayState,
+                                                              width: contentSize.width, height: contentSize.height,
+                                                              interactive: true)
+                                            .frame(width: contentSize.width, height: contentSize.height)
+                                    }
+                                    if isAnnotating && (overlayState.creation != .none || isDashedStrokeMode) && contentSize.width > 0 {
+                                        OverlayCreationView(state: overlayState, settings: annotationSettings, size: contentSize)
+                                            .frame(width: contentSize.width, height: contentSize.height)
+                                    }
+                                    if isAnnotating && isCustomErase && contentSize.width > 0 {
+                                        EraseInterceptorView(handle: annotationHandle, options: eraseOptions, size: contentSize)
+                                            .frame(width: contentSize.width, height: contentSize.height)
+                                    }
+                                    // v2.4.0：阅读态也展示墨迹和覆盖层，不只在编辑页出现
+                                    if !isAnnotating && contentSize.width > 0 && overrides.hasAnnotation(card.id) {
+                                        InkDisplayView(cardId: card.id, store: overrides,
+                                                       width: contentSize.width, reloadToken: reloadToken)
+                                            .frame(width: contentSize.width, height: contentSize.height)
+                                        AnnotationOverlayView(state: overlayState,
+                                                              width: contentSize.width, height: contentSize.height,
+                                                              interactive: false)
                                             .frame(width: contentSize.width, height: contentSize.height)
                                     }
                                 }
@@ -470,7 +569,7 @@ struct TiyuCardPagerView: View {
                     }
                     .background(AppTheme.pageBackground)
                     if isAnnotating {
-                        AnnotationToolbarView(tool: $annotationTool, color: $annotationColor,
+                        AnnotationToolbarView(settings: annotationSettings, overlayState: overlayState,
                                               handle: annotationHandle, containerSize: geo.size)
                     }
                 }
@@ -501,14 +600,28 @@ struct TiyuCardPagerView: View {
                     }
                 }
             }
-            .onAppear { currentCardId = card.id }
+            .onAppear {
+                currentCardId = card.id
+                annotationHandle.overlayState = overlayState
+                overlayState.load(cardId: card.id, width: contentSize.width, store: overrides)
+            }
             .onChange(of: index) { _ in
                 resetForNewCard()
                 currentCardId = card.id
+                overlayState.load(cardId: card.id, width: contentSize.width, store: overrides)
+            }
+            .onChange(of: contentSize) { _ in
+                // 旋转改宽度：覆盖层按比例缩放（墨迹由画布 sync 自己缩放）
+                overlayState.load(cardId: card.id, width: contentSize.width, store: overrides)
             }
             .onChange(of: editSegment) { _ in
                 // 离开标注段先落盘（画布随即销毁，防抖保存来不及）
-                if editSegment != 1 { annotationHandle.flush() }
+                if editSegment != 1 {
+                    annotationHandle.flush()
+                    overlayState.flush()
+                } else {
+                    overlayState.load(cardId: card.id, width: contentSize.width, store: overrides)
+                }
             }
             .sheet(isPresented: $showOriginalSheet) {
                 EditedOriginalSheet(rows: overriddenRows) {
@@ -694,6 +807,7 @@ struct TiyuCardPagerView: View {
             }
         }
         annotationHandle.flush()
+        overlayState.flush()
         isEditing = false
     }
 

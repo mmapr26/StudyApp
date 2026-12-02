@@ -2,22 +2,26 @@ import SwiftUI
 import PencilKit
 import UIKit
 
-// MARK: - v2.3.0 iPad Pencil 标注（自定义竖排工具条，照片同款）
+// MARK: - v2.4.0 iPad Pencil 标注：GoodNotes 式每支笔独立设置 + 覆盖层
 //
 // 画画走 PencilKit 原生管线（PKCanvasView）；工具条自写，不用系统 PKToolPicker。
-// 丝滑硬要求：落笔路径上只画线，不写盘、不重算布局、不重渲染；保存只在收笔后防抖 1s
-// 或退出编辑时做；ProMotion 120Hz 下不掉笔。
+// 丝滑硬要求（v2.3.0 立的规矩）：落笔路径上只画线，不写盘、不重算布局、不重渲染；
+// 保存只在收笔后防抖 1s 或退出编辑时做；ProMotion 120Hz 下不掉笔。
+// v2.3.1 教训：drawingPolicy 必须是 .anyInput（.pencilOnly 只认已配对的 Apple Pencil）；
+// 落笔中途绝不重设 canvas.tool、不触发整页重渲染，否则笔画被打断。
 //
-// v2.3.1 教训（2026-12-02 真机报“并不能写”）：
-//   ① drawingPolicy 原来是 .pencilOnly，只认 UITouchType.pencil 的触摸。没配对/没电的
-//      Apple Pencil、第三方主动式手写笔在系统里都只是普通触摸——能点工具条按钮，落笔
-//      永远不出墨，和视频里的症状一模一样。改 .anyInput：笔、手指、任何手写笔都能画。
-//      代价：标注模式下单指在画布上是画画不是滚动；想滚动用双指拖动（PKCanvasView
-//      本身就是 UIScrollView，双指平移仍可滚动），或点“完成”退出标注恢复单指滚动。
-//   ② 原来 canvasViewDrawingDidChange 里每来一个笔点就 handle.objectWillChange.send()，
-//      整页 SwiftUI 跟着重渲染，updateUIView 每次都重新给 canvas.tool 赋值——落笔中途
-//      换工具会把正在画的笔画打断/丢掉（PencilKit + SwiftUI 的经典坑）。改成：工具只在
-//      真换了才赋值；撤销/重做状态只在收笔时刷新，不在落笔路径上碰 SwiftUI 状态。
+// v2.4.0 变化：
+//   ① 每支笔独立设置（粗细/浓度/颜色/线型/直线绘制/稳定性），点工具再点一下弹设置面板，
+//      照用户发的 GoodNotes 三张图（圆珠笔/荧光笔/橡皮擦）做；设置存本机，下次打开还在。
+//   ② 稳定性、压感橡皮是“近似版”：PencilKit 没给接口，iOS 27 才有（用户 iOS 18 用不上）。
+//      稳定性 = 收笔后按强度平滑重建笔画（Chaikin 平滑，落笔时原样、抬笔后变平滑）；
+//      压感橡皮 = 自定义像素擦，橡皮半径跟笔力走。自动取消选择 iOS 27 才有接口，
+//      iOS 18 上不做——切工具或点空白处选区本来就没了，实际影响很小。
+//   ③ 点线/虚线 PencilKit 不支持，走覆盖层自绘（AnnotationOverlay.swift 的 stroke 项）。
+//   ④ 橡皮三档：笔画（vector，整笔删）、精确（bitmap，像素擦）、圈选（= 套索）。
+//      “仅擦除荧光笔”是自定义擦除：按墨水类型 + 半透明认荧光笔（记号笔调得很淡时也可能
+//      一起被擦；荧光笔浓度拉到 100% 时认不出来——墨迹里没有“哪支笔写的”这个信息，
+//      只能按墨水特征猜）。
 
 /// 标注工具（6 个；PencilKit 没有 PKRulerTool 这个类，尺子只能在系统 PKToolPicker 里出现，
 /// 自定义工具条做不了，所以按照片的竖排条只做到 6 个工具）
@@ -37,6 +41,18 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
         }
     }
 
+    /// 设置面板标题（照片里的叫法：画笔叫圆珠笔）
+    var settingsTitle: String {
+        switch self {
+        case .pen: return "圆珠笔"
+        case .pencil: return "铅笔"
+        case .highlighter: return "荧光笔"
+        case .marker: return "记号笔"
+        case .eraser: return "橡皮擦"
+        case .lasso: return "套索"
+        }
+    }
+
     var systemImage: String {
         switch self {
         case .pen: return "pencil"
@@ -48,22 +64,27 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
         }
     }
 
-    /// 对应的 PencilKit 工具（橡皮按笔画擦，v2.3.0 定案）
-    func pkTool(color: UIColor) -> PKTool {
+    var isInk: Bool {
         switch self {
-        case .pen: return PKInkingTool(.pen, color: color, width: 5)
-        case .pencil: return PKInkingTool(.pencil, color: color, width: 4)
-        case .highlighter: return PKInkingTool(.marker, color: color.withAlphaComponent(0.35), width: 14)
-        case .marker: return PKInkingTool(.marker, color: color, width: 8)
-        case .eraser: return PKEraserTool(.vector)
-        case .lasso: return PKLassoTool()
+        case .pen, .pencil, .highlighter, .marker: return true
+        case .eraser, .lasso: return false
+        }
+    }
+
+    /// 粗细滑杆范围（照片：圆珠笔 2.3、荧光笔 15.0）
+    var widthRange: ClosedRange<CGFloat> {
+        switch self {
+        case .pen, .pencil: return 0.5...10
+        case .highlighter: return 5...30
+        case .marker: return 2...20
+        case .eraser, .lasso: return 1...10
         }
     }
 }
 
-/// 墨水颜色
+/// 墨水颜色（工具条圆点；每支笔自己的颜色另存 settings，不共用）
 enum AnnotationColor: String, CaseIterable, Identifiable {
-    case black, blue, red, green, yellow
+    case black, blue, red, green, yellow, gray
 
     var id: String { rawValue }
 
@@ -74,43 +95,254 @@ enum AnnotationColor: String, CaseIterable, Identifiable {
         case .red: return .systemRed
         case .green: return .systemGreen
         case .yellow: return .systemYellow
+        case .gray: return UIColor(hexString: "#757575") ?? .gray
         }
     }
 
     var color: Color { Color(uiColor: uiColor) }
+
+    var hexString: String { uiColor.hexString }
 }
 
-/// 工具条停靠边（位置存本机，下次打开还在）
-enum ToolbarEdge: String {
-    case top, bottom, leading, trailing
+// MARK: - 每支笔独立设置（存 UserDefaults JSON，key annotation.toolSettings.v1）
+
+struct PenSettings: Codable, Equatable {
+    var width: CGFloat
+    var opacity: CGFloat // 浓度 0.1...1
+    var colorHex: String
+    var lineStyle: OverlayLineStyle
+    var straighten: Bool // 直线绘制：收笔后把近似直线的笔画拉直
+    var stability: Double // 0...10，0 = 关；收笔后平滑重建
+
+    static func defaults(for tool: AnnotationTool) -> PenSettings {
+        switch tool {
+        case .pen: return PenSettings(width: 5, opacity: 1, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
+        case .pencil: return PenSettings(width: 4, opacity: 1, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
+        case .highlighter: return PenSettings(width: 14, opacity: 0.5, colorHex: "#FDD835", lineStyle: .solid, straighten: false, stability: 0)
+        case .marker: return PenSettings(width: 8, opacity: 1, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
+        case .eraser, .lasso: return PenSettings(width: 5, opacity: 1, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
+        }
+    }
 }
 
-/// 画布句柄：详情页持有，退出编辑时强制落盘、工具条撤销/重做用
+enum EraserMode: String, Codable, CaseIterable {
+    case stroke, pixel, lasso
+
+    var label: String {
+        switch self {
+        case .stroke: return "笔画"
+        case .pixel: return "精确"
+        case .lasso: return "圈选"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .stroke: return "scribble"
+        case .pixel: return "circle.dotted"
+        case .lasso: return "lasso"
+        }
+    }
+}
+
+struct EraserSettings: Codable, Equatable {
+    var mode: EraserMode = .stroke
+    var onlyHighlighter: Bool = false
+    var erasesOverlay: Bool = false // 擦除胶带：橡皮也擦文本框/形状/图片那层
+    var pressureSensitive: Bool = false
+    var sensitivity: Double = 0.5 // 压力灵敏度 0...1
+}
+
+struct AnnotationToolSettings: Codable, Equatable {
+    var pen: PenSettings = .defaults(for: .pen)
+    var pencil: PenSettings = .defaults(for: .pencil)
+    var highlighter: PenSettings = .defaults(for: .highlighter)
+    var marker: PenSettings = .defaults(for: .marker)
+    var eraser: EraserSettings = EraserSettings()
+    var hiddenTools: [String] = []
+
+    func penSettings(for tool: AnnotationTool) -> PenSettings {
+        switch tool {
+        case .pen: return pen
+        case .pencil: return pencil
+        case .highlighter: return highlighter
+        case .marker: return marker
+        case .eraser, .lasso: return .defaults(for: tool)
+        }
+    }
+
+    mutating func setPenSettings(_ value: PenSettings, for tool: AnnotationTool) {
+        switch tool {
+        case .pen: pen = value
+        case .pencil: pencil = value
+        case .highlighter: highlighter = value
+        case .marker: marker = value
+        case .eraser, .lasso: break
+        }
+    }
+}
+
+@MainActor
+final class AnnotationSettingsStore: ObservableObject {
+    @Published var currentTool: AnnotationTool = .pen
+    @Published var settings: AnnotationToolSettings = AnnotationToolSettings() {
+        didSet { save() }
+    }
+
+    private static let defaultsKey = "annotation.toolSettings.v1"
+
+    init() {
+        if let data = UserDefaults.standard.data(forKey: Self.defaultsKey),
+           let decoded = try? JSONDecoder().decode(AnnotationToolSettings.self, from: data) {
+            settings = decoded
+        }
+    }
+
+    private func save() {
+        guard let data = try? JSONEncoder().encode(settings) else { return }
+        UserDefaults.standard.set(data, forKey: Self.defaultsKey)
+    }
+
+    var currentPen: PenSettings { settings.penSettings(for: currentTool) }
+
+    func updatePen(_ tool: AnnotationTool, _ change: (inout PenSettings) -> Void) {
+        var value = settings.penSettings(for: tool)
+        change(&value)
+        settings.setPenSettings(value, for: tool)
+    }
+
+    func updateEraser(_ change: (inout EraserSettings) -> Void) {
+        var value = settings.eraser
+        change(&value)
+        settings.eraser = value
+    }
+
+    func reset(tool: AnnotationTool) {
+        if tool == .eraser {
+            settings.eraser = EraserSettings()
+        } else {
+            settings.setPenSettings(.defaults(for: tool), for: tool)
+        }
+    }
+
+    func resetAll() {
+        settings = AnnotationToolSettings()
+        if !visibleTools.contains(currentTool) {
+            currentTool = .pen
+        }
+    }
+
+    func hide(tool: AnnotationTool) {
+        guard visibleTools.count > 1 else { return } // 至少留一支笔
+        if !settings.hiddenTools.contains(tool.rawValue) {
+            settings.hiddenTools.append(tool.rawValue)
+        }
+        if currentTool == tool {
+            currentTool = visibleTools.first ?? .pen
+        }
+    }
+
+    func unhide(tool: AnnotationTool) {
+        settings.hiddenTools.removeAll { $0 == tool.rawValue }
+    }
+
+    var visibleTools: [AnnotationTool] {
+        AnnotationTool.allCases.filter { !settings.hiddenTools.contains($0.rawValue) }
+    }
+
+    var hiddenToolList: [AnnotationTool] {
+        AnnotationTool.allCases.filter { settings.hiddenTools.contains($0.rawValue) }
+    }
+}
+
+// MARK: - 画布句柄：详情页持有，退出编辑时强制落盘、工具条撤销/重做用
+
+struct EraseCircle {
+    var center: CGPoint
+    var radius: CGFloat
+}
+
+struct EraseOptions {
+    var onlyHighlighter: Bool = false
+    var erasesOverlay: Bool = false
+    var pressureSensitive: Bool = false
+    var sensitivity: Double = 0.5
+    var pixelMode: Bool = false // true = 精确（切分笔画），false = 笔画（整笔删）
+}
+
 final class PencilCanvasHandle: ObservableObject {
     weak var canvas: PKCanvasView?
+    weak var overlayState: AnnotationOverlayState?
     var onFlush: (() -> Void)?
+    var onClearPage: (() -> Void)?
+    var onBeginCustomErase: (() -> Void)?
+    var onCustomErase: (([EraseCircle], EraseOptions) -> Void)?
+    var onEndCustomErase: (() -> Void)?
+
+    /// 墨迹层最近一次改动时间（跨层撤销排序用）
+    var inkLastChange: Date = .distantPast
 
     func flush() { onFlush?() }
+    func clearPage() { onClearPage?() }
+    func beginCustomErase() { onBeginCustomErase?() }
+    func customErase(circles: [EraseCircle], options: EraseOptions) { onCustomErase?(circles, options) }
+    func endCustomErase() { onEndCustomErase?() }
+
     func undo() { canvas?.undoManager?.undo(); refresh() }
     func redo() { canvas?.undoManager?.redo(); refresh() }
     /// 只在收笔 / 点撤销重做后刷新按钮状态，绝不在落笔中途调用（见文件头 v2.3.1）
     func refresh() { objectWillChange.send() }
     var canUndo: Bool { canvas?.undoManager?.canUndo ?? false }
     var canRedo: Bool { canvas?.undoManager?.canRedo ?? false }
+
+    /// 跨层撤销：墨迹和覆盖层哪个最近改的就先退哪个；退不动的退另一个
+    func undoCombined() {
+        let inkCan = canUndo
+        let ovCan = overlayState?.canUndo == true
+        guard inkCan || ovCan else { return }
+        let ovTime = overlayState?.lastChange ?? .distantPast
+        if ovCan && (!inkCan || ovTime >= inkLastChange) {
+            overlayState?.undo()
+        } else if inkCan {
+            undo()
+        } else {
+            overlayState?.undo()
+        }
+        refresh()
+    }
+
+    func redoCombined() {
+        let inkCan = canRedo
+        let ovCan = overlayState?.canRedo == true
+        guard inkCan || ovCan else { return }
+        let ovTime = overlayState?.lastChange ?? .distantPast
+        if ovCan && (!inkCan || ovTime >= inkLastChange) {
+            overlayState?.redo()
+        } else if inkCan {
+            redo()
+        } else {
+            overlayState?.redo()
+        }
+        refresh()
+    }
+
+    var canUndoCombined: Bool { canUndo || (overlayState?.canUndo == true) }
+    var canRedoCombined: Bool { canRedo || (overlayState?.canRedo == true) }
 }
 
-/// 透明 Pencil 画布（盖在卡片内容上、跟着内容一起滚）
+// MARK: - 透明 Pencil 画布（盖在卡片内容上、跟着内容一起滚）
+
 struct PencilCanvasView: UIViewRepresentable {
     let cardId: String
     let store: CardOverridesStore
-    @Binding var tool: AnnotationTool
-    @Binding var color: AnnotationColor
+    @ObservedObject var settings: AnnotationSettingsStore
+    @ObservedObject var overlayState: AnnotationOverlayState
     let reloadToken: Int
     let width: CGFloat
     let handle: PencilCanvasHandle
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(store: store, handle: handle)
+        Coordinator(store: store, handle: handle, settingsStore: settings, overlayState: overlayState)
     }
 
     func makeUIView(context: Context) -> PKCanvasView {
@@ -121,18 +353,21 @@ struct PencilCanvasView: UIViewRepresentable {
         // 落笔不出墨（却能点按钮）；.anyInput 让笔、手指、任何手写笔都能画。
         canvas.drawingPolicy = .anyInput
         canvas.delegate = context.coordinator
-        canvas.tool = tool.pkTool(color: color.uiColor)
-        context.coordinator.noteAppliedTool(tool, color: color)
+        canvas.tool = context.coordinator.pkTool()
+        context.coordinator.noteAppliedConfig()
         handle.canvas = canvas
         let coordinator = context.coordinator
         handle.onFlush = { [weak coordinator] in coordinator?.flush() }
+        handle.onClearPage = { [weak coordinator] in coordinator?.clearPage() }
+        handle.onBeginCustomErase = { [weak coordinator] in coordinator?.beginCustomErase() }
+        handle.onCustomErase = { [weak coordinator] circles, options in coordinator?.applyCustomErase(circles: circles, options: options) }
+        handle.onEndCustomErase = { [weak coordinator] in coordinator?.endCustomErase() }
         coordinator.attach(canvas: canvas, cardId: cardId, token: reloadToken, width: width)
         return canvas
     }
 
     func updateUIView(_ uiView: PKCanvasView, context: Context) {
-        context.coordinator.sync(canvas: uiView, cardId: cardId, token: reloadToken,
-                                 tool: tool, color: color, width: width)
+        context.coordinator.sync(canvas: uiView, cardId: cardId, token: reloadToken, width: width)
     }
 
     /// 画布的 delegate 与保存逻辑都跑在主线程（UIViewRepresentable 本身就是 @MainActor），
@@ -141,24 +376,76 @@ struct PencilCanvasView: UIViewRepresentable {
     final class Coordinator: NSObject, PKCanvasViewDelegate {
         let store: CardOverridesStore
         let handle: PencilCanvasHandle
+        let settingsStore: AnnotationSettingsStore
+        weak var overlayState: AnnotationOverlayState?
         private weak var canvas: PKCanvasView?
         private var loadedCardId: String?
         private var loadedToken: Int = -1
         private var currentWidth: CGFloat = 0
-        private var appliedTool: AnnotationTool?
-        private var appliedColor: AnnotationColor?
-        private var saveWorkItem: DispatchWorkItem?
 
-        init(store: CardOverridesStore, handle: PencilCanvasHandle) {
+        /// 已赋给画布的工具配置；sync 只在配置真换了才重新赋值——落笔中途
+        /// 绝不碰 canvas.tool，否则正在画的笔画会被打断（v2.3.1）。
+        private struct AppliedConfig: Equatable {
+            var tool: AnnotationTool
+            var width: CGFloat
+            var opacity: CGFloat
+            var colorHex: String
+            var eraserMode: EraserMode
+            var onlyHighlighter: Bool
+            var pressureSensitive: Bool
+            var erasesOverlay: Bool
+        }
+        private var appliedConfig: AppliedConfig?
+        private var saveWorkItem: DispatchWorkItem?
+        private var strokeStartDrawing: PKDrawing?
+        private var eraseSnapshot: PKDrawing?
+
+        init(store: CardOverridesStore, handle: PencilCanvasHandle,
+             settingsStore: AnnotationSettingsStore, overlayState: AnnotationOverlayState) {
             self.store = store
             self.handle = handle
+            self.settingsStore = settingsStore
+            self.overlayState = overlayState
         }
 
-        /// 记下当前已赋给画布的工具；sync 只在工具/颜色真换了才重新赋值——落笔中途
-        /// 绝不碰 canvas.tool，否则正在画的笔画会被打断（v2.3.1）。
-        func noteAppliedTool(_ tool: AnnotationTool, color: AnnotationColor) {
-            appliedTool = tool
-            appliedColor = color
+        private func currentConfig() -> AppliedConfig {
+            let tool = settingsStore.currentTool
+            let pen = settingsStore.currentPen
+            let eraser = settingsStore.settings.eraser
+            return AppliedConfig(tool: tool, width: pen.width, opacity: pen.opacity,
+                                 colorHex: pen.colorHex, eraserMode: eraser.mode,
+                                 onlyHighlighter: eraser.onlyHighlighter,
+                                 pressureSensitive: eraser.pressureSensitive,
+                                 erasesOverlay: eraser.erasesOverlay)
+        }
+
+        func noteAppliedConfig() {
+            appliedConfig = currentConfig()
+        }
+
+        func pkTool() -> PKTool {
+            let tool = settingsStore.currentTool
+            let settings = settingsStore.settings
+            switch tool {
+            case .pen, .pencil, .highlighter, .marker:
+                let pen = settings.penSettings(for: tool)
+                let color = (UIColor(hexString: pen.colorHex) ?? .black).withAlphaComponent(pen.opacity)
+                switch tool {
+                case .pen: return PKInkingTool(.pen, color: color, width: pen.width)
+                case .pencil: return PKInkingTool(.pencil, color: color, width: pen.width)
+                case .highlighter: return PKInkingTool(.marker, color: color, width: pen.width)
+                case .marker: return PKInkingTool(.marker, color: color, width: pen.width)
+                default: return PKInkingTool(.pen, color: color, width: pen.width)
+                }
+            case .eraser:
+                switch settings.eraser.mode {
+                case .stroke: return PKEraserTool(.vector)
+                case .pixel: return PKEraserTool(.bitmap)
+                case .lasso: return PKLassoTool()
+                }
+            case .lasso:
+                return PKLassoTool()
+            }
         }
 
         deinit {
@@ -171,13 +458,13 @@ struct PencilCanvasView: UIViewRepresentable {
             load(canvas: canvas, cardId: cardId, token: token, width: width)
         }
 
-        func sync(canvas: PKCanvasView, cardId: String, token: Int,
-                  tool: AnnotationTool, color: AnnotationColor, width: CGFloat) {
-            // 工具/颜色真换了才赋值；每来一次 SwiftUI 更新就重建 PKInkingTool 赋值，
+        func sync(canvas: PKCanvasView, cardId: String, token: Int, width: CGFloat) {
+            // 工具配置真换了才赋值；每来一次 SwiftUI 更新就重建 PKInkingTool 赋值，
             // 会把正在画的笔画打断（v2.3.1）。
-            if appliedTool != tool || appliedColor != color {
-                canvas.tool = tool.pkTool(color: color.uiColor)
-                noteAppliedTool(tool, color: color)
+            let config = currentConfig()
+            if appliedConfig != config {
+                canvas.tool = pkTool()
+                appliedConfig = config
             }
             if cardId != loadedCardId || token != loadedToken {
                 load(canvas: canvas, cardId: cardId, token: token, width: width)
@@ -204,6 +491,18 @@ struct PencilCanvasView: UIViewRepresentable {
             saveNow()
         }
 
+        /// 清除整页墨迹（可撤销；覆盖层由工具条另外清）
+        func clearPage() {
+            guard let canvas else { return }
+            let old = canvas.drawing
+            guard !old.strokes.isEmpty else { return }
+            registerDrawingUndo(from: old, to: PKDrawing())
+            canvas.drawing = PKDrawing()
+            handle.inkLastChange = Date()
+            scheduleSave()
+            handle.refresh()
+        }
+
         private func scheduleSave() {
             saveWorkItem?.cancel()
             let item = DispatchWorkItem { [weak self] in self?.saveNow() }
@@ -216,6 +515,27 @@ struct PencilCanvasView: UIViewRepresentable {
             store.saveDrawing(canvas.drawing, cardId: cardId, width: currentWidth)
         }
 
+        // MARK: 手动撤销注册（直接改 canvas.drawing 不进 undo 栈，须自己记一步）
+
+        private func registerDrawingUndo(from old: PKDrawing, to new: PKDrawing) {
+            guard let canvas, let um = canvas.undoManager else { return }
+            um.registerUndo(withTarget: self) { target in
+                target.restoreDrawing(old, redo: new)
+            }
+            um.setActionName("标注")
+        }
+
+        private func restoreDrawing(_ drawing: PKDrawing, redo: PKDrawing) {
+            guard let canvas else { return }
+            canvas.drawing = drawing
+            canvas.undoManager?.registerUndo(withTarget: self) { target in
+                target.restoreDrawing(redo, redo: drawing)
+            }
+            handle.inkLastChange = Date()
+            scheduleSave()
+            handle.refresh()
+        }
+
         // MARK: PKCanvasViewDelegate（落笔路径上只排队保存，不碰 SwiftUI 状态）
 
         func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
@@ -224,35 +544,372 @@ struct PencilCanvasView: UIViewRepresentable {
             scheduleSave()
         }
 
+        func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
+            strokeStartDrawing = canvasView.drawing
+        }
+
         func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
+            postProcessLastStrokeIfNeeded(canvas: canvasView)
             scheduleSave()
             handle.refresh()
+        }
+
+        // MARK: 直线绘制 / 稳定性（收笔后重建最后一笔；落笔时原样）
+
+        private func postProcessLastStrokeIfNeeded(canvas: PKCanvasView) {
+            let tool = settingsStore.currentTool
+            guard tool.isInk else { return }
+            let pen = settingsStore.currentPen
+            guard pen.straighten || pen.stability > 0 else { return }
+            guard let snapshot = strokeStartDrawing,
+                  canvas.drawing.strokes.count > snapshot.strokes.count,
+                  let last = canvas.drawing.strokes.last else { return }
+            var strokes = canvas.drawing.strokes
+            var newLast: PKStroke?
+            if pen.straighten, let straight = straightenedStroke(last) {
+                newLast = straight
+            } else if pen.stability > 0 {
+                newLast = smoothedStroke(last, strength: pen.stability)
+            }
+            guard let replacement = newLast else { return }
+            let oldDrawing = canvas.drawing
+            strokes[strokes.count - 1] = replacement
+            let newDrawing = PKDrawing(strokes: strokes)
+            registerDrawingUndo(from: oldDrawing, to: newDrawing)
+            canvas.drawing = newDrawing
+            handle.inkLastChange = Date()
+        }
+
+        /// 直线：首尾连线，最大偏离 < max(6pt, 长度 8%) 且长度 > 30pt 才拉直
+        private func straightenedStroke(_ stroke: PKStroke) -> PKStroke? {
+            let pts = stroke.path.interpolatedPoints(by: .distance(2))
+            guard pts.count >= 2 else { return nil }
+            let first = pts[0], last = pts[pts.count - 1]
+            let dx = last.location.x - first.location.x
+            let dy = last.location.y - first.location.y
+            let len = hypot(dx, dy)
+            guard len > 30 else { return nil }
+            var maxDev: CGFloat = 0
+            for p in pts {
+                let dev = abs(dy * p.location.x - dx * p.location.y
+                              + last.location.x * first.location.y
+                              - last.location.y * first.location.x) / len
+                maxDev = max(maxDev, dev)
+            }
+            guard maxDev < max(6, len * 0.08) else { return nil }
+            let avgSize = pts.map { $0.size }.reduce(0, +) / CGFloat(pts.count)
+            let p1 = PKStrokePoint(location: first.location, timeOffset: first.timeOffset,
+                                   size: avgSize, opacity: first.opacity, force: first.force,
+                                   azimuth: first.azimuth, altitude: first.altitude)
+            let p2 = PKStrokePoint(location: last.location, timeOffset: last.timeOffset,
+                                   size: avgSize, opacity: last.opacity, force: last.force,
+                                   azimuth: last.azimuth, altitude: last.altitude)
+            let path = PKStrokePath(controlPoints: [p1, p2], creationDate: Date())
+            return PKStroke(ink: stroke.ink, path: path)
+        }
+
+        /// 稳定性：Chaikin 平滑（收笔后生效；强度 > 5 做两轮）。点数先下采样防爆。
+        private func smoothedStroke(_ stroke: PKStroke, strength: Double) -> PKStroke? {
+            var pts = stroke.path.interpolatedPoints(by: .distance(3))
+            guard pts.count >= 4 else { return nil }
+            if pts.count > 300 {
+                let step = Double(pts.count) / 300.0
+                var sampled: [PKStrokePoint] = []
+                var idx = 0.0
+                while Int(idx) < pts.count {
+                    sampled.append(pts[Int(idx)])
+                    idx += step
+                }
+                pts = sampled
+            }
+            var smoothed = pts
+            let iterations = strength > 5 ? 2 : 1
+            for _ in 0..<iterations { smoothed = chaikin(smoothed) }
+            let path = PKStrokePath(controlPoints: smoothed, creationDate: Date())
+            return PKStroke(ink: stroke.ink, path: path)
+        }
+
+        private func chaikin(_ points: [PKStrokePoint]) -> [PKStrokePoint] {
+            guard points.count >= 3 else { return points }
+            var out: [PKStrokePoint] = [points[0]]
+            for i in 0..<(points.count - 1) {
+                let p = points[i], q = points[i + 1]
+                out.append(lerpStrokePoint(p, q, 0.25))
+                out.append(lerpStrokePoint(p, q, 0.75))
+            }
+            out.append(points[points.count - 1])
+            return out
+        }
+
+        private func lerpStrokePoint(_ a: PKStrokePoint, _ b: PKStrokePoint, _ t: CGFloat) -> PKStrokePoint {
+            PKStrokePoint(
+                location: CGPoint(x: a.location.x + (b.location.x - a.location.x) * t,
+                                  y: a.location.y + (b.location.y - a.location.y) * t),
+                timeOffset: a.timeOffset + (b.timeOffset - a.timeOffset) * t,
+                size: a.size + (b.size - a.size) * t,
+                opacity: a.opacity + (b.opacity - a.opacity) * t,
+                force: a.force + (b.force - a.force) * t,
+                azimuth: a.azimuth + (b.azimuth - a.azimuth) * t,
+                altitude: a.altitude + (b.altitude - a.altitude) * t)
+        }
+
+        // MARK: 自定义擦除（仅擦荧光笔 / 压感橡皮 / 擦除胶带；系统橡皮做不了这三项）
+
+        func beginCustomErase() {
+            eraseSnapshot = canvas?.drawing
+            if settingsStore.settings.eraser.erasesOverlay {
+                overlayState?.beginEdit()
+            }
+        }
+
+        func applyCustomErase(circles: [EraseCircle], options: EraseOptions) {
+            guard let canvas, !circles.isEmpty else { return }
+            var kept: [PKStroke] = []
+            kept.reserveCapacity(canvas.drawing.strokes.count)
+            var changed = false
+            for stroke in canvas.drawing.strokes {
+                if options.onlyHighlighter && !isHighlighterStroke(stroke) {
+                    kept.append(stroke)
+                    continue
+                }
+                if options.pixelMode {
+                    let (pieces, erased) = splitStroke(stroke, erasing: circles)
+                    if erased { changed = true }
+                    kept.append(contentsOf: pieces)
+                } else {
+                    if strokeIntersectsCircles(stroke, circles: circles) {
+                        changed = true
+                    } else {
+                        kept.append(stroke)
+                    }
+                }
+            }
+            if changed {
+                canvas.drawing = PKDrawing(strokes: kept)
+                scheduleSave()
+            }
+            if options.erasesOverlay, let overlay = overlayState {
+                let doomed = overlay.items.filter { item in
+                    circles.contains { circleIntersectsRect($0, item.frame.insetBy(dx: -6, dy: -6)) }
+                }
+                if !doomed.isEmpty {
+                    overlay.removeSilently(ids: Set(doomed.map { $0.id }))
+                }
+            }
+        }
+
+        func endCustomErase() {
+            guard let canvas, let snapshot = eraseSnapshot else { return }
+            eraseSnapshot = nil
+            let final = canvas.drawing
+            if final.dataRepresentation() != snapshot.dataRepresentation() {
+                registerDrawingUndo(from: snapshot, to: final)
+            }
+            handle.inkLastChange = Date()
+            handle.refresh()
+            scheduleSave()
+        }
+
+        /// 荧光笔 = 记号笔墨水 + 半透明（浓度 < 0.8）。见文件头：墨迹里没有“哪支笔写的”，
+        /// 只能按墨水特征猜，记号笔调得很淡 / 荧光笔拉到 100% 时会认错。
+        private func isHighlighterStroke(_ stroke: PKStroke) -> Bool {
+            guard stroke.ink.inkType == .marker else { return false }
+            var alpha: CGFloat = 1
+            stroke.ink.color.getRed(nil, green: nil, blue: nil, alpha: &alpha)
+            return alpha < 0.8
+        }
+
+        private func strokeIntersectsCircles(_ stroke: PKStroke, circles: [EraseCircle]) -> Bool {
+            let bounds = stroke.renderBounds
+            var anyBBox = false
+            for c in circles {
+                if bounds.intersects(CGRect(x: c.center.x - c.radius, y: c.center.y - c.radius,
+                                            width: c.radius * 2, height: c.radius * 2)) {
+                    anyBBox = true
+                    break
+                }
+            }
+            guard anyBBox else { return false }
+            let pts = stroke.path.interpolatedPoints(by: .distance(3))
+            for p in pts {
+                for c in circles where hypot(p.location.x - c.center.x, p.location.y - c.center.y) <= c.radius {
+                    return true
+                }
+            }
+            return false
+        }
+
+        /// 精确擦：把笔画按擦除圆切分，剩下的每段重建成独立笔画；整段被擦掉就消失
+        private func splitStroke(_ stroke: PKStroke, erasing circles: [EraseCircle]) -> (pieces: [PKStroke], erased: Bool) {
+            let pts = stroke.path.interpolatedPoints(by: .distance(2))
+            guard !pts.isEmpty else { return ([stroke], false) }
+            var erased = false
+            var runs: [[PKStrokePoint]] = []
+            var current: [PKStrokePoint] = []
+            for p in pts {
+                let hit = circles.contains { hypot(p.location.x - $0.center.x, p.location.y - $0.center.y) <= $0.radius }
+                if hit {
+                    erased = true
+                    if current.count >= 2 { runs.append(current) }
+                    current = []
+                } else {
+                    current.append(p)
+                }
+            }
+            if current.count >= 2 { runs.append(current) }
+            guard erased else { return ([stroke], false) }
+            let pieces = runs.map { run in
+                PKStroke(ink: stroke.ink, path: PKStrokePath(controlPoints: run, creationDate: Date()))
+            }
+            return (pieces, true)
+        }
+
+        private func circleIntersectsRect(_ c: EraseCircle, _ r: CGRect) -> Bool {
+            let closestX = min(max(c.center.x, r.minX), r.maxX)
+            let closestY = min(max(c.center.y, r.minY), r.maxY)
+            return hypot(c.center.x - closestX, c.center.y - closestY) <= c.radius
+        }
+    }
+}
+
+// MARK: - 自定义擦除触摸拦截层（只在“仅擦荧光笔 / 压感橡皮 / 擦除胶带”其一开时挂载）
+//
+// 平时不挂载，画布自己接系统橡皮；挂载时它盖在画布上吃触摸，画布收不到。
+// 双指滚动：第二根手指落下时停止擦除并放行（ScrollView 的手势在祖先层仍能收到触摸）。
+
+struct EraseInterceptorView: UIViewRepresentable {
+    let handle: PencilCanvasHandle
+    let options: EraseOptions
+    let size: CGSize
+
+    func makeUIView(context: Context) -> EraseView {
+        let v = EraseView()
+        v.backgroundColor = .clear
+        v.handle = handle
+        v.options = options
+        return v
+    }
+
+    func updateUIView(_ uiView: EraseView, context: Context) {
+        uiView.handle = handle
+        uiView.options = options
+    }
+
+    final class EraseView: UIView {
+        var handle: PencilCanvasHandle?
+        var options = EraseOptions()
+        private var lastPoint: CGPoint?
+        private var activeTouches = 0
+        private var erasing = false
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+            activeTouches += touches.count
+            if activeTouches > 1 {
+                // 双指：停擦，放行滚动
+                if erasing { handle?.endCustomErase(); erasing = false }
+                lastPoint = nil
+                return
+            }
+            guard let t = touches.first else { return }
+            handle?.beginCustomErase()
+            erasing = true
+            lastPoint = t.location(in: self)
+            apply(t)
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard erasing, let t = touches.first else { return }
+            apply(t)
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+            activeTouches = max(0, activeTouches - touches.count)
+            guard erasing else { return }
+            erasing = false
+            lastPoint = nil
+            handle?.endCustomErase()
+        }
+
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+            activeTouches = max(0, activeTouches - touches.count)
+            guard erasing else { return }
+            erasing = false
+            lastPoint = nil
+            handle?.endCustomErase()
+        }
+
+        private func apply(_ t: UITouch) {
+            let p = t.location(in: self)
+            let force: CGFloat
+            if t.type == .pencil {
+                force = min(1, max(0, t.force / max(t.maximumPossibleForce, 0.001)))
+            } else {
+                force = 0.5 // 手指没有笔力，按中间值
+            }
+            let radius: CGFloat
+            if options.pressureSensitive {
+                radius = 6 + force * 26 * (0.5 + CGFloat(options.sensitivity))
+            } else {
+                radius = 12
+            }
+            var circles: [EraseCircle] = []
+            if let last = lastPoint {
+                let dist = hypot(p.x - last.x, p.y - last.y)
+                let step = max(radius / 2, 1)
+                let n = max(1, Int(dist / step))
+                for i in 0...n {
+                    let tt = CGFloat(i) / CGFloat(n)
+                    circles.append(EraseCircle(
+                        center: CGPoint(x: last.x + (p.x - last.x) * tt,
+                                        y: last.y + (p.y - last.y) * tt),
+                        radius: radius))
+                }
+            } else {
+                circles.append(EraseCircle(center: p, radius: radius))
+            }
+            lastPoint = p
+            handle?.customErase(circles: circles, options: options)
         }
     }
 }
 
 // MARK: - 自定义竖排工具条（照片同款；只在标注模式出现，可拖到上下左右四边）
+//
+// 点工具 = 选中；同一工具再点一下（或长按）= 弹该工具的设置面板（GoodNotes 式 popover）。
+// “+”是插入（文本框/形状/图片），“···”是已移除工具的恢复 + 全部重置。
+
+/// 工具条停靠边（位置存本机，下次打开还在）
+enum ToolbarEdge: String {
+    case top, bottom, leading, trailing
+}
 
 struct AnnotationToolbarView: View {
-    @Binding var tool: AnnotationTool
-    @Binding var color: AnnotationColor
+    @ObservedObject var settings: AnnotationSettingsStore
+    @ObservedObject var overlayState: AnnotationOverlayState
     @ObservedObject var handle: PencilCanvasHandle
     let containerSize: CGSize
 
     @AppStorage("annotation.toolbarEdge") private var edgeRaw: String = ToolbarEdge.trailing.rawValue
     @AppStorage("annotation.toolbarAlong") private var along: Double = 0.5
     @GestureState private var dragOffset: CGSize = .zero
+    @State private var settingsTool: AnnotationTool?
+    @State private var showInsertMenu = false
+    @State private var showMoreMenu = false
 
     private static let thickness: CGFloat = 52
-    private static let length: CGFloat = 600
 
     private var edge: ToolbarEdge { ToolbarEdge(rawValue: edgeRaw) ?? .trailing }
     private var isVertical: Bool { edge == .leading || edge == .trailing }
 
+    /// 6 工具 + 6 色 + 撤销重做 + 插入 + 更多 ≈ 680，窄屏时缩到容器内
+    private var length: CGFloat {
+        max(200, min(680, (isVertical ? containerSize.height : containerSize.width) - 16))
+    }
+
     private var center: CGPoint {
         let halfT: CGFloat = Self.thickness / 2
         let margin: CGFloat = 8
-        let halfL: CGFloat = Self.length / 2
+        let halfL: CGFloat = length / 2
         let w = containerSize.width, h = containerSize.height
         func alongPoint(_ length: CGFloat) -> CGFloat {
             let lo = min(halfL, length / 2)
@@ -276,8 +933,8 @@ struct AnnotationToolbarView: View {
             }
         }
         .padding(8)
-        .frame(width: isVertical ? Self.thickness : Self.length,
-               height: isVertical ? Self.length : Self.thickness)
+        .frame(width: isVertical ? Self.thickness : length,
+               height: isVertical ? length : Self.thickness)
         .background(AppTheme.cardBackground)
         .cornerRadius(26)
         .shadow(color: .black.opacity(0.15), radius: 8, x: 0, y: 2)
@@ -290,6 +947,19 @@ struct AnnotationToolbarView: View {
                                      y: center.y + value.translation.height))
                 }
         )
+        .popover(item: $settingsTool) { tool in
+            if tool == .eraser {
+                EraserSettingsPanel(settings: settings, overlayState: overlayState, handle: handle)
+            } else {
+                PenSettingsPanel(tool: tool, settings: settings)
+            }
+        }
+        .popover(isPresented: $showInsertMenu) {
+            insertMenu
+        }
+        .popover(isPresented: $showMoreMenu) {
+            moreMenu
+        }
     }
 
     private func snap(to point: CGPoint) {
@@ -319,59 +989,455 @@ struct AnnotationToolbarView: View {
 
     @ViewBuilder
     private var toolbarContent: some View {
-        ForEach(AnnotationTool.allCases) { t in
+        ForEach(settings.visibleTools) { t in
             toolButton(t)
         }
         Divider()
         ForEach(AnnotationColor.allCases) { c in
             colorDot(c)
         }
+        if isCustomColor {
+            customColorDot
+        }
         Divider()
-        Button(action: { handle.undo() }) {
+        Button(action: { handle.undoCombined() }) {
             Image(systemName: "arrow.uturn.backward")
                 .appFont(16, .semibold)
-                .foregroundColor(handle.canUndo ? .primary : AppTheme.secondaryText)
+                .foregroundColor(handle.canUndoCombined ? .primary : AppTheme.secondaryText)
                 .frame(width: 36, height: 36)
         }
         .buttonStyle(.plain)
-        .disabled(!handle.canUndo)
-        .opacity(handle.canUndo ? 1 : 0.35)
-        Button(action: { handle.redo() }) {
+        .disabled(!handle.canUndoCombined)
+        .opacity(handle.canUndoCombined ? 1 : 0.35)
+        Button(action: { handle.redoCombined() }) {
             Image(systemName: "arrow.uturn.forward")
                 .appFont(16, .semibold)
-                .foregroundColor(handle.canRedo ? .primary : AppTheme.secondaryText)
+                .foregroundColor(handle.canRedoCombined ? .primary : AppTheme.secondaryText)
                 .frame(width: 36, height: 36)
         }
         .buttonStyle(.plain)
-        .disabled(!handle.canRedo)
-        .opacity(handle.canRedo ? 1 : 0.35)
+        .disabled(!handle.canRedoCombined)
+        .opacity(handle.canRedoCombined ? 1 : 0.35)
+        Divider()
+        Button(action: { showInsertMenu = true }) {
+            Image(systemName: "plus")
+                .appFont(17, .semibold)
+                .foregroundColor(.primary)
+                .frame(width: 36, height: 36)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("插入")
+        Button(action: { showMoreMenu = true }) {
+            Image(systemName: "ellipsis")
+                .appFont(17, .semibold)
+                .foregroundColor(.primary)
+                .frame(width: 36, height: 36)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("更多")
+    }
+
+    private var isCustomColor: Bool {
+        guard settings.currentTool.isInk else { return false }
+        let hex = settings.currentPen.colorHex.uppercased()
+        return !AnnotationColor.allCases.map { $0.hexString.uppercased() }.contains(hex)
+    }
+
+    private var customColorDot: some View {
+        Button(action: { settingsTool = settings.currentTool }) {
+            Circle()
+                .fill(
+                    AngularGradient(gradient: Gradient(colors: [.red, .yellow, .green, .blue, .purple, .red]),
+                                    center: .center)
+                )
+                .frame(width: 26, height: 26)
+                .overlay(
+                    Circle()
+                        .stroke(AppTheme.blue, lineWidth: 2)
+                        .frame(width: 32, height: 32)
+                )
+                .frame(width: 36, height: 36)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("自定义颜色")
     }
 
     private func toolButton(_ t: AnnotationTool) -> some View {
-        Button(action: { tool = t }) {
+        Button(action: {
+            if settings.currentTool == t {
+                // 套索没有设置面板，再点不弹
+                if t != .lasso { settingsTool = t }
+            } else {
+                settings.currentTool = t
+            }
+        }) {
             Image(systemName: t.systemImage)
                 .appFont(17, .semibold)
-                .foregroundColor(tool == t ? .white : .primary)
+                .foregroundColor(settings.currentTool == t ? .white : .primary)
                 .frame(width: 36, height: 36)
-                .background(Circle().fill(tool == t ? AppTheme.blue : Color.clear))
+                .background(Circle().fill(settings.currentTool == t ? AppTheme.blue : Color.clear))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(t.label)
+        .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
+            if t != .lasso { settingsTool = t }
+        })
     }
 
     private func colorDot(_ c: AnnotationColor) -> some View {
-        Button(action: { color = c }) {
+        let selected = settings.currentTool.isInk
+            && settings.currentPen.colorHex.uppercased() == c.hexString.uppercased()
+        return Button(action: {
+            if !settings.currentTool.isInk {
+                settings.currentTool = .pen
+            }
+            settings.updatePen(settings.currentTool) { $0.colorHex = c.hexString }
+        }) {
             Circle()
                 .fill(c.color)
                 .frame(width: 26, height: 26)
                 .overlay(
                     Circle()
-                        .stroke(color == c ? AppTheme.blue : Color.clear, lineWidth: 2)
+                        .stroke(selected ? AppTheme.blue : Color.clear, lineWidth: 2)
                         .frame(width: 32, height: 32)
                 )
                 .frame(width: 36, height: 36)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(c.id)
+    }
+
+    private var insertMenu: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("插入").appFont(13, .semibold).foregroundColor(AppTheme.secondaryText)
+                .padding(.bottom, 4)
+            insertRow("文本框", "textbox") { overlayState.creation = .text }
+            insertRow("矩形", "rectangle") { overlayState.creation = .shape(.rect) }
+            insertRow("圆形", "circle") { overlayState.creation = .shape(.ellipse) }
+            insertRow("三角形", "triangle") { overlayState.creation = .shape(.triangle) }
+            insertRow("图片", "photo") { overlayState.creation = .image }
+            Text("点一下放下，拖一下拉框")
+                .appFont(11)
+                .foregroundColor(AppTheme.secondaryText)
+                .padding(.top, 6)
+        }
+        .padding(12)
+        .frame(width: 200)
+    }
+
+    private func insertRow(_ label: String, _ image: String, action: @escaping () -> Void) -> some View {
+        Button(action: {
+            action()
+            showInsertMenu = false
+        }) {
+            HStack(spacing: 10) {
+                Image(systemName: image).appFont(15)
+                Text(label).appFont(14)
+                Spacer()
+            }
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var moreMenu: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("已移除的工具").appFont(13, .semibold).foregroundColor(AppTheme.secondaryText)
+            if settings.hiddenToolList.isEmpty {
+                Text("没有已移除的工具").appFont(13).foregroundColor(AppTheme.secondaryText)
+            } else {
+                ForEach(settings.hiddenToolList) { t in
+                    Button(action: { settings.unhide(tool: t) }) {
+                        HStack(spacing: 8) {
+                            Image(systemName: t.systemImage).appFont(14)
+                            Text(t.label).appFont(14)
+                            Spacer()
+                            Image(systemName: "plus.circle").appFont(14).foregroundColor(AppTheme.blue)
+                        }
+                        .padding(.vertical, 4)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            Divider()
+            Button("全部重置") {
+                settings.resetAll()
+                showMoreMenu = false
+            }
+            .appFont(14)
+            .foregroundColor(.red)
+        }
+        .padding(12)
+        .frame(width: 220)
+    }
+}
+
+// MARK: - 笔设置面板（圆珠笔 / 铅笔 / 荧光笔 / 记号笔，同款结构）
+
+struct PenSettingsPanel: View {
+    let tool: AnnotationTool
+    @ObservedObject var settings: AnnotationSettingsStore
+    @Environment(\.dismiss) private var dismiss
+
+    private var pen: PenSettings { settings.settings.penSettings(for: tool) }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    widthRow
+                    opacityRow
+                    lineStyleRow
+                    if tool == .pen || tool == .marker || tool == .highlighter {
+                        Toggle("直线绘制", isOn: Binding(
+                            get: { pen.straighten },
+                            set: { settings.updatePen(tool) { $0.straighten = $1 } }))
+                    }
+                    stabilityRow
+                }
+                Section("颜色") {
+                    colorGrid
+                    ColorPicker("自定义颜色", selection: Binding(
+                        get: { Color(hexString: pen.colorHex) },
+                        set: { settings.updatePen(tool) { $0.colorHex = UIColor($1).hexString } }),
+                        supportsOpacity: false)
+                }
+                Section {
+                    Button("移除\(tool.settingsTitle)", role: .destructive) {
+                        settings.hide(tool: tool)
+                        dismiss()
+                    }
+                }
+            }
+            .navigationTitle(tool.settingsTitle)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("重置") { settings.reset(tool: tool) }
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("完成") { dismiss() }
+                        .appFont(14, .semibold)
+                        .foregroundColor(AppTheme.blue)
+                }
+            }
+        }
+        .frame(width: 340)
+    }
+
+    private var widthRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("粗细")
+                Spacer()
+                Text(String(format: "%.1f", pen.width))
+                    .appFont(14, .medium)
+                    .foregroundColor(AppTheme.secondaryText)
+            }
+            HStack(spacing: 12) {
+                Stepper("", value: Binding(
+                    get: { pen.width },
+                    set: { settings.updatePen(tool) { $0.width = $1 } }),
+                    in: tool.widthRange, step: tool == .highlighter ? 1 : 0.5)
+                    .labelsHidden()
+                Slider(value: Binding(
+                    get: { pen.width },
+                    set: { settings.updatePen(tool) { $0.width = $1 } }),
+                    in: tool.widthRange)
+            }
+        }
+    }
+
+    private var opacityRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("浓度")
+                Spacer()
+                Text("\(Int(pen.opacity * 100))%")
+                    .appFont(14, .medium)
+                    .foregroundColor(AppTheme.secondaryText)
+            }
+            Slider(value: Binding(
+                get: { pen.opacity },
+                set: { settings.updatePen(tool) { $0.opacity = $1 } }),
+                in: 0.1...1, step: 0.05)
+        }
+    }
+
+    private var lineStyleRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("线型")
+            Picker("线型", selection: Binding(
+                get: { pen.lineStyle },
+                set: { settings.updatePen(tool) { $0.lineStyle = $1 } })) {
+                ForEach(OverlayLineStyle.allCases, id: \.self) { style in
+                    Text(style.label).tag(style)
+                }
+            }
+            .pickerStyle(.segmented)
+            if pen.lineStyle != .solid {
+                Text("点线/虚线 PencilKit 不支持，走覆盖层自绘：画完可点选、拖动、删除，橡皮开“擦除胶带”时可擦。")
+                    .appFont(12)
+                    .foregroundColor(AppTheme.secondaryText)
+            }
+        }
+    }
+
+    private var stabilityRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("稳定性")
+                Spacer()
+                Text("\(Int(pen.stability))")
+                    .appFont(14, .medium)
+                    .foregroundColor(AppTheme.secondaryText)
+            }
+            Slider(value: Binding(
+                get: { pen.stability },
+                set: { settings.updatePen(tool) { $0.stability = $1 } }),
+                in: 0...10, step: 1)
+            Text("收笔后按强度平滑笔画（0 = 关）。落笔时原样、抬笔后变平滑——系统没给实时平滑接口，这是最接近的做法。")
+                .appFont(12)
+                .foregroundColor(AppTheme.secondaryText)
+        }
+    }
+
+    private var colorGrid: some View {
+        HStack(spacing: 12) {
+            ForEach(AnnotationColor.allCases) { c in
+                Button(action: {
+                    settings.updatePen(tool) { $0.colorHex = c.hexString }
+                }) {
+                    Circle()
+                        .fill(c.color)
+                        .frame(width: 30, height: 30)
+                        .overlay(Circle().stroke(
+                            pen.colorHex.uppercased() == c.hexString.uppercased() ? AppTheme.blue : Color.clear,
+                            lineWidth: 2))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
+// MARK: - 橡皮擦设置面板（照片同款：三档 + 开关 + 清除整页）
+
+struct EraserSettingsPanel: View {
+    @ObservedObject var settings: AnnotationSettingsStore
+    @ObservedObject var overlayState: AnnotationOverlayState
+    @ObservedObject var handle: PencilCanvasHandle
+    @Environment(\.dismiss) private var dismiss
+    @State private var showClearConfirm = false
+
+    private var eraser: EraserSettings { settings.settings.eraser }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    HStack(spacing: 10) {
+                        ForEach(EraserMode.allCases, id: \.self) { mode in
+                            modeButton(mode)
+                        }
+                    }
+                    if eraser.mode == .lasso {
+                        Text("圈选 = 套索：圈住笔画后可拖动移动；点空白处或切工具取消选择。")
+                            .appFont(12)
+                            .foregroundColor(AppTheme.secondaryText)
+                    }
+                }
+                Section {
+                    Toggle("仅擦除荧光笔笔迹", isOn: Binding(
+                        get: { eraser.onlyHighlighter },
+                        set: { settings.updateEraser { $0.onlyHighlighter = $1 } }))
+                    Toggle("擦除胶带", isOn: Binding(
+                        get: { eraser.erasesOverlay },
+                        set: { settings.updateEraser { $0.erasesOverlay = $1 } }))
+                    if eraser.erasesOverlay {
+                        Text("打开后橡皮也能删文本框、形状、图片那一层。")
+                            .appFont(12)
+                            .foregroundColor(AppTheme.secondaryText)
+                    }
+                    Toggle("压感橡皮", isOn: Binding(
+                        get: { eraser.pressureSensitive },
+                        set: { settings.updateEraser { $0.pressureSensitive = $1 } }))
+                    if eraser.pressureSensitive {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text("压力灵敏度")
+                                Spacer()
+                                Text("\(Int(eraser.sensitivity * 100))%")
+                                    .appFont(14, .medium)
+                                    .foregroundColor(AppTheme.secondaryText)
+                            }
+                            Slider(value: Binding(
+                                get: { eraser.sensitivity },
+                                set: { settings.updateEraser { $0.sensitivity = $1 } }),
+                                in: 0...1, step: 0.05)
+                            Text("系统没给压感橡皮接口：这是自研的自定义擦除，橡皮半径跟笔力走（笔越重擦得越宽）。")
+                                .appFont(12)
+                                .foregroundColor(AppTheme.secondaryText)
+                        }
+                    }
+                }
+                Section {
+                    Button("清除整个页面内容", role: .destructive) {
+                        showClearConfirm = true
+                    }
+                    .confirmationDialog("清除整页标注？", isPresented: $showClearConfirm) {
+                        Button("清除", role: .destructive) {
+                            handle.clearPage()
+                            overlayState.clear()
+                        }
+                        Button("取消", role: .cancel) {}
+                    } message: {
+                        Text("当前卡片的全部墨迹和覆盖层都会删除，可撤销。")
+                    }
+                }
+                Section {
+                    Button("移除橡皮擦", role: .destructive) {
+                        settings.hide(tool: .eraser)
+                        dismiss()
+                    }
+                }
+            }
+            .navigationTitle("橡皮擦")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("重置") { settings.reset(tool: .eraser) }
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("完成") { dismiss() }
+                        .appFont(14, .semibold)
+                        .foregroundColor(AppTheme.blue)
+                }
+            }
+        }
+        .frame(width: 340)
+    }
+
+    private func modeButton(_ mode: EraserMode) -> some View {
+        let selected = eraser.mode == mode
+        return Button(action: {
+            settings.updateEraser { $0.mode = mode }
+        }) {
+            VStack(spacing: 4) {
+                Image(systemName: mode.systemImage)
+                    .appFont(18)
+                Text(mode.label)
+                    .appFont(12)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background(selected ? AppTheme.blue.opacity(0.15) : Color.clear)
+            .cornerRadius(10)
+            .overlay(RoundedRectangle(cornerRadius: 10)
+                .stroke(selected ? AppTheme.blue : Color(.systemGray4), lineWidth: 1.5))
+        }
+        .buttonStyle(.plain)
     }
 }

@@ -523,6 +523,12 @@ struct BeisongChapterCardsView: View {
                                                     StarBadge(stars: card.level)
                                                     Text(card.title)
                                                         .appFont(15, .semibold)
+                                                    if overrides.hasAnnotation(card.id) {
+                                                        Image(systemName: "pencil.circle.fill")
+                                                            .appFont(13)
+                                                            .foregroundColor(AppTheme.blue)
+                                                            .accessibilityLabel("已标注")
+                                                    }
                                                 }
                                                 Text(overrides.effectiveBody(card))
                                                     .appFont(13, .medium)
@@ -598,6 +604,12 @@ struct BeisongCardCell: View {
                     Text(card.title)
                         .appFont(15, .semibold)
                         .lineLimit(2)
+                    if overrides.hasAnnotation(card.id) {
+                        Image(systemName: "pencil.circle.fill")
+                            .appFont(13)
+                            .foregroundColor(AppTheme.blue)
+                            .accessibilityLabel("已标注")
+                    }
                     Spacer()
                     CheckButton(checked: progressStore.isChecked(card.id)) {
                         progressStore.toggle(card.id)
