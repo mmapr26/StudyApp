@@ -4,7 +4,7 @@
 // 过了才编译发版——之前三版“写不上”都是发到用户手里才发现，以后这类问题在发版前拦住。
 //
 // 模拟器验的是手指触摸路径与功能逻辑（落笔真的出墨、工具条拖动不消失），
-// 验不了真 Pencil 的手感和用户 iPad 9 那块屏的观感，那仍是用户最后点一下确认。
+// 验不了真 Pencil 的手感和压感粗细，那仍是用户在 iPad Pro 12.9（第 6 代）上最后点一下确认。
 //
 // 注意（2026-12-02 第二轮失败教训，写死在测试里）：
 // 1. iPadOS 18 的 TabView 标签栏在顶部，XCTest 里不是 tabBars——别用
@@ -132,5 +132,32 @@ final class StudyAppUITests: XCTestCase {
         // 吸附：拖到左上角后应贴到左边（minX 比拖动前小，且靠近左边缘）
         XCTAssertLessThan(after.minX, before.minX, "工具条没吸附到左边")
         add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
+    /// ④ 钢笔：点工具条上的「钢笔」切到钢笔，再落一笔，笔画数 ≥ 1
+    /// （v2.4.4：照 OwlLuna 的办法接，PKInkingTool(.fountainPen)；验的是钢笔接线通、能出墨。
+    /// 压感粗细变化只能真 Pencil 上验，模拟器手指拖不出来。）
+    func testFountainPenDrawingProducesInk() {
+        openFirstBeisongCard()
+        enterAnnotationMode()
+        let fountainPen = app.buttons["钢笔"]
+        XCTAssertTrue(fountainPen.waitForExistence(timeout: 5), "工具条上没有「钢笔」")
+        fountainPen.tap()
+        XCTAssertEqual(strokeCount(), 0, "落笔前应为 0 笔")
+
+        let window = app.windows.firstMatch
+        let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.45))
+        let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.58, dy: 0.58))
+        start.press(forDuration: 0.1, thenDragTo: end)
+
+        var count = 0
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline {
+            count = strokeCount()
+            if count >= 1 { break }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        add(XCTAttachment(screenshot: app.screenshot()))
+        XCTAssertGreaterThanOrEqual(count, 1, "钢笔落笔后笔画数仍为 0：钢笔没接上")
     }
 }

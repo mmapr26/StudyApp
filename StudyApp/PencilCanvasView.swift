@@ -38,16 +38,20 @@ import UIKit
 //      在“我的 → 显示与布局”里仍可自由改）；工具条图标放大一档（工具 17→21pt、色点 26→30、
 //      按钮 36→44、条厚 52→60）。
 
-/// 标注工具（6 个；PencilKit 没有 PKRulerTool 这个类，尺子只能在系统 PKToolPicker 里出现，
-/// 自定义工具条做不了，所以按照片的竖排条只做到 6 个工具）
+/// 标注工具（7 个；PencilKit 没有 PKRulerTool 这个类，尺子只能在系统 PKToolPicker 里出现，
+/// 自定义工具条做不了，所以按照片的竖排条只做到 7 个工具）
+/// 钢笔（v2.4.4）：按 OwlLuna（owaisazmal/OwlLuna，MIT）的办法接——备忘录/自由笔记同款
+/// PencilKit 引擎，钢笔就是 PKInkingTool(.fountainPen)，压感粗细是墨水类型自带的，不用换引擎；
+/// 图标也照 OwlLuna：钢笔用 "paintbrush.pointed"。
 enum AnnotationTool: String, CaseIterable, Identifiable {
-    case pen, pencil, highlighter, marker, eraser, lasso
+    case pen, fountainPen, pencil, highlighter, marker, eraser, lasso
 
     var id: String { rawValue }
 
     var label: String {
         switch self {
         case .pen: return "画笔"
+        case .fountainPen: return "钢笔"
         case .pencil: return "铅笔"
         case .highlighter: return "荧光笔"
         case .marker: return "记号笔"
@@ -60,6 +64,7 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
     var settingsTitle: String {
         switch self {
         case .pen: return "圆珠笔"
+        case .fountainPen: return "钢笔"
         case .pencil: return "铅笔"
         case .highlighter: return "荧光笔"
         case .marker: return "记号笔"
@@ -71,6 +76,7 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
     var systemImage: String {
         switch self {
         case .pen: return "pencil"
+        case .fountainPen: return "paintbrush.pointed"
         case .pencil: return "pencil.tip"
         case .highlighter: return "highlighter"
         case .marker: return "paintbrush"
@@ -81,7 +87,7 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
 
     var isInk: Bool {
         switch self {
-        case .pen, .pencil, .highlighter, .marker: return true
+        case .pen, .fountainPen, .pencil, .highlighter, .marker: return true
         case .eraser, .lasso: return false
         }
     }
@@ -90,6 +96,7 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
     var widthRange: ClosedRange<CGFloat> {
         switch self {
         case .pen, .pencil: return 0.5...10
+        case .fountainPen: return 1...20
         case .highlighter: return 5...30
         case .marker: return 2...20
         case .eraser, .lasso: return 1...10
@@ -132,6 +139,7 @@ struct PenSettings: Codable, Equatable {
     static func defaults(for tool: AnnotationTool) -> PenSettings {
         switch tool {
         case .pen: return PenSettings(width: 5, opacity: 1, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
+        case .fountainPen: return PenSettings(width: 5, opacity: 1, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
         case .pencil: return PenSettings(width: 4, opacity: 1, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
         case .highlighter: return PenSettings(width: 14, opacity: 0.5, colorHex: "#FDD835", lineStyle: .solid, straighten: false, stability: 0)
         case .marker: return PenSettings(width: 8, opacity: 1, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
@@ -170,6 +178,7 @@ struct EraserSettings: Codable, Equatable {
 
 struct AnnotationToolSettings: Codable, Equatable {
     var pen: PenSettings = .defaults(for: .pen)
+    var fountainPen: PenSettings = .defaults(for: .fountainPen)
     var pencil: PenSettings = .defaults(for: .pencil)
     var highlighter: PenSettings = .defaults(for: .highlighter)
     var marker: PenSettings = .defaults(for: .marker)
@@ -179,6 +188,7 @@ struct AnnotationToolSettings: Codable, Equatable {
     func penSettings(for tool: AnnotationTool) -> PenSettings {
         switch tool {
         case .pen: return pen
+        case .fountainPen: return fountainPen
         case .pencil: return pencil
         case .highlighter: return highlighter
         case .marker: return marker
@@ -189,6 +199,7 @@ struct AnnotationToolSettings: Codable, Equatable {
     mutating func setPenSettings(_ value: PenSettings, for tool: AnnotationTool) {
         switch tool {
         case .pen: pen = value
+        case .fountainPen: fountainPen = value
         case .pencil: pencil = value
         case .highlighter: highlighter = value
         case .marker: marker = value
@@ -453,11 +464,12 @@ struct PencilCanvasView: UIViewRepresentable {
             let tool = settingsStore.currentTool
             let settings = settingsStore.settings
             switch tool {
-            case .pen, .pencil, .highlighter, .marker:
+            case .pen, .fountainPen, .pencil, .highlighter, .marker:
                 let pen = settings.penSettings(for: tool)
                 let color = (UIColor(hexString: pen.colorHex) ?? .black).withAlphaComponent(pen.opacity)
                 switch tool {
                 case .pen: return PKInkingTool(.pen, color: color, width: pen.width)
+                case .fountainPen: return PKInkingTool(.fountainPen, color: color, width: pen.width)
                 case .pencil: return PKInkingTool(.pencil, color: color, width: pen.width)
                 case .highlighter: return PKInkingTool(.marker, color: color, width: pen.width)
                 case .marker: return PKInkingTool(.marker, color: color, width: pen.width)
@@ -1361,7 +1373,7 @@ struct PenSettingsPanel: View {
                     widthRow
                     opacityRow
                     lineStyleRow
-                    if tool == .pen || tool == .marker || tool == .highlighter {
+                    if tool == .pen || tool == .fountainPen || tool == .marker || tool == .highlighter {
                         Toggle("直线绘制", isOn: Binding(
                             get: { pen.straighten },
                             set: { value in settings.updatePen(tool) { $0.straighten = value } }))
