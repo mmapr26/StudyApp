@@ -12,6 +12,8 @@
 //    直接等章列表出现就是“教基页已加载”。
 // 2. 模拟器默认竖屏时 NavigationSplitView 的侧栏是收起的（只剩“请在左侧选择章节”），
 //    章列表根本不在屏幕上。测试一律先转横屏，侧栏才会并排显示出来。
+// 3. 同一轮里各测试共用同一台模拟器、同一张卡，先画的笔迹会落盘留着，
+//    所以笔画数断言一律用“画完比画前涨了”，不要断言绝对 0（v2.4.4 第二轮就栽在这）。
 
 import XCTest
 
@@ -76,6 +78,23 @@ final class StudyAppUITests: XCTestCase {
         Int(app.staticTexts["annotation.strokeCount"].label) ?? 0
     }
 
+    /// 在卡片中部落一笔（横屏：侧栏在左，x 0.45–0.58 落在详情区，不碰工具条），
+    /// 并等笔画数涨过 before（收笔后 refresh() 才更新，轮询等它）。返回落笔后的笔画数。
+    private func drawStrokeAndWait(before: Int, timeout: TimeInterval = 5) -> Int {
+        let window = app.windows.firstMatch
+        let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.45))
+        let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.58, dy: 0.58))
+        start.press(forDuration: 0.1, thenDragTo: end)
+        var count = before
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            count = strokeCount()
+            if count > before { break }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        return count
+    }
+
     // MARK: - 测试
 
     /// ① 启动后教基章列表能加载（第一章出现）。
@@ -85,47 +104,38 @@ final class StudyAppUITests: XCTestCase {
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
-    /// ② 标注模式下落一笔，笔画数 ≥ 1（v2.4.3 的头号验证：画布移出 ScrollView 后真的能写上）。
+    /// ② 标注模式下落一笔，笔画数涨了（v2.4.3 的头号验证：画布移出 ScrollView 后真的能写上）。
     func testAnnotationDrawingProducesInk() {
         openFirstBeisongCard()
         enterAnnotationMode()
-        XCTAssertEqual(strokeCount(), 0, "落笔前应为 0 笔")
-
-        // 在卡片中部落一笔（横屏：侧栏在左，x 0.45–0.58 落在详情区，不碰工具条）
-        let window = app.windows.firstMatch
-        let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.45))
-        let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.58, dy: 0.58))
-        start.press(forDuration: 0.1, thenDragTo: end)
-
-        // 收笔后 refresh() 才更新笔画数，轮询等它
-        var count = 0
-        let deadline = Date().addingTimeInterval(5)
-        while Date() < deadline {
-            count = strokeCount()
-            if count >= 1 { break }
-            Thread.sleep(forTimeInterval: 0.2)
-        }
+        let before = strokeCount()
+        let count = drawStrokeAndWait(before: before)
         add(XCTAttachment(screenshot: app.screenshot()))
-        XCTAssertGreaterThanOrEqual(count, 1, "落笔后笔画数仍为 0：写不上")
+        XCTAssertGreaterThan(count, before, "落笔后笔画数没涨：写不上")
     }
 
-    /// ③ 工具条拖到左上角也不消失、且贴到左边（吸附）。
+    /// ③ 工具条从把手拖到左上角也不消失、且贴到左边（吸附）。
+    /// （v2.4.4 第二轮教训：别断言某个按钮的 frame——布局一变它可能解析到别的元素；
+    /// 直接断言工具条整体 annotation.toolbar 的 frame。）
     func testToolbarDragStaysOnScreenAndSnaps() {
         openFirstBeisongCard()
         enterAnnotationMode()
 
-        let insert = app.buttons["插入"]
-        let before = insert.frame
+        let toolbar = app.otherElements["annotation.toolbar"]
+        XCTAssertTrue(toolbar.waitForExistence(timeout: 5), "标注工具条没出现")
+        let handle = app.otherElements["annotation.toolbarHandle"]
+        XCTAssertTrue(handle.waitForExistence(timeout: 5), "工具条把手没出现")
+        let before = toolbar.frame
         let window = app.windows.firstMatch
         // press(forDuration:thenDragTo:) 在 XCUIElement 上只接受元素作终点；
-        // 拖到屏幕坐标要用 XCUICoordinate 版（起点取工具条中心）
-        let start = insert.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        // 拖到屏幕坐标要用 XCUICoordinate 版（起点取把手中心）
+        let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.02))
         start.press(forDuration: 0.3, thenDragTo: corner)
 
         // 松手后工具条仍在屏内（clampedCenter 保证不出屏）
-        XCTAssertTrue(insert.waitForExistence(timeout: 3), "工具条拖动后消失了")
-        let after = insert.frame
+        XCTAssertTrue(toolbar.waitForExistence(timeout: 3), "工具条拖动后消失了")
+        let after = toolbar.frame
         XCTAssertTrue(after.minX >= 0 && after.minY >= 0 &&
                       after.maxX <= window.frame.width && after.maxY <= window.frame.height,
                       "工具条拖出屏幕外：\(after)")
@@ -134,7 +144,7 @@ final class StudyAppUITests: XCTestCase {
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
-    /// ④ 钢笔：点工具条上的「钢笔」切到钢笔，再落一笔，笔画数 ≥ 1
+    /// ④ 钢笔：点工具条上的「钢笔」切到钢笔，再落一笔，笔画数涨了
     /// （v2.4.4：照 OwlLuna 的办法接，PKInkingTool(.fountainPen)；验的是钢笔接线通、能出墨。
     /// 压感粗细变化只能真 Pencil 上验，模拟器手指拖不出来。）
     func testFountainPenDrawingProducesInk() {
@@ -143,21 +153,81 @@ final class StudyAppUITests: XCTestCase {
         let fountainPen = app.buttons["钢笔"]
         XCTAssertTrue(fountainPen.waitForExistence(timeout: 5), "工具条上没有「钢笔」")
         fountainPen.tap()
-        XCTAssertEqual(strokeCount(), 0, "落笔前应为 0 笔")
+        let before = strokeCount()
+        let count = drawStrokeAndWait(before: before)
+        add(XCTAttachment(screenshot: app.screenshot()))
+        XCTAssertGreaterThan(count, before, "钢笔落笔后笔画数没涨：钢笔没接上")
+    }
 
+    /// ⑤ 全工具自测（v2.4.5，用户立规：所有工具都要试一遍、确认能用再交给他）：
+    /// 每一支墨水笔都点一遍、各落一笔，笔画数都得涨。iOS 26+ 多一支书法笔，有才测。
+    /// （顺序特意把「画笔」放最后：默认工具就是画笔，第一个点它会弹设置面板而不是选中。）
+    func testAllInkToolsDrawInk() {
+        openFirstBeisongCard()
+        enterAnnotationMode()
+        var tools = ["细线笔", "钢笔", "铅笔", "荧光笔", "记号笔", "蜡笔", "水彩笔", "画笔"]
+        if app.buttons["书法笔"].exists { tools.append("书法笔") }
+        for label in tools {
+            let tool = app.buttons[label]
+            XCTAssertTrue(tool.waitForExistence(timeout: 5), "工具条上没有「\(label)」")
+            tool.tap()
+            let before = strokeCount()
+            let count = drawStrokeAndWait(before: before)
+            XCTAssertGreaterThan(count, before, "「\(label)」落笔后笔画数没涨：这支笔没接上")
+        }
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
+    /// ⑥ 橡皮：先画一笔，再切橡皮沿同一条线擦过去，笔画数得掉下来
+    /// （默认笔画模式 PKEraserTool(.vector)，擦的是整笔；卡上别的测试留的笔也在同一条线上，
+    /// 一起擦掉也算数，只看总数掉了就行）。
+    func testEraserRemovesInk() {
+        openFirstBeisongCard()
+        enterAnnotationMode()
+        // 先用铅笔画一笔（默认工具是画笔，点它会弹设置面板，所以用铅笔起手）
+        let pencil = app.buttons["铅笔"]
+        XCTAssertTrue(pencil.waitForExistence(timeout: 5), "工具条上没有「铅笔」")
+        pencil.tap()
+        let beforeDraw = strokeCount()
+        let beforeErase = drawStrokeAndWait(before: beforeDraw)
+        XCTAssertGreaterThan(beforeErase, beforeDraw, "橡皮测试：先画的一笔没出来")
+
+        let eraser = app.buttons["橡皮"]
+        XCTAssertTrue(eraser.waitForExistence(timeout: 5), "工具条上没有「橡皮」")
+        eraser.tap()
+        // 擦的范围比笔画稍长，保证碰上
         let window = app.windows.firstMatch
-        let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.45))
-        let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.58, dy: 0.58))
-        start.press(forDuration: 0.1, thenDragTo: end)
-
-        var count = 0
+        let eraseStart = window.coordinate(withNormalizedOffset: CGVector(dx: 0.42, dy: 0.42))
+        let eraseEnd = window.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.62))
+        eraseStart.press(forDuration: 0.1, thenDragTo: eraseEnd)
+        var count = beforeErase
         let deadline = Date().addingTimeInterval(5)
         while Date() < deadline {
             count = strokeCount()
-            if count >= 1 { break }
+            if count < beforeErase { break }
             Thread.sleep(forTimeInterval: 0.2)
         }
         add(XCTAttachment(screenshot: app.screenshot()))
-        XCTAssertGreaterThanOrEqual(count, 1, "钢笔落笔后笔画数仍为 0：钢笔没接上")
+        XCTAssertLessThan(count, beforeErase, "橡皮擦过之后笔画数没掉：橡皮没起作用")
+    }
+
+    /// ⑦ 套索：点套索能选中、不闪退、拖一下不产生墨迹。
+    /// （套索是 PencilKit 原生 PKLassoTool：圈选要靠手指画闭合圈，XCTest 的 press-drag
+    /// 只能画直线、画不出闭合圈，所以这里只验套索能选中、不闪退；真正的圈选手感在真机上验。）
+    func testLassoToolSelectable() {
+        openFirstBeisongCard()
+        enterAnnotationMode()
+        let lasso = app.buttons["套索"]
+        XCTAssertTrue(lasso.waitForExistence(timeout: 5), "工具条上没有「套索」")
+        lasso.tap()
+        let window = app.windows.firstMatch
+        let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.45))
+        let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.58, dy: 0.58))
+        let before = strokeCount()
+        start.press(forDuration: 0.1, thenDragTo: end)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(strokeCount(), before, "套索拖动后笔画数变了（套索不该产生墨迹）")
+        XCTAssertTrue(app.buttons["套索"].exists, "套索拖动后工具条不见了")
+        add(XCTAttachment(screenshot: app.screenshot()))
     }
 }

@@ -38,23 +38,29 @@ import UIKit
 //      在“我的 → 显示与布局”里仍可自由改）；工具条图标放大一档（工具 17→21pt、色点 26→30、
 //      按钮 36→44、条厚 52→60）。
 
-/// 标注工具（7 个；PencilKit 没有 PKRulerTool 这个类，尺子只能在系统 PKToolPicker 里出现，
-/// 自定义工具条做不了，所以按照片的竖排条只做到 7 个工具）
-/// 钢笔（v2.4.4）：按 OwlLuna（owaisazmal/OwlLuna，MIT）的办法接——备忘录/自由笔记同款
-/// PencilKit 引擎，钢笔就是 PKInkingTool(.fountainPen)，压感粗细是墨水类型自带的，不用换引擎；
-/// 图标也照 OwlLuna：钢笔用 "paintbrush.pointed"。
+/// 标注工具（11 个；PencilKit 没有 PKRulerTool 这个类，尺子只能在系统 PKToolPicker 里出现，
+/// 自定义工具条做不了，所以按照片的竖排条只做到 11 个工具）
+/// 钢笔（v2.4.4）与细线笔/蜡笔/水彩笔/书法笔（v2.4.5）：按 OwlLuna（owaisazmal/OwlLuna，MIT）的
+/// 办法接——备忘录/自由笔记同款 PencilKit 引擎，PKInkingTool 换墨水类型就行，压感粗细是墨水
+/// 类型自带的，不用换引擎；图标也照 OwlLuna（水彩笔改用 "drop.fill"，因 "paintbrush" 已被记号笔占）。
+/// 书法笔就是 iOS 26+ 的芦苇笔 .reed，iOS 18 上不显示，升级系统后自己出来。
 enum AnnotationTool: String, CaseIterable, Identifiable {
-    case pen, fountainPen, pencil, highlighter, marker, eraser, lasso
+    // 顺序照 OwlLuna：圆珠笔、细线笔、钢笔、书法笔、铅笔、荧光笔、记号笔、蜡笔、水彩笔、橡皮、套索
+    case pen, fineliner, fountainPen, calligraphy, pencil, highlighter, marker, crayon, watercolor, eraser, lasso
 
     var id: String { rawValue }
 
     var label: String {
         switch self {
         case .pen: return "画笔"
+        case .fineliner: return "细线笔"
         case .fountainPen: return "钢笔"
+        case .calligraphy: return "书法笔"
         case .pencil: return "铅笔"
         case .highlighter: return "荧光笔"
         case .marker: return "记号笔"
+        case .crayon: return "蜡笔"
+        case .watercolor: return "水彩笔"
         case .eraser: return "橡皮"
         case .lasso: return "套索"
         }
@@ -64,10 +70,14 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
     var settingsTitle: String {
         switch self {
         case .pen: return "圆珠笔"
+        case .fineliner: return "细线笔"
         case .fountainPen: return "钢笔"
+        case .calligraphy: return "书法笔"
         case .pencil: return "铅笔"
         case .highlighter: return "荧光笔"
         case .marker: return "记号笔"
+        case .crayon: return "蜡笔"
+        case .watercolor: return "水彩笔"
         case .eraser: return "橡皮擦"
         case .lasso: return "套索"
         }
@@ -76,10 +86,14 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
     var systemImage: String {
         switch self {
         case .pen: return "pencil"
+        case .fineliner: return "pencil.line"
         case .fountainPen: return "paintbrush.pointed"
+        case .calligraphy: return "pencil.and.scribble"
         case .pencil: return "pencil.tip"
         case .highlighter: return "highlighter"
         case .marker: return "paintbrush"
+        case .crayon: return "scribble"
+        case .watercolor: return "drop.fill"
         case .eraser: return "eraser"
         case .lasso: return "lasso"
         }
@@ -87,7 +101,7 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
 
     var isInk: Bool {
         switch self {
-        case .pen, .fountainPen, .pencil, .highlighter, .marker: return true
+        case .pen, .fineliner, .fountainPen, .calligraphy, .pencil, .highlighter, .marker, .crayon, .watercolor: return true
         case .eraser, .lasso: return false
         }
     }
@@ -96,9 +110,12 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
     var widthRange: ClosedRange<CGFloat> {
         switch self {
         case .pen, .pencil: return 0.5...10
+        case .fineliner: return 0.25...10
         case .fountainPen: return 1...20
+        case .calligraphy: return 1...20
         case .highlighter: return 5...30
         case .marker: return 2...20
+        case .crayon, .watercolor: return 2...30
         case .eraser, .lasso: return 1...10
         }
     }
@@ -139,10 +156,14 @@ struct PenSettings: Codable, Equatable {
     static func defaults(for tool: AnnotationTool) -> PenSettings {
         switch tool {
         case .pen: return PenSettings(width: 5, opacity: 1, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
+        case .fineliner: return PenSettings(width: 2, opacity: 1, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
         case .fountainPen: return PenSettings(width: 5, opacity: 1, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
+        case .calligraphy: return PenSettings(width: 5, opacity: 1, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
         case .pencil: return PenSettings(width: 4, opacity: 1, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
         case .highlighter: return PenSettings(width: 14, opacity: 0.5, colorHex: "#FDD835", lineStyle: .solid, straighten: false, stability: 0)
         case .marker: return PenSettings(width: 8, opacity: 1, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
+        case .crayon: return PenSettings(width: 8, opacity: 1, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
+        case .watercolor: return PenSettings(width: 12, opacity: 1, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
         case .eraser, .lasso: return PenSettings(width: 5, opacity: 1, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
         }
     }
@@ -178,20 +199,28 @@ struct EraserSettings: Codable, Equatable {
 
 struct AnnotationToolSettings: Codable, Equatable {
     var pen: PenSettings = .defaults(for: .pen)
+    var fineliner: PenSettings = .defaults(for: .fineliner)
     var fountainPen: PenSettings = .defaults(for: .fountainPen)
+    var calligraphy: PenSettings = .defaults(for: .calligraphy)
     var pencil: PenSettings = .defaults(for: .pencil)
     var highlighter: PenSettings = .defaults(for: .highlighter)
     var marker: PenSettings = .defaults(for: .marker)
+    var crayon: PenSettings = .defaults(for: .crayon)
+    var watercolor: PenSettings = .defaults(for: .watercolor)
     var eraser: EraserSettings = EraserSettings()
     var hiddenTools: [String] = []
 
     func penSettings(for tool: AnnotationTool) -> PenSettings {
         switch tool {
         case .pen: return pen
+        case .fineliner: return fineliner
         case .fountainPen: return fountainPen
+        case .calligraphy: return calligraphy
         case .pencil: return pencil
         case .highlighter: return highlighter
         case .marker: return marker
+        case .crayon: return crayon
+        case .watercolor: return watercolor
         case .eraser, .lasso: return .defaults(for: tool)
         }
     }
@@ -199,10 +228,14 @@ struct AnnotationToolSettings: Codable, Equatable {
     mutating func setPenSettings(_ value: PenSettings, for tool: AnnotationTool) {
         switch tool {
         case .pen: pen = value
+        case .fineliner: fineliner = value
         case .fountainPen: fountainPen = value
+        case .calligraphy: calligraphy = value
         case .pencil: pencil = value
         case .highlighter: highlighter = value
         case .marker: marker = value
+        case .crayon: crayon = value
+        case .watercolor: watercolor = value
         case .eraser, .lasso: break
         }
     }
@@ -273,11 +306,29 @@ final class AnnotationSettingsStore: ObservableObject {
     }
 
     var visibleTools: [AnnotationTool] {
-        AnnotationTool.allCases.filter { !settings.hiddenTools.contains($0.rawValue) }
+        AnnotationTool.allCases.filter { tool in
+            // 书法笔（芦苇笔 .reed）是 iOS 26+ 才有的墨水，旧系统上不显示（照 OwlLuna 的 kinds 做法）；
+            // CI 模拟器是 iOS 26.2，那边会显示并参与测试。
+            if tool == .calligraphy {
+                if #available(iOS 26.0, *) {
+                    return !settings.hiddenTools.contains(tool.rawValue)
+                }
+                return false
+            }
+            return !settings.hiddenTools.contains(tool.rawValue)
+        }
     }
 
     var hiddenToolList: [AnnotationTool] {
-        AnnotationTool.allCases.filter { settings.hiddenTools.contains($0.rawValue) }
+        AnnotationTool.allCases.filter { tool in
+            if tool == .calligraphy {
+                if #available(iOS 26.0, *) {
+                    return settings.hiddenTools.contains(tool.rawValue)
+                }
+                return false
+            }
+            return settings.hiddenTools.contains(tool.rawValue)
+        }
     }
 }
 
@@ -464,11 +515,18 @@ struct PencilCanvasView: UIViewRepresentable {
             let tool = settingsStore.currentTool
             let settings = settingsStore.settings
             switch tool {
-            case .pen, .fountainPen, .pencil, .highlighter, .marker:
+            case .pen, .fountainPen, .fineliner, .crayon, .watercolor, .calligraphy, .pencil, .highlighter, .marker:
                 let pen = settings.penSettings(for: tool)
                 let color = (UIColor(hexString: pen.colorHex) ?? .black).withAlphaComponent(pen.opacity)
                 switch tool {
                 case .pen: return PKInkingTool(.pen, color: color, width: pen.width)
+                case .fineliner:
+                    // .monoline 是 iOS 17+ 的墨水（版本 2），iOS 16 回退圆珠笔
+                    if #available(iOS 17.0, *) {
+                        return PKInkingTool(.monoline, color: color, width: pen.width)
+                    } else {
+                        return PKInkingTool(.pen, color: color, width: pen.width)
+                    }
                 case .fountainPen:
                     // .fountainPen 是 iOS 17 才有的墨水类型（部署目标 iOS 16 编不过），
                     // iOS 17+ 用真钢笔，iOS 16 回退成普通圆珠笔。用户在 iOS 18 上，走的是真钢笔。
@@ -477,9 +535,33 @@ struct PencilCanvasView: UIViewRepresentable {
                     } else {
                         return PKInkingTool(.pen, color: color, width: pen.width)
                     }
+                case .calligraphy:
+                    // .reed（芦苇笔）是 iOS 26+ 的墨水（版本 4）；iOS 17–25 回退钢笔，
+                    // iOS 16 回退圆珠笔。用户在 iOS 18 上，书法笔不显示，升级系统后自己出来。
+                    if #available(iOS 26.0, *) {
+                        return PKInkingTool(.reed, color: color, width: pen.width)
+                    } else if #available(iOS 17.0, *) {
+                        return PKInkingTool(.fountainPen, color: color, width: pen.width)
+                    } else {
+                        return PKInkingTool(.pen, color: color, width: pen.width)
+                    }
                 case .pencil: return PKInkingTool(.pencil, color: color, width: pen.width)
                 case .highlighter: return PKInkingTool(.marker, color: color, width: pen.width)
                 case .marker: return PKInkingTool(.marker, color: color, width: pen.width)
+                case .crayon:
+                    // .crayon 是 iOS 17+ 的墨水，iOS 16 回退铅笔
+                    if #available(iOS 17.0, *) {
+                        return PKInkingTool(.crayon, color: color, width: pen.width)
+                    } else {
+                        return PKInkingTool(.pencil, color: color, width: pen.width)
+                    }
+                case .watercolor:
+                    // .watercolor 是 iOS 17+ 的墨水，iOS 16 回退记号笔
+                    if #available(iOS 17.0, *) {
+                        return PKInkingTool(.watercolor, color: color, width: pen.width)
+                    } else {
+                        return PKInkingTool(.marker, color: color, width: pen.width)
+                    }
                 default: return PKInkingTool(.pen, color: color, width: pen.width)
                 }
             case .eraser:
@@ -959,14 +1041,22 @@ struct AnnotationToolbarView: View {
     @State private var showInsertMenu = false
     @State private var showMoreMenu = false
 
-    private static let thickness: CGFloat = 48
+    /// v2.4.5：条厚 48→40（用户要求再缩小；按钮 36→32、图标 18→16、色点 24→20）
+    private static let thickness: CGFloat = 40
 
     private var edge: ToolbarEdge { ToolbarEdge(rawValue: edgeRaw) ?? .trailing }
     private var isVertical: Bool { edge == .leading || edge == .trailing }
 
-    /// 6 工具 + 6 色 + 撤销重做 + 插入 + 更多 ≈ 700（v2.4.3 按钮 44→36 收小；把手占一点），窄屏时缩到容器内
+    /// 工具条长度（v2.4.5：按内容贴合，不再固定 720——按钮收小到 32 后，
+    /// 10 支笔（iOS 18）约 709，11 支笔（iOS 26 含书法笔）约 743；窄屏时缩到容器内）
     private var length: CGFloat {
-        max(200, min(720, (isVertical ? containerSize.height : containerSize.width) - 16))
+        let n = CGFloat(settings.visibleTools.count)
+        // 内容长 = 把手 4 + n 支笔×32 + 分隔线 3×1 + 6 色×32 + 撤销重做×32 + 插入更多×32
+        //        + 间距 (n+13)×2 + 两边 padding 16；自定义颜色圆点在时再 +34
+        var content = 34 * n + 369
+        if isCustomColor { content += 34 }
+        let along = isVertical ? containerSize.height : containerSize.width
+        return max(200, min(760, along - 16, content))
     }
 
     private var center: CGPoint {
@@ -1046,17 +1136,20 @@ struct AnnotationToolbarView: View {
                 .accessibilityIdentifier("annotation.strokeCount")
             Group {
                 if isVertical {
-                    VStack(spacing: 4) { toolbarContent }
+                    VStack(spacing: 2) { toolbarContent }
                 } else {
-                    HStack(spacing: 4) { toolbarContent }
+                    HStack(spacing: 2) { toolbarContent }
                 }
             }
             .padding(8)
             .frame(width: isVertical ? Self.thickness : length,
                    height: isVertical ? length : Self.thickness)
             .background(AppTheme.cardBackground)
-            .cornerRadius(24)
+            .cornerRadius(20)
             .shadow(color: .black.opacity(0.15), radius: 8, x: 0, y: 2)
+            // 测试钩子：UI 测试直接断言工具条整体在屏内（不只看某个按钮）
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("annotation.toolbar")
             .position(displayedCenter)
             .gesture(
                 DragGesture()
@@ -1172,6 +1265,9 @@ struct AnnotationToolbarView: View {
         Capsule()
             .fill(Color.secondary.opacity(0.5))
             .frame(width: isVertical ? 20 : 4, height: isVertical ? 4 : 20)
+            // 测试钩子：UI 测试从把手拖工具条（把手就是给人拖的，比从按钮拖稳）
+            .accessibilityLabel("拖动把手")
+            .accessibilityIdentifier("annotation.toolbarHandle")
         ForEach(settings.visibleTools) { t in
             toolButton(t)
         }
@@ -1185,18 +1281,18 @@ struct AnnotationToolbarView: View {
         Divider()
         Button(action: { handle.undoCombined() }) {
             Image(systemName: "arrow.uturn.backward")
-                .appFont(16, .semibold)
+                .appFont(14, .semibold)
                 .foregroundColor(handle.canUndoCombined ? .primary : AppTheme.secondaryText)
-                .frame(width: 36, height: 36)
+                .frame(width: 32, height: 32)
         }
         .buttonStyle(.plain)
         .disabled(!handle.canUndoCombined)
         .opacity(handle.canUndoCombined ? 1 : 0.35)
         Button(action: { handle.redoCombined() }) {
             Image(systemName: "arrow.uturn.forward")
-                .appFont(16, .semibold)
+                .appFont(14, .semibold)
                 .foregroundColor(handle.canRedoCombined ? .primary : AppTheme.secondaryText)
-                .frame(width: 36, height: 36)
+                .frame(width: 32, height: 32)
         }
         .buttonStyle(.plain)
         .disabled(!handle.canRedoCombined)
@@ -1204,17 +1300,17 @@ struct AnnotationToolbarView: View {
         Divider()
         Button(action: { showInsertMenu = true }) {
             Image(systemName: "plus")
-                .appFont(16, .semibold)
+                .appFont(14, .semibold)
                 .foregroundColor(.primary)
-                .frame(width: 36, height: 36)
+                .frame(width: 32, height: 32)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("插入")
         Button(action: { showMoreMenu = true }) {
             Image(systemName: "ellipsis")
-                .appFont(16, .semibold)
+                .appFont(14, .semibold)
                 .foregroundColor(.primary)
-                .frame(width: 36, height: 36)
+                .frame(width: 32, height: 32)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("更多")
@@ -1233,13 +1329,13 @@ struct AnnotationToolbarView: View {
                     AngularGradient(gradient: Gradient(colors: [.red, .yellow, .green, .blue, .purple, .red]),
                                     center: .center)
                 )
-                .frame(width: 24, height: 24)
+                .frame(width: 20, height: 20)
                 .overlay(
                     Circle()
                         .stroke(AppTheme.blue, lineWidth: 2)
-                        .frame(width: 30, height: 30)
+                        .frame(width: 26, height: 26)
                 )
-                .frame(width: 36, height: 36)
+                .frame(width: 32, height: 32)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("自定义颜色")
@@ -1255,9 +1351,9 @@ struct AnnotationToolbarView: View {
             }
         }) {
             Image(systemName: t.systemImage)
-                .appFont(18, .semibold)
+                .appFont(16, .semibold)
                 .foregroundColor(settings.currentTool == t ? .white : .primary)
-                .frame(width: 36, height: 36)
+                .frame(width: 32, height: 32)
                 .background(Circle().fill(settings.currentTool == t ? AppTheme.blue : Color.clear))
         }
         .buttonStyle(.plain)
@@ -1278,13 +1374,13 @@ struct AnnotationToolbarView: View {
         }) {
             Circle()
                 .fill(c.color)
-                .frame(width: 24, height: 24)
+                .frame(width: 20, height: 20)
                 .overlay(
                     Circle()
                         .stroke(selected ? AppTheme.blue : Color.clear, lineWidth: 2)
-                        .frame(width: 30, height: 30)
+                        .frame(width: 26, height: 26)
                 )
-                .frame(width: 36, height: 36)
+                .frame(width: 32, height: 32)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(c.id)
@@ -1380,7 +1476,7 @@ struct PenSettingsPanel: View {
                     widthRow
                     opacityRow
                     lineStyleRow
-                    if tool == .pen || tool == .fountainPen || tool == .marker || tool == .highlighter {
+                    if tool == .pen || tool == .fineliner || tool == .fountainPen || tool == .marker || tool == .highlighter {
                         Toggle("直线绘制", isOn: Binding(
                             get: { pen.straighten },
                             set: { value in settings.updatePen(tool) { $0.straighten = value } }))
