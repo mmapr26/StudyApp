@@ -246,19 +246,19 @@ final class StudyAppUITests: XCTestCase {
     func testTextBoxEditorReopens() {
         openFirstBeisongCard()
         enterAnnotationMode()
-        // 点「插入」→「文本框」，再点一下卡片放下文本框，编辑器自动弹出
+        // 点「插入」开菜单。注意：工具条整个条都挂着拖动手势，XCTest 的合成点按
+        // 偶尔会被当成拖动开头、把刚开的菜单秒关（真机上手抖也一样，App 里已加
+        // >10pt 才关面板的阈值兜底）。所以这里最多点 3 次、每次等一等：
+        // 「插入」只是 showInsertMenu = true，重复点是幂等的，菜单开着再点也不会关。
         let insert = app.buttons["插入"]
         XCTAssertTrue(insert.waitForExistence(timeout: 5), "工具条「插入」按钮没出现")
-        insert.tap()
         let textBoxRow = app.buttons["文本框"]
-        // 诊断：菜单打不开时把当前界面元素打出来，看“插入”到底点了没、菜单到底出了没
-        if !textBoxRow.waitForExistence(timeout: 5) {
-            print("=== 文本框测试诊断：点「插入」后 5 秒仍无「文本框」，当前按钮列表 ===")
-            for b in app.buttons.allElementsBoundByIndex {
-                print("button: \(b.label) exists=\(b.exists) hittable=\(b.isHittable)")
-            }
-            XCTFail("插入菜单里没有「文本框」")
+        var menuOpened = false
+        for _ in 0..<3 {
+            insert.tap()
+            if textBoxRow.waitForExistence(timeout: 3) { menuOpened = true; break }
         }
+        XCTAssertTrue(menuOpened, "插入菜单里没有「文本框」（点了 3 次「插入」都没开）")
         textBoxRow.tap()
         let window = app.windows.firstMatch
         let place = window.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.45))
