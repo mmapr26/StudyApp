@@ -1214,10 +1214,14 @@ struct AnnotationToolbarView: View {
             .position(displayedCenter)
             .gesture(
                 DragGesture()
-                    .onChanged { _ in
-                        // 第一次变化时记下拖动起点中心；拖工具条换边时先把面板关了，免得面板留在原地
+                    .onChanged { value in
+                        // 第一次变化时记下拖动起点中心；拖工具条换边时先把面板关了，免得面板留在原地。
+                        // 注意：只有真的拖动了（位移 > 10pt）才关——点按钮时手指那点微动
+                        // 也会触发 onChanged，立刻关面板会把刚点的“插入”菜单秒关掉。
                         if dragStartCenter == nil { dragStartCenter = center }
-                        if panelOpen { closePanels() }
+                        if panelOpen && hypot(value.translation.width, value.translation.height) > 10 {
+                            closePanels()
+                        }
                     }
                     .updating($dragOffset) { value, state, _ in state = value.translation }
                     .onEnded { value in

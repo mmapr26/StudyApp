@@ -251,7 +251,14 @@ final class StudyAppUITests: XCTestCase {
         XCTAssertTrue(insert.waitForExistence(timeout: 5), "工具条「插入」按钮没出现")
         insert.tap()
         let textBoxRow = app.buttons["文本框"]
-        XCTAssertTrue(textBoxRow.waitForExistence(timeout: 5), "插入菜单里没有「文本框」")
+        // 诊断：菜单打不开时把当前界面元素打出来，看“插入”到底点了没、菜单到底出了没
+        if !textBoxRow.waitForExistence(timeout: 5) {
+            print("=== 文本框测试诊断：点「插入」后 5 秒仍无「文本框」，当前按钮列表 ===")
+            for b in app.buttons.allElementsBoundByIndex {
+                print("button: \(b.label) exists=\(b.exists) hittable=\(b.isHittable)")
+            }
+            XCTFail("插入菜单里没有「文本框」")
+        }
         textBoxRow.tap()
         let window = app.windows.firstMatch
         let place = window.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.45))
