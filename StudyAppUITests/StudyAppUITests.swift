@@ -114,9 +114,12 @@ final class StudyAppUITests: XCTestCase {
         XCTAssertGreaterThan(count, before, "落笔后笔画数没涨：写不上")
     }
 
-    /// ③ 工具条从把手拖到左上角也不消失、且贴到左边（吸附）。
+    /// ③ 工具条从「插入」按钮拖到左上角也不消失、且贴到左边（吸附）。
     /// （v2.4.5：断言把手和「更多」按钮的框，不用工具条整体的框——它的无障碍框
-    /// 比布局框高 74pt，会误报出屏；把手和按钮是简单图形，框准。）
+    /// 比布局框高 74pt，会误报出屏；把手和按钮是简单图形，框准。
+    /// 拖动起点用「插入」按钮不用把手：把手只有 20×4，XCTest 的合成拖动从它起手
+    /// 会拖不到边（v2.4.5 第三轮：只拖到 x=416 就停了）；插入按钮 32×32，起手稳。
+    /// 真手指拖把手是另一回事，用户真机上把手拖动正常。）
     func testToolbarDragStaysOnScreenAndSnaps() {
         openFirstBeisongCard()
         enterAnnotationMode()
@@ -125,11 +128,13 @@ final class StudyAppUITests: XCTestCase {
         XCTAssertTrue(toolbar.waitForExistence(timeout: 5), "标注工具条没出现")
         let handle = app.otherElements["annotation.toolbarHandle"]
         XCTAssertTrue(handle.waitForExistence(timeout: 5), "工具条把手没出现")
+        let insert = app.buttons["插入"]
+        XCTAssertTrue(insert.waitForExistence(timeout: 5), "工具条「插入」按钮没出现")
         let before = handle.frame
         let window = app.windows.firstMatch
         // press(forDuration:thenDragTo:) 在 XCUIElement 上只接受元素作终点；
-        // 拖到屏幕坐标要用 XCUICoordinate 版（起点取把手中心）
-        let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        // 拖到屏幕坐标要用 XCUICoordinate 版（起点取「插入」按钮中心）
+        let start = insert.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.02))
         start.press(forDuration: 0.3, thenDragTo: corner)
 
