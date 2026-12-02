@@ -163,7 +163,7 @@ struct PenSettings: Codable, Equatable {
         case .calligraphy: return PenSettings(width: 5, opacity: 1, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
         case .pencil: return PenSettings(width: 4, opacity: 1, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
         case .highlighter: return PenSettings(width: 14, opacity: 0.5, colorHex: "#FDD835", lineStyle: .solid, straighten: false, stability: 0)
-        case .marker: return PenSettings(width: 8, opacity: 1, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
+        case .marker: return PenSettings(width: 8, opacity: 0.5, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
         case .crayon: return PenSettings(width: 8, opacity: 1, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
         case .watercolor: return PenSettings(width: 12, opacity: 1, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
         case .eraser, .lasso: return PenSettings(width: 5, opacity: 1, colorHex: "#000000", lineStyle: .solid, straighten: false, stability: 0)
@@ -245,7 +245,16 @@ struct AnnotationToolSettings: Codable, Equatable {
 
 @MainActor
 final class AnnotationSettingsStore: ObservableObject {
-    @Published var currentTool: AnnotationTool = .pen
+    @Published var currentTool: AnnotationTool = .pen {
+        didSet {
+            // 记下上一支笔（双击笔“切回上支笔”用；切橡皮另有 toolBeforeEraser）
+            if oldValue != currentTool { previousTool = oldValue }
+        }
+    }
+    /// 上一支笔（currentTool 每次换都记）
+    private(set) var previousTool: AnnotationTool = .pen
+    /// 切橡皮前是哪支笔（双击笔切回用）
+    private var toolBeforeEraser: AnnotationTool?
     @Published var settings: AnnotationToolSettings = AnnotationToolSettings() {
         didSet { save() }
     }
@@ -291,6 +300,26 @@ final class AnnotationSettingsStore: ObservableObject {
         if !visibleTools.contains(currentTool) {
             currentTool = .pen
         }
+    }
+
+    /// 双击笔（系统默认“切橡皮”）：笔 <-> 橡皮来回切，切回的是切橡皮前那支笔。
+    /// 用户直接点工具条切到橡皮、再双击，也能靠 previousTool 切回。
+    func toggleEraser() {
+        if currentTool == .eraser {
+            let back = toolBeforeEraser ?? previousTool
+            currentTool = visibleTools.contains(back) ? back : .pen
+            toolBeforeEraser = nil
+        } else {
+            toolBeforeEraser = currentTool
+            currentTool = .eraser
+        }
+    }
+
+    /// 双击笔（系统设成“切回上支笔”时）：回到上一支笔
+    func switchToPreviousTool() {
+        let prev = previousTool
+        guard prev != currentTool, visibleTools.contains(prev) else { return }
+        currentTool = prev
     }
 
     func hide(tool: AnnotationTool) {
@@ -443,6 +472,9 @@ struct PencilCanvasView: UIViewRepresentable {
         // 落笔不出墨（却能点按钮）；.anyInput 让笔、手指、任何手写笔都能画。
         canvas.drawingPolicy = .anyInput
         canvas.delegate = context.coordinator
+        // 双击笔切橡皮：这是 Apple Pencil 的系统手势，App 必须自己挂
+        // UIPencilInteraction 才会响应（否则双击什么都不发生）
+        canvas.addInteraction(UIPencilInteraction(delegate: context.coordinator))
         canvas.tool = context.coordinator.pkTool()
         context.coordinator.noteAppliedConfig()
         handle.canvas = canvas
@@ -463,7 +495,7 @@ struct PencilCanvasView: UIViewRepresentable {
     /// 画布的 delegate 与保存逻辑都跑在主线程（UIViewRepresentable 本身就是 @MainActor），
     /// 所以 Coordinator 也标 @MainActor，调 CardOverridesStore 时隔离正确。
     @MainActor
-    final class Coordinator: NSObject, PKCanvasViewDelegate {
+    final class Coordinator: NSObject, PKCanvasViewDelegate, UIPencilInteractionDelegate {
         let store: CardOverridesStore
         let handle: PencilCanvasHandle
         let settingsStore: AnnotationSettingsStore
@@ -519,7 +551,10 @@ struct PencilCanvasView: UIViewRepresentable {
             switch tool {
             case .pen, .fountainPen, .fineliner, .crayon, .watercolor, .calligraphy, .pencil, .highlighter, .marker:
                 let pen = settings.penSettings(for: tool)
-                let color = (UIColor(hexString: pen.colorHex) ?? .black).withAlphaComponent(pen.opacity)
+                // 记号笔/荧光笔是划重点的：透明度封顶 0.5，黑色半透明也不会把黑字盖住。
+                // 不只改默认值——用户以前存过 1.0、或把浓度滑满，照样封顶。
+                let effectiveOpacity = (tool == .marker || tool == .highlighter) ? min(pen.opacity, 0.5) : pen.opacity
+                let color = (UIColor(hexString: pen.colorHex) ?? .black).withAlphaComponent(effectiveOpacity)
                 switch tool {
                 case .pen: return PKInkingTool(.pen, color: color, width: pen.width)
                 case .fineliner:
@@ -694,6 +729,24 @@ struct PencilCanvasView: UIViewRepresentable {
             postProcessLastStrokeIfNeeded(canvas: canvasView)
             scheduleSave()
             handle.refresh()
+        }
+
+        // MARK: UIPencilInteractionDelegate（双击笔）
+        //
+        // 双击笔是 Apple Pencil 2 / Pro 的硬件手势，系统设置（设置 > Apple Pencil >
+        // “双击”）决定双击干什么，默认是“在当前工具与橡皮之间切换”。App 必须自己接
+        // UIPencilInteraction 并读 UIPencilInteraction.preferredTapAction，否则双击没反应。
+        // 这个画布只在详情页点了“编辑”才挂出来，阅读态没有画布，所以只在标注态生效。
+        func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveTap tap: UIPencilInteraction.Tap) {
+            switch UIPencilInteraction.preferredTapAction {
+            case .switchEraser:
+                settingsStore.toggleEraser()
+            case .switchPrevious:
+                settingsStore.switchToPreviousTool()
+            default:
+                // 调色板那几项 App 里没有对应物，什么也不做
+                break
+            }
         }
 
         // MARK: 直线绘制 / 稳定性（收笔后重建最后一笔；落笔时原样）

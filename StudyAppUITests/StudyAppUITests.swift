@@ -236,4 +236,39 @@ final class StudyAppUITests: XCTestCase {
         XCTAssertTrue(app.buttons["套索"].exists, "套索拖动后工具条不见了")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
+
+    /// ⑧ 文本框：新建后编辑器能打开，关掉之后再点「编辑文字」还能重新打开
+    /// （v2.4.6，用户真机报障：之前 .sheet(isPresented:) 挂在 ForEach 上，
+    /// 条目一变绑定就卡住，编辑器只弹一次、再也打不开；改成挂在稳定 Group 上的
+    /// .sheet(item:) + editingTextItem 后，关掉自动置 nil，再点必重弹。
+    /// 双击笔切橡皮是真 Pencil 的硬件手势，模拟器验不了，由用户在 iPad 上点；
+    /// 记号笔半透明是默认值 + 封顶，落笔出墨由测试⑤里的「记号笔」覆盖。）
+    func testTextBoxEditorReopens() {
+        openFirstBeisongCard()
+        enterAnnotationMode()
+        // 点「插入」→「文本框」，再点一下卡片放下文本框，编辑器自动弹出
+        let insert = app.buttons["插入"]
+        XCTAssertTrue(insert.waitForExistence(timeout: 5), "工具条「插入」按钮没出现")
+        insert.tap()
+        let textBoxRow = app.buttons["文本框"]
+        XCTAssertTrue(textBoxRow.waitForExistence(timeout: 5), "插入菜单里没有「文本框」")
+        textBoxRow.tap()
+        let window = app.windows.firstMatch
+        let place = window.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.45))
+        place.tap()
+        // 编辑器弹出来了（sheet 的导航栏标题是“文本框”）
+        let editorBar = app.navigationBars["文本框"]
+        XCTAssertTrue(editorBar.waitForExistence(timeout: 5), "新建文本框后编辑器没弹出来")
+        // 点“完成”提交并关掉编辑器
+        editorBar.buttons["完成"].tap()
+        XCTAssertFalse(editorBar.waitForExistence(timeout: 5), "点“完成”后编辑器没关掉")
+        // 文本框还选中着（「编辑文字」在），再点它，编辑器要重新弹出来
+        let editText = app.buttons["编辑文字"]
+        XCTAssertTrue(editText.waitForExistence(timeout: 5), "文本框没选中，「编辑文字」按钮没出现")
+        editText.tap()
+        XCTAssertTrue(editorBar.waitForExistence(timeout: 5), "再点文本框，编辑器没重新弹出来（v2.4.6 要修的就是这个）")
+        // 关掉，收尾
+        editorBar.buttons["取消"].tap()
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
 }

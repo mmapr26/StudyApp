@@ -153,7 +153,10 @@ final class AnnotationOverlayState: ObservableObject {
     @Published private(set) var items: [OverlayItem] = []
     @Published var selectedId: String?
     @Published var creation: OverlayCreation = .none
-    @Published var showTextEditor = false
+    /// 正在编辑的文本框（.sheet(item:) 用）：sheet 关掉时系统自动置 nil，
+    /// 再点同一文本框是“nil -> 有值”，一定会重新弹出。之前用 Bool + .sheet(isPresented:)
+    /// 挂在 ForEach 上，条目一变 sheet 就可能丢绑定、Bool 卡在 true，再也打不开。
+    @Published var editingTextItem: OverlayItem?
     @Published var showImagePicker = false
     @Published var pendingImageFrame: CGRect?
 
@@ -292,13 +295,21 @@ struct AnnotationOverlayView: View {
         // 只在自己那块矩形里接手势；空白处直接漏到下面的画布去画画。
         // 注意：条目的 .position 是相对外层 overlay ZStack（内容同尺寸）的坐标，
         // 所以这里绝不能再套一层定尺寸的容器，否则坐标系和点按都会错。
-        ForEach(state.items) { item in
-            OverlayItemView(item: item, state: state, interactive: interactive)
-        }
-        .sheet(isPresented: $state.showTextEditor) {
-            if let item = state.selectedItem, item.kind == .text {
-                OverlayTextEditor(item: item, state: state)
+        // 注意：sheet 绝不能挂在 ForEach 上——条目一变 ForEach 身份就变，sheet 的
+        // 呈现状态会丢，Bool 绑定位就卡住再也打不开。挂在稳定的 Group 上，改用
+        // .sheet(item:)：关掉自动置 nil，再点就是 nil -> 有值，一定重弹。
+        // 只在标注态（interactive）弹：阅读态那个覆盖层也共享同一个 state，
+        // 不加这道门，两边会抢着弹同一个 sheet。
+        Group {
+            ForEach(state.items) { item in
+                OverlayItemView(item: item, state: state, interactive: interactive)
             }
+        }
+        .sheet(item: Binding(
+            get: { interactive ? state.editingTextItem : nil },
+            set: { state.editingTextItem = $0 }
+        )) { item in
+            OverlayTextEditor(item: item, state: state)
         }
         .sheet(isPresented: $state.showImagePicker) {
             PhotoPicker { image in
@@ -425,7 +436,7 @@ struct OverlayItemView: View {
                 // 文本框：点“编辑文字”
                 if item.kind == .text {
                     Button("编辑文字") {
-                        state.showTextEditor = true
+                        state.editingTextItem = item
                     }
                     .appFont(12, .semibold)
                     .foregroundColor(.white)
@@ -448,7 +459,7 @@ struct OverlayItemView: View {
             state.selectedId = item.id
             if item.kind == .text {
                 // 点文本框直接进编辑（选一次即改字，不用再找按钮）
-                state.showTextEditor = true
+                state.editingTextItem = item
             }
         }
         // 阅读态不挂拖动手势（否则会挡住卡片滚动）
@@ -635,7 +646,7 @@ struct OverlayCreationView: View {
                     item.textColorHex = settings.currentPen.colorHex
                     state.add(item)
                     state.creation = .none
-                    state.showTextEditor = true
+                    state.editingTextItem = item
                 case .shape(let kind):
                     guard moved >= 12 else { return }
                     let rect = CGRect(x: min(start.x, end.x), y: min(start.y, end.y),
