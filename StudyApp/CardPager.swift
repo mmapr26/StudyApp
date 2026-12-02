@@ -28,6 +28,26 @@ private struct ScrollOffsetKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
+/// v2.4.7：滚动偏移改走 onScrollGeometryChange（iOS 17+）。
+/// 根因：ScrollOffsetKey 是 GeometryReader + PreferenceKey，GeometryReader 只在 SwiftUI
+/// 排版时算一次；滚动是 UIKit 层的 contentOffset 变化，不触发 SwiftUI 排版，
+/// 所以 PreferenceKey 在滚动时永远不更新，scrollMinY 恒为 0，画布从不跟着动，
+/// 墨迹就钉死在屏幕上、正文在底下滚（v2.4.6 用户视频）。contentSize 恒为 0 也是同一条链。
+/// onScrollGeometryChange 是系统专门用来跟滚动几何的接口，滚动中会持续回调。
+/// iOS 16 没有这个接口，回退到 PreferenceKey（排版时那一次的值，聊胜于无）。
+private extension View {
+    @ViewBuilder
+    func trackCardScrollOffset(_ onChange: @escaping (CGFloat) -> Void) -> some View {
+        if #available(iOS 17.0, *) {
+            self.onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y }) { _, newY in
+                onChange(newY)
+            }
+        } else {
+            self
+        }
+    }
+}
+
 // MARK: - 上一张 / 下一张栏
 
 struct PrevNextBar: View {
@@ -169,6 +189,7 @@ struct BeisongCardPagerView: View {
                         .background(AppTheme.pageBackground)
                         .onPreferenceChange(ContentSizeKey.self) { contentSize = $0 }
                         .onPreferenceChange(ScrollOffsetKey.self) { scrollMinY = $0 }
+                        .trackCardScrollOffset { scrollMinY = -$0 }
                         // v2.4.3：画布不再嵌在 ScrollView 里——它以 .overlay 盖在滚动视图上面当独立层，
                         // 触摸不再经过滚动视图；滚动偏移同步给它，墨迹始终对齐正文。
                         // 必须用 .overlay 而不是再包一层 ZStack：ZStack 会按最矮的孩子定高，
@@ -215,6 +236,11 @@ struct BeisongCardPagerView: View {
                         AnnotationToolbarView(settings: annotationSettings, overlayState: overlayState,
                                               handle: annotationHandle, containerSize: geo.size)
                     }
+                    // 测试钩子（v2.4.7）：scrollMinY 暴露给 UI 测试，滚卡后应变负
+                    Text("\(Int(scrollMinY))")
+                        .font(.system(size: 1))
+                        .opacity(0)
+                        .accessibilityIdentifier("annotation.scrollOffset")
                 }
             }
             .background(AppTheme.pageBackground)
@@ -561,6 +587,7 @@ struct TiyuCardPagerView: View {
                         .background(AppTheme.pageBackground)
                         .onPreferenceChange(ContentSizeKey.self) { contentSize = $0 }
                         .onPreferenceChange(ScrollOffsetKey.self) { scrollMinY = $0 }
+                        .trackCardScrollOffset { scrollMinY = -$0 }
                         // v2.4.3：画布不再嵌在 ScrollView 里——它以 .overlay 盖在滚动视图上面当独立层，
                         // 触摸不再经过滚动视图；滚动偏移同步给它，墨迹始终对齐正文。
                         // 必须用 .overlay 而不是再包一层 ZStack：ZStack 会按最矮的孩子定高，
@@ -607,6 +634,11 @@ struct TiyuCardPagerView: View {
                         AnnotationToolbarView(settings: annotationSettings, overlayState: overlayState,
                                               handle: annotationHandle, containerSize: geo.size)
                     }
+                    // 测试钩子（v2.4.7）：scrollMinY 暴露给 UI 测试，滚卡后应变负
+                    Text("\(Int(scrollMinY))")
+                        .font(.system(size: 1))
+                        .opacity(0)
+                        .accessibilityIdentifier("annotation.scrollOffset")
                 }
             }
             .background(AppTheme.pageBackground)

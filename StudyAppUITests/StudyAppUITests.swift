@@ -78,6 +78,12 @@ final class StudyAppUITests: XCTestCase {
         Int(app.staticTexts["annotation.strokeCount"].label) ?? 0
     }
 
+    /// 读滚动偏移钩子（详情页里的隐藏 Text，label 是 scrollMinY 的整数值；
+    /// 未滚为 0，往下滚多少就为负多少）。
+    private func scrollOffset() -> Int {
+        Int(app.staticTexts["annotation.scrollOffset"].label) ?? 0
+    }
+
     /// 在卡片中部落一笔（横屏：侧栏在左，x 0.45–0.58 落在详情区，不碰工具条），
     /// 并等笔画数涨过 before（收笔后 refresh() 才更新，轮询等它）。返回落笔后的笔画数。
     private func drawStrokeAndWait(before: Int, timeout: TimeInterval = 5) -> Int {
@@ -234,6 +240,49 @@ final class StudyAppUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(strokeCount(), before, "套索拖动后笔画数变了（套索不该产生墨迹）")
         XCTAssertTrue(app.buttons["套索"].exists, "套索拖动后工具条不见了")
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
+    /// ⑧ 墨迹跟卡走（v2.4.7）：滚卡后 scrollMinY 变负（偏移同步在跑），笔画数不变（墨迹没丢）。
+    /// 根因是 ScrollOffsetKey（GeometryReader + PreferenceKey）滚动时不更新，
+    /// scrollMinY 恒为 0，画布钉死在屏幕上、正文在底下滚。修法是 onScrollGeometryChange
+    /// 直接读 ScrollView 的 contentOffset。阅读态先滚（此时画布不拦截手势，拖动就是滚动），
+    /// 再进标注态落笔，验证滚过之后还能写。
+    func testInkFollowsCardWhenScrolling() {
+        openFirstBeisongCard()
+        // 阅读态滚卡：从详情区往上滑，内容往下滚
+        let window = app.windows.firstMatch
+        let top = scrollOffset()
+        XCTAssertLessThan(abs(top), 20, "一进详情页 scrollMinY 就不是 0（起始偏移不对）")
+        let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.75))
+        let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.25))
+        start.press(forDuration: 0.1, thenDragTo: end)
+        // 等偏移同步：轮询等 scrollOffset 变负
+        var after = top
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline {
+            after = scrollOffset()
+            if after < -20 { break }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        XCTAssertLessThan(after, -20, "滚卡后 scrollMinY 没变负：偏移同步没跑，墨迹还是钉在屏幕上（v2.4.7 要修的就是这个）")
+        // 滚回顶部，偏移要回来
+        let backStart = window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.25))
+        let backEnd = window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.75))
+        backStart.press(forDuration: 0.1, thenDragTo: backEnd)
+        var back = after
+        let deadline2 = Date().addingTimeInterval(5)
+        while Date() < deadline2 {
+            back = scrollOffset()
+            if back > -20 { break }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        XCTAssertGreaterThan(back, -20, "滚回顶部后 scrollMinY 没回来")
+        // 进标注态落一笔，滚过之后还能写
+        enterAnnotationMode()
+        let c0 = strokeCount()
+        let drawn = drawStrokeAndWait(before: c0)
+        XCTAssertGreaterThan(drawn, c0, "滚卡后落笔没出墨")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
