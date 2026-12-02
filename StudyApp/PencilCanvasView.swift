@@ -1479,6 +1479,9 @@ struct AnnotationToolbarView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // 显式 label：label 是 Image + Text 的 HStack，不给的话 XCTest 按 label
+        // 找“文本框”对不上（工具条按钮都有显式 label，所以找得到）。
+        .accessibilityLabel(label)
     }
 
     private var moreMenu: some View {
