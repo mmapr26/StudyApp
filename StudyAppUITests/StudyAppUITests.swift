@@ -117,7 +117,11 @@ final class StudyAppUITests: XCTestCase {
         let insert = app.buttons["插入"]
         let before = insert.frame
         let window = app.windows.firstMatch
-        insert.press(forDuration: 0.3, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.02)))
+        // press(forDuration:thenDragTo:) 在 XCUIElement 上只接受元素作终点；
+        // 拖到屏幕坐标要用 XCUICoordinate 版（起点取工具条中心）
+        let start = insert.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.02))
+        start.press(forDuration: 0.3, thenDragTo: corner)
 
         // 松手后工具条仍在屏内（clampedCenter 保证不出屏）
         XCTAssertTrue(insert.waitForExistence(timeout: 3), "工具条拖动后消失了")
