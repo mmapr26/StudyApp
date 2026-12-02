@@ -184,6 +184,7 @@ struct BeisongCardPagerView: View {
                                                          reloadToken: reloadToken, width: contentSize.width,
                                                          handle: annotationHandle)
                                             .frame(width: contentSize.width, height: contentSize.height)
+                                            .border(Color.red, width: 3)
                                         AnnotationOverlayView(state: overlayState, interactive: true)
                                     }
                                     if isAnnotating && (overlayState.creation != .none || isDashedStrokeMode) {
@@ -575,6 +576,7 @@ struct TiyuCardPagerView: View {
                                                          reloadToken: reloadToken, width: contentSize.width,
                                                          handle: annotationHandle)
                                             .frame(width: contentSize.width, height: contentSize.height)
+                                            .border(Color.red, width: 3)
                                         AnnotationOverlayView(state: overlayState, interactive: true)
                                     }
                                     if isAnnotating && (overlayState.creation != .none || isDashedStrokeMode) {
