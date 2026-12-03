@@ -98,17 +98,36 @@ final class ContentStore: ObservableObject {
 
     func loadLocal() {
         loadState = .loading
-        if let data = try? Data(contentsOf: cacheURL),
-           let decoded = try? JSONDecoder().decode(StudyContent.self, from: data) {
-            baseContent = decoded
+        let cached = (try? Data(contentsOf: cacheURL))
+            .flatMap { try? JSONDecoder().decode(StudyContent.self, from: $0) }
+        let bundledData = Self.bundledContentURL()
+            .flatMap { try? Data(contentsOf: $0) }
+        let bundled = bundledData
+            .flatMap { try? JSONDecoder().decode(StudyContent.self, from: $0) }
+        // 缓存和包内快照谁新用谁：以前只认缓存，装了新版 App（包内更新）
+        // 也会被旧缓存钉死在旧内容上（v2.4.8 真机：分点重排 revision 6 看不到，
+        // 设备缓存里还是 revision 4）。包内更新时用包内的，并同步进缓存。
+        if let cached, let bundled {
+            if bundled.revision > cached.revision {
+                baseContent = bundled
+                if let data = bundledData {
+                    try? data.write(to: cacheURL, options: .atomic)
+                }
+            } else {
+                baseContent = cached
+            }
             recomputeContent()
             loadState = .ready
             return
         }
-        if let url = Self.bundledContentURL(),
-           let data = try? Data(contentsOf: url),
-           let decoded = try? JSONDecoder().decode(StudyContent.self, from: data) {
-            baseContent = decoded
+        if let cached {
+            baseContent = cached
+            recomputeContent()
+            loadState = .ready
+            return
+        }
+        if let bundled {
+            baseContent = bundled
             recomputeContent()
             loadState = .ready
             return
