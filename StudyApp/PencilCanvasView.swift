@@ -14,6 +14,8 @@ import UIKit
 // 分流做在 PenGateCanvasView 的 hitTest：手指触摸穿透到下面的 ScrollView，
 // 笔触摸才落到画布。drawingPolicy 仍保持 .anyInput（分流不在它身上；
 // 任何笔到了画布都能画，不重蹈 .pencilOnly 让第三方笔不出墨的覆辙）。
+// 同版另一半：每支笔都要有调色盘——工具条上的调色盘按钮改成笔类工具常驻，
+// 笔设置面板的颜色区挪到最顶部，打开就能选色/开自定义取色器。
 //
 // v2.4.0 变化：
 //   ① 每支笔独立设置（粗细/浓度/颜色/线型/直线绘制/稳定性），点工具再点一下弹设置面板，
@@ -1369,7 +1371,10 @@ struct AnnotationToolbarView: View {
         ForEach(AnnotationColor.allCases) { c in
             colorDot(c)
         }
-        if isCustomColor {
+        // 调色盘入口（v2.5.0）：以前只在当前色已是自定义色时才冒出来，平时根本找不到；
+        // 用户要求不管哪支笔颜色都要有调色盘，所以笔类工具常驻显示，
+        // 点开是设置面板、颜色区已挪到面板最顶部。
+        if settings.currentTool.isInk {
             customColorDot
         }
         Divider()
@@ -1410,12 +1415,6 @@ struct AnnotationToolbarView: View {
         .accessibilityLabel("更多")
     }
 
-    private var isCustomColor: Bool {
-        guard settings.currentTool.isInk else { return false }
-        let hex = settings.currentPen.colorHex.uppercased()
-        return !AnnotationColor.allCases.map { $0.hexString.uppercased() }.contains(hex)
-    }
-
     private var customColorDot: some View {
         Button(action: { settingsTool = settings.currentTool }) {
             Circle()
@@ -1432,7 +1431,7 @@ struct AnnotationToolbarView: View {
                 .frame(width: 32, height: 32)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("自定义颜色")
+        .accessibilityLabel("调色盘")
     }
 
     private func toolButton(_ t: AnnotationTool) -> some View {
@@ -1569,6 +1568,15 @@ struct PenSettingsPanel: View {
     var body: some View {
         NavigationStack {
             Form {
+                // 颜色区放最顶部（v2.5.0）：每支笔打开面板先看到调色盘
+                //（6 个常用色 + 自定义颜色取色器），不用往下翻才找得到。
+                Section("颜色") {
+                    colorGrid
+                    ColorPicker("自定义颜色", selection: Binding(
+                        get: { Color(hexString: pen.colorHex) },
+                        set: { color in settings.updatePen(tool) { $0.colorHex = UIColor(color).hexString } }),
+                        supportsOpacity: false)
+                }
                 Section {
                     widthRow
                     opacityRow
@@ -1579,13 +1587,6 @@ struct PenSettingsPanel: View {
                             set: { value in settings.updatePen(tool) { $0.straighten = value } }))
                     }
                     stabilityRow
-                }
-                Section("颜色") {
-                    colorGrid
-                    ColorPicker("自定义颜色", selection: Binding(
-                        get: { Color(hexString: pen.colorHex) },
-                        set: { color in settings.updatePen(tool) { $0.colorHex = UIColor(color).hexString } }),
-                        supportsOpacity: false)
                 }
                 Section {
                     Button("移除\(tool.settingsTitle)", role: .destructive) {

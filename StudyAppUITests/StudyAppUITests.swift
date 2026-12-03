@@ -367,6 +367,24 @@ final class StudyAppUITests: XCTestCase {
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
+    /// ⑭ 每支笔都有调色盘（v2.5.0，用户要求：不管哪支笔，颜色都要有调色盘）：
+    /// 工具条上「调色盘」按钮对笔类工具常驻，点开设置面板先看到「颜色」区
+    ///（常用色 + 自定义颜色取色器）；换一支笔再开，颜色区照样在。
+    func testEveryPenHasColorPalette() {
+        openFirstBeisongCard()
+        enterAnnotationMode()
+        let palette = app.buttons["调色盘"]
+        XCTAssertTrue(palette.waitForExistence(timeout: 5), "工具条上没有常驻的「调色盘」按钮")
+        palette.tap()
+        XCTAssertTrue(app.staticTexts["颜色"].waitForExistence(timeout: 5), "画笔设置面板里没有颜色区")
+        let watercolor = app.buttons["水彩笔"]
+        XCTAssertTrue(watercolor.waitForExistence(timeout: 5), "工具条上没有水彩笔")
+        watercolor.tap()
+        palette.tap()
+        XCTAssertTrue(app.staticTexts["颜色"].waitForExistence(timeout: 5), "水彩笔设置面板里没有颜色区")
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
     // 注意（v2.4.6）：文本框编辑器“关掉再点能重开”的回归测试本想放这里，但它在模拟器里
     // 跑不通——前置步骤“点『插入』开菜单”在 XCTest 下 5 轮都打不开（元素点按、坐标点按、
     // 重试 3 次、等 1 秒、insertRow 加 accessibilityLabel、拖动手势加 >10pt 阈值全试过）。
