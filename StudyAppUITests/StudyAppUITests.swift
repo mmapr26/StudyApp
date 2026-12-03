@@ -401,7 +401,20 @@ final class StudyAppUITests: XCTestCase {
         start.press(forDuration: 0.1, thenDragTo: end)
         XCTAssertTrue(app.staticTexts["2 / 36"].waitForExistence(timeout: 5), "标注态横滑没翻到下一张卡")
         XCTAssertTrue(app.buttons["插入"].exists, "翻页后不在标注态了（工具条没了）")
-        XCTAssertEqual(strokeCount(), c0, "横滑翻页还出了墨")
+        // 右滑翻回第一张：反方向也翻得动；回到第一张后笔画数应与滑走前一致——
+        // 既证明横滑没出墨，也证明翻走时墨迹落盘了（第一轮失败就是拿第二张的
+        // 空画布和第一张的笔画数比，断言本身写错了，翻页其实已成功）。
+        let backStart = window.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
+        let backEnd = window.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.5))
+        backStart.press(forDuration: 0.1, thenDragTo: backEnd)
+        XCTAssertTrue(app.staticTexts["1 / 36"].waitForExistence(timeout: 5), "右滑没翻回第一张卡")
+        var backCount = strokeCount()
+        let deadline2 = Date().addingTimeInterval(3)
+        while backCount != c0, Date() < deadline2 {
+            Thread.sleep(forTimeInterval: 0.2)
+            backCount = strokeCount()
+        }
+        XCTAssertEqual(backCount, c0, "横滑翻页还出了墨（或墨迹没保住）")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
