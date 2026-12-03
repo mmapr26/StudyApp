@@ -404,8 +404,9 @@ final class StudyAppUITests: XCTestCase {
         // 右滑翻回第一张：反方向也翻得动；回到第一张后笔画数应与滑走前一致——
         // 既证明横滑没出墨，也证明翻走时墨迹落盘了（第一轮失败就是拿第二张的
         // 空画布和第一张的笔画数比，断言本身写错了，翻页其实已成功）。
-        let backStart = window.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
-        let backEnd = window.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.5))
+        // 起点必须落在详情区画布上：0.15 在横屏左侧边栏（章节列表）里，触摸根本到不了画布
+        let backStart = window.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5))
+        let backEnd = window.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
         backStart.press(forDuration: 0.1, thenDragTo: backEnd)
         XCTAssertTrue(app.staticTexts["1 / 36"].waitForExistence(timeout: 5), "右滑没翻回第一张卡")
         var backCount = strokeCount()
