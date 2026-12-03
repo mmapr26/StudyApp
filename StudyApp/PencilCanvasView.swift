@@ -471,9 +471,24 @@ final class PenGateCanvasView: PKCanvasView {
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         if !allowFingerDrawing, let touches = event?.allTouches, !touches.isEmpty {
             let hasPen = touches.contains { $0.type == .pencil || $0.type == .stylus }
-            if !hasPen { return nil }
+            // 手指：把触摸转交给外层的卡片滚动视图（直接返回它作命中视图），
+            // 它的平移手势就会滚卡。第一版这里返回 nil 想让触摸“穿透”，
+            // 实测触摸在覆盖层里被吞掉（CI 测试 ⑬ 抓到：不滚也不出墨），
+            // 转交是确定能送达滚动视图的写法；找不到时才退回 nil。
+            if !hasPen { return enclosingCardScrollView ?? nil }
         }
         return super.hitTest(point, with: event)
+    }
+
+    /// 外层卡片滚动视图：画布以 overlay 身份挂在它上面，沿 superview 向上找
+    /// 第一个不是自己的 UIScrollView 就是它。
+    private var enclosingCardScrollView: UIScrollView? {
+        var v = superview
+        while let cur = v {
+            if let sv = cur as? UIScrollView, sv !== self { return sv }
+            v = cur.superview
+        }
+        return nil
     }
 }
 
@@ -1149,7 +1164,10 @@ struct AnnotationToolbarView: View {
         var content = 34 * n + 369
         if settings.currentTool.isInk { content += 34 }
         let along = isVertical ? containerSize.height : containerSize.width
-        return max(200, min(760, along - 16, content))
+        // 上限 760 → 840（v2.5.0 修复）：调色盘常驻后 11 支笔内容约 777，
+        // 超过旧上限会被压扁（按钮 32 压到 25），CI 测试 ⑤ 当场抓到；
+        // 真正防溢出靠 along - 16（容器尺寸）那一项。
+        return max(200, min(840, along - 16, content))
     }
 
     private var center: CGPoint {
