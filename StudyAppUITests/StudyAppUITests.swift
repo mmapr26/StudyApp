@@ -363,7 +363,8 @@ final class StudyAppUITests: XCTestCase {
             if after < -20 { break }
             Thread.sleep(forTimeInterval: 0.2)
         }
-        XCTAssertLessThan(after, -20, "手指拖动没滚卡：触摸没穿透到滚动视图")
+        let route = app.staticTexts["annotation.routeDebug"].exists ? app.staticTexts["annotation.routeDebug"].label : "钩子不存在"
+        XCTAssertLessThan(after, -20, "手指拖动没滚卡：转交目标 route=\(route)")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
