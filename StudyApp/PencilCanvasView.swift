@@ -1144,9 +1144,10 @@ struct AnnotationToolbarView: View {
     private var length: CGFloat {
         let n = CGFloat(settings.visibleTools.count)
         // 内容长 = 把手 4 + n 支笔×32 + 分隔线 3×1 + 6 色×32 + 撤销重做×32 + 插入更多×32
-        //        + 间距 (n+13)×2 + 两边 padding 16；自定义颜色圆点在时再 +34
+        //        + 间距 (n+13)×2 + 两边 padding 16；调色盘圆点在时再 +34
+        //        （v2.5.0 起调色盘对笔类工具常驻，橡皮/套索时不在）
         var content = 34 * n + 369
-        if isCustomColor { content += 34 }
+        if settings.currentTool.isInk { content += 34 }
         let along = isVertical ? containerSize.height : containerSize.width
         return max(200, min(760, along - 16, content))
     }
