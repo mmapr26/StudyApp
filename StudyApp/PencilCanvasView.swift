@@ -408,6 +408,12 @@ final class PencilCanvasHandle: ObservableObject {
     /// 绝不在落笔中途碰 SwiftUI 状态，见文件头 v2.3.1）
     var strokeCount: Int = 0
 
+    /// 落笔门闩（v2.5.1，标注态滑动翻页防误触用）：isDrawing 在落笔瞬间置真、抬笔置假；
+    /// strokeSerial 每落一笔 +1。都是普通变量、落笔路径上只写不发通知（不碰 v2.3.1 铁律），
+    /// 翻页器在手势回调里读它们，把笔的横向笔画挡在翻页门外。
+    var isDrawing = false
+    var strokeSerial = 0
+
     func flush() { onFlush?() }
     func clearPage() { onClearPage?() }
     func beginCustomErase() { onBeginCustomErase?() }
@@ -764,6 +770,7 @@ struct PencilCanvasView: UIViewRepresentable {
         }
 
         func flush() {
+            handle.isDrawing = false
             saveWorkItem?.cancel()
             saveNow()
         }
@@ -841,10 +848,14 @@ struct PencilCanvasView: UIViewRepresentable {
                 pan.isEnabled = false
                 pan.isEnabled = true
             }
+            // v2.5.1 落笔门闩：标注态横滑翻页靠它防笔划误触
+            handle.isDrawing = true
+            handle.strokeSerial += 1
         }
 
         func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
             penActive = false
+            handle.isDrawing = false
             postProcessLastStrokeIfNeeded(canvas: canvasView)
             scheduleSave()
             handle.refresh()

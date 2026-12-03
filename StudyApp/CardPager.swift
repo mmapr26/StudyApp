@@ -92,6 +92,8 @@ struct BeisongCardPagerView: View {
 
     @State private var index: Int
     @State private var dragOffset: CGFloat = 0
+    /// 本次滑动手势开始时的落笔序号（v2.5.1 翻页防误触：序号变了说明笔在画，不翻页）
+    @State private var dragStrokeSerial: Int? = nil
     @State private var slideEdge: Edge = .trailing
 
     // MARK: v2.3.0 编辑状态（文字编辑 + iPad Pencil 标注）
@@ -158,7 +160,7 @@ struct BeisongCardPagerView: View {
                     VStack(spacing: 0) {
                         PrevNextBar(index: index, total: cards.count,
                                     onPrev: { goTo(index - 1) }, onNext: { goTo(index + 1) })
-                            .disabled(isEditing)
+                            .disabled(isEditing && !isAnnotating)
                         if isEditing {
                             editSegmentBar
                         }
@@ -186,7 +188,7 @@ struct BeisongCardPagerView: View {
                                                 removal: .opacity))
                         .animation(.easeOut(duration: 0.22), value: index)
                         .offset(x: dragOffset)
-                        .simultaneousGesture(drag, including: isEditing ? .none : .all)
+                        .simultaneousGesture(drag, including: (isEditing && !isAnnotating) ? .none : .all)
                         .background(AppTheme.pageBackground)
                         .onPreferenceChange(ContentSizeKey.self) { contentSize = $0 }
                         .onPreferenceChange(ScrollOffsetKey.self) { scrollMinY = $0 }
@@ -396,10 +398,21 @@ struct BeisongCardPagerView: View {
 
     private func goTo(_ newIndex: Int) {
         guard newIndex >= 0, newIndex < cards.count, newIndex != index else { return }
+        // v2.5.1：标注态翻页不退出——离开当前卡前先把文字改动与墨迹落盘
+        //（等于自动点了「完成」），换卡后仍留在标注态，文字草稿按新卡重建。
+        let stayingAnnotating = isAnnotating
+        if stayingAnnotating {
+            saveTextDraft()
+            annotationHandle.flush()
+            overlayState.flush()
+        }
         slideEdge = newIndex > index ? .trailing : .leading
         withAnimation(.easeOut(duration: 0.22)) {
             dragOffset = 0
             index = newIndex
+        }
+        if stayingAnnotating {
+            draft = Dictionary(uniqueKeysWithValues: editFields.map { ($0.key, $0.current) })
         }
     }
 
@@ -411,8 +424,8 @@ struct BeisongCardPagerView: View {
         isEditing = true
     }
 
-    /// 完成：草稿落盘（与原文相同的字段不存覆盖；留空的字段按恢复原文处理）+ 墨迹立即落盘
-    private func saveEdit() {
+    /// 文字草稿落盘（与原文相同的字段不存覆盖；留空的字段按恢复原文处理）
+    private func saveTextDraft() {
         for field in editFields {
             let value = draft[field.key] ?? field.current
             if value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || value == field.base {
@@ -421,6 +434,11 @@ struct BeisongCardPagerView: View {
                 overrides.setText(value, cardId: card.id, field: field.key)
             }
         }
+    }
+
+    /// 完成：草稿落盘 + 墨迹立即落盘，然后退出编辑
+    private func saveEdit() {
+        saveTextDraft()
         annotationHandle.flush()
         overlayState.flush()
         isEditing = false
@@ -434,16 +452,30 @@ struct BeisongCardPagerView: View {
     }
 
     /// 左右滑动：横向为主才接（竖向留给滚动）；左缘 30pt 内不接，让系统返回手势优先。
+    /// v2.5.1：标注态也接这套滑动（手指横滑直接翻卡继续标注，不用点完成）。
+    /// 笔的横向笔画也会走到这个手势，所以加落笔门闩：落笔序号在落笔瞬间就涨、
+    /// 手指滑动涨不了——手势全程序号对不上或正在落笔，一律不翻页、不跟随偏移。
+    /// 不依赖抬笔回调的时机（DidEndUsingTool 未必按时触发，见 PencilCanvasView 的补注）。
     private var drag: some Gesture {
         DragGesture(minimumDistance: 20, coordinateSpace: .local)
             .onChanged { value in
                 guard value.startLocation.x > 30 else { return }
+                if dragStrokeSerial == nil { dragStrokeSerial = annotationHandle.strokeSerial }
+                guard !annotationHandle.isDrawing,
+                      annotationHandle.strokeSerial == dragStrokeSerial else {
+                    dragOffset = 0
+                    return
+                }
                 let dx = value.translation.width
                 guard abs(dx) > abs(value.translation.height) else { return }
                 dragOffset = dx
             }
             .onEnded { value in
-                guard value.startLocation.x > 30 else {
+                let serialAtStart = dragStrokeSerial
+                dragStrokeSerial = nil
+                guard value.startLocation.x > 30,
+                      !annotationHandle.isDrawing,
+                      annotationHandle.strokeSerial == serialAtStart else {
                     withAnimation(.easeOut(duration: 0.2)) { dragOffset = 0 }
                     return
                 }
@@ -472,6 +504,8 @@ struct TiyuCardPagerView: View {
 
     @State private var index: Int
     @State private var dragOffset: CGFloat = 0
+    /// 本次滑动手势开始时的落笔序号（v2.5.1 翻页防误触：序号变了说明笔在画，不翻页）
+    @State private var dragStrokeSerial: Int? = nil
     @State private var slideEdge: Edge = .trailing
 
     // MARK: v2.3.0 编辑状态（文字编辑 + iPad Pencil 标注，与教基翻页器同款）
@@ -556,7 +590,7 @@ struct TiyuCardPagerView: View {
                     VStack(spacing: 0) {
                         PrevNextBar(index: index, total: cards.count,
                                     onPrev: { goTo(index - 1) }, onNext: { goTo(index + 1) })
-                            .disabled(isEditing)
+                            .disabled(isEditing && !isAnnotating)
                         if isEditing {
                             editSegmentBar
                         }
@@ -584,7 +618,7 @@ struct TiyuCardPagerView: View {
                                                 removal: .opacity))
                         .animation(.easeOut(duration: 0.22), value: index)
                         .offset(x: dragOffset)
-                        .simultaneousGesture(drag, including: isEditing ? .none : .all)
+                        .simultaneousGesture(drag, including: (isEditing && !isAnnotating) ? .none : .all)
                         .background(AppTheme.pageBackground)
                         .onPreferenceChange(ContentSizeKey.self) { contentSize = $0 }
                         .onPreferenceChange(ScrollOffsetKey.self) { scrollMinY = $0 }
@@ -849,10 +883,21 @@ struct TiyuCardPagerView: View {
 
     private func goTo(_ newIndex: Int) {
         guard newIndex >= 0, newIndex < cards.count, newIndex != index else { return }
+        // v2.5.1：标注态翻页不退出——离开当前卡前先把文字改动与墨迹落盘
+        //（等于自动点了「完成」），换卡后仍留在标注态，文字草稿按新卡重建。
+        let stayingAnnotating = isAnnotating
+        if stayingAnnotating {
+            saveTextDraft()
+            annotationHandle.flush()
+            overlayState.flush()
+        }
         slideEdge = newIndex > index ? .trailing : .leading
         withAnimation(.easeOut(duration: 0.22)) {
             dragOffset = 0
             index = newIndex
+        }
+        if stayingAnnotating {
+            draft = Dictionary(uniqueKeysWithValues: editFields.map { ($0.key, $0.current) })
         }
     }
 
@@ -864,8 +909,8 @@ struct TiyuCardPagerView: View {
         isEditing = true
     }
 
-    /// 完成：草稿落盘（与原文相同的字段不存覆盖；留空的字段按恢复原文处理）+ 墨迹立即落盘
-    private func saveEdit() {
+    /// 文字草稿落盘（与原文相同的字段不存覆盖；留空的字段按恢复原文处理）
+    private func saveTextDraft() {
         for field in editFields {
             let value = draft[field.key] ?? field.current
             if value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || value == field.base {
@@ -874,6 +919,11 @@ struct TiyuCardPagerView: View {
                 overrides.setText(value, cardId: card.id, field: field.key)
             }
         }
+    }
+
+    /// 完成：草稿落盘 + 墨迹立即落盘，然后退出编辑
+    private func saveEdit() {
+        saveTextDraft()
         annotationHandle.flush()
         overlayState.flush()
         isEditing = false
@@ -887,16 +937,30 @@ struct TiyuCardPagerView: View {
     }
 
     /// 左右滑动：横向为主才接（竖向留给滚动）；左缘 30pt 内不接，让系统返回手势优先。
+    /// v2.5.1：标注态也接这套滑动（手指横滑直接翻卡继续标注，不用点完成）。
+    /// 笔的横向笔画也会走到这个手势，所以加落笔门闩：落笔序号在落笔瞬间就涨、
+    /// 手指滑动涨不了——手势全程序号对不上或正在落笔，一律不翻页、不跟随偏移。
+    /// 不依赖抬笔回调的时机（DidEndUsingTool 未必按时触发，见 PencilCanvasView 的补注）。
     private var drag: some Gesture {
         DragGesture(minimumDistance: 20, coordinateSpace: .local)
             .onChanged { value in
                 guard value.startLocation.x > 30 else { return }
+                if dragStrokeSerial == nil { dragStrokeSerial = annotationHandle.strokeSerial }
+                guard !annotationHandle.isDrawing,
+                      annotationHandle.strokeSerial == dragStrokeSerial else {
+                    dragOffset = 0
+                    return
+                }
                 let dx = value.translation.width
                 guard abs(dx) > abs(value.translation.height) else { return }
                 dragOffset = dx
             }
             .onEnded { value in
-                guard value.startLocation.x > 30 else {
+                let serialAtStart = dragStrokeSerial
+                dragStrokeSerial = nil
+                guard value.startLocation.x > 30,
+                      !annotationHandle.isDrawing,
+                      annotationHandle.strokeSerial == serialAtStart else {
                     withAnimation(.easeOut(duration: 0.2)) { dragOffset = 0 }
                     return
                 }

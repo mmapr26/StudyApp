@@ -385,6 +385,28 @@ final class StudyAppUITests: XCTestCase {
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
+    /// ⑮ 标注态滑动翻页（v2.5.1，用户要求：标注页不用点完成，滑动进另一张卡继续标注）：
+    /// 不带放行参数启动（正式版行为），进标注态后手指横滑到下一张卡——
+    /// 页码变 2 / 36、人还留在标注态（工具条在）、且横滑本身不能出墨。
+    func testSwipeInAnnotationModeFlipsCard() {
+        app.terminate()
+        app = XCUIApplication()
+        app.launch()
+        dismissUpdateAlertIfNeeded()
+        openFirstBeisongCard()
+        enterAnnotationMode()
+        XCTAssertTrue(app.staticTexts["1 / 36"].waitForExistence(timeout: 5), "翻页条没显示 1 / 36")
+        let c0 = strokeCount()
+        let window = app.windows.firstMatch
+        let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.5))
+        let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: end)
+        XCTAssertTrue(app.staticTexts["2 / 36"].waitForExistence(timeout: 5), "标注态横滑没翻到下一张卡")
+        XCTAssertTrue(app.buttons["插入"].exists, "翻页后不在标注态了（工具条没了）")
+        XCTAssertEqual(strokeCount(), c0, "横滑翻页还出了墨")
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
     // 注意（v2.4.6）：文本框编辑器“关掉再点能重开”的回归测试本想放这里，但它在模拟器里
     // 跑不通——前置步骤“点『插入』开菜单”在 XCTest 下 5 轮都打不开（元素点按、坐标点按、
     // 重试 3 次、等 1 秒、insertRow 加 accessibilityLabel、拖动手势加 >10pt 阈值全试过）。
