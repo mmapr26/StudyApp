@@ -415,6 +415,8 @@ final class PencilCanvasHandle: ObservableObject {
     var strokeSerial = 0
 
     func flush() { onFlush?() }
+    /// 标注态横滑翻卡（v2.5.1）：true = 下一张、false = 上一张；翻页器接线到自己的 goTo
+    var onSwipeFlip: ((Bool) -> Void)?
     func clearPage() { onClearPage?() }
     func beginCustomErase() { onBeginCustomErase?() }
     func customErase(circles: [EraseCircle], options: EraseOptions) { onCustomErase?(circles, options) }
@@ -481,6 +483,8 @@ struct PencilCanvasView: UIViewRepresentable {
     let reloadToken: Int
     let width: CGFloat
     let handle: PencilCanvasHandle
+    /// 标注态横滑翻卡回调（翻页器传自己的 goTo 包装）；缺省 nil 时横滑不翻卡
+    var onSwipeFlip: ((Bool) -> Void)? = nil
 
     func makeCoordinator() -> Coordinator {
         Coordinator(store: store, handle: handle, settingsStore: settings, overlayState: overlayState)
@@ -511,6 +515,7 @@ struct PencilCanvasView: UIViewRepresentable {
         canvas.tool = context.coordinator.pkTool()
         context.coordinator.noteAppliedConfig()
         handle.canvas = canvas
+        handle.onSwipeFlip = onSwipeFlip
         let coordinator = context.coordinator
         handle.onFlush = { [weak coordinator] in coordinator?.flush() }
         handle.onClearPage = { [weak coordinator] in coordinator?.clearPage() }
@@ -522,6 +527,7 @@ struct PencilCanvasView: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: PKCanvasView, context: Context) {
+        handle.onSwipeFlip = onSwipeFlip
         context.coordinator.sync(canvas: uiView, cardId: cardId, token: reloadToken, width: width)
     }
 
@@ -704,34 +710,44 @@ struct PencilCanvasView: UIViewRepresentable {
         }
 
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-            guard gestureRecognizer === fingerPan else { return true }
-            if penActive { return false }
-            // 只接竖向为主的拖动：横向滑动是翻页器的翻卡手势（v2.5.1），不抢——
-            // 第一版没分方向，横滑被滚卡手势先认走、翻卡手势饿死（测试 ⑮ 抓到）。
-            let t = (gestureRecognizer as? UIPanGestureRecognizer)?.translation(in: nil) ?? .zero
-            return abs(t.y) >= abs(t.x)
+            if gestureRecognizer === fingerPan { return !penActive }
+            return true
         }
-
-        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
-                               shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
-            gestureRecognizer === fingerPan
-        }
+        /// 手势方向锁定：起手 24pt 内定方向——竖向滚卡、横向翻卡（v2.5.1）。
+        /// 横滑翻卡走手势自己回调翻页器：画布盖住卡片时，翻页器的 SwiftUI 拖动
+        /// 认不到落在画布上的触摸（两轮自测实证），必须由画布上的手势代办。
+        private var panStartPoint: CGPoint = .zero
+        private var panAxisVertical: Bool? = nil
 
         @objc private func handleFingerScrollPan(_ gr: UIPanGestureRecognizer) {
+            let loc = gr.location(in: nil)
             switch gr.state {
             case .began:
-                guard let canvas = gr.view as? PKCanvasView else { return }
-                let p = gr.location(in: nil)
-                guard let sv = findCardScrollView(from: canvas, windowPoint: p) else { return }
-                fingerScrollTarget = sv
-                panStartOffsetY = sv.contentOffset.y
-                panStartTouchY = p.y
-                // 卡片滚动视图若是画布的祖先，它自己的平移手势也会认这个触摸，先关掉防抢
-                sv.panGestureRecognizer.isEnabled = false
+                panStartPoint = loc
+                panAxisVertical = nil
             case .changed:
-                guard let sv = fingerScrollTarget else { return }
-                let dy = panStartTouchY - gr.location(in: nil).y
-                sv.contentOffset.y = min(max(panStartOffsetY + dy, 0), maxOffsetY(of: sv))
+                if panAxisVertical == nil {
+                    let dx = loc.x - panStartPoint.x
+                    let dy = loc.y - panStartPoint.y
+                    guard max(abs(dx), abs(dy)) > 24 else { return }
+                    panAxisVertical = abs(dy) >= abs(dx)
+                    if panAxisVertical == true {
+                        guard let canvas = gr.view as? PKCanvasView,
+                              let sv = findCardScrollView(from: canvas, windowPoint: loc) else {
+                            panAxisVertical = nil
+                            return
+                        }
+                        fingerScrollTarget = sv
+                        panStartOffsetY = sv.contentOffset.y
+                        panStartTouchY = loc.y
+                        // 卡片滚动视图若是画布的祖先，它自己的平移手势也会认这个触摸，先关掉防抢
+                        sv.panGestureRecognizer.isEnabled = false
+                    }
+                }
+                if panAxisVertical == true, let sv = fingerScrollTarget {
+                    let dy = panStartTouchY - loc.y
+                    sv.contentOffset.y = min(max(panStartOffsetY + dy, 0), maxOffsetY(of: sv))
+                }
             case .ended, .cancelled, .failed:
                 if let sv = fingerScrollTarget {
                     sv.panGestureRecognizer.isEnabled = true
@@ -744,8 +760,13 @@ struct PencilCanvasView: UIViewRepresentable {
                             sv.contentOffset.y = target
                         }
                     }
+                } else if gr.state == .ended, panAxisVertical == false {
+                    // 横滑翻卡：左滑下一张、右滑上一张，阈值 60pt 防误触
+                    let dx = loc.x - panStartPoint.x
+                    if abs(dx) > 60 { handle.onSwipeFlip?(dx < 0) }
                 }
                 fingerScrollTarget = nil
+                panAxisVertical = nil
             default:
                 break
             }
