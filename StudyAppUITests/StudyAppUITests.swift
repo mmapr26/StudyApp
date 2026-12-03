@@ -331,6 +331,22 @@ final class StudyAppUITests: XCTestCase {
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
+    /// ⑫ 我的页点「登录」打开登录页（不弹邮件 App）：v2.4.8 真机 bug——登录按钮标题
+    /// 带邮箱被 iOS 识别成 mailto 链接、点一下打开邮件写信页；已去掉标题里的邮箱，
+    /// 并把 ProfileView 的双 sheet 合一。登录页邮箱框是预填的（占位不显示），
+    /// 查空着的密码框判断登录页是否打开。
+    func testProfileLoginButtonOpensLoginView() {
+        let myTab = app.buttons["我的"]
+        XCTAssertTrue(myTab.waitForExistence(timeout: 10), "顶部标签栏没有「我的」")
+        myTab.tap()
+        let loginButton = app.buttons["登录"]
+        XCTAssertTrue(loginButton.waitForExistence(timeout: 10), "我的页没有「登录」按钮（账号卡未出现）")
+        loginButton.tap()
+        XCTAssertTrue(app.secureTextFields["密码"].waitForExistence(timeout: 5), "点「登录」后登录页没打开（没有密码输入框）")
+        add(XCTAttachment(screenshot: app.screenshot()))
+        app.buttons["取消"].tap()
+    }
+
     // 注意（v2.4.6）：文本框编辑器“关掉再点能重开”的回归测试本想放这里，但它在模拟器里
     // 跑不通——前置步骤“点『插入』开菜单”在 XCTest 下 5 轮都打不开（元素点按、坐标点按、
     // 重试 3 次、等 1 秒、insertRow 加 accessibilityLabel、拖动手势加 >10pt 阈值全试过）。

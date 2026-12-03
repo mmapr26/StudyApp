@@ -15,9 +15,14 @@ struct ProfileView: View {
 
     @AppStorage("nickname") private var nickname = ""
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @State private var showPicker = false
+    /// 同一视图只能挂一个 .sheet（两个 isPresented 会互相遮挡）；用枚举二选一。
+    private enum ActiveSheet: Identifiable {
+        case picker
+        case login
+        var id: Self { self }
+    }
+    @State private var activeSheet: ActiveSheet?
     @State private var showClearAllAlert = false
-    @State private var showLogin = false
     /// 直接观察 auth + cloudSync（登录/同步状态变化后账号卡要立即刷新；
     /// 只读 contentStore.cloudSync 不会触发视图更新）。
     @ObservedObject private var auth = FirebaseAuthStore.shared
@@ -48,13 +53,15 @@ struct ProfileView: View {
             // 内容更新后，已删卡的勾选记录要清掉，否则“已勾”计数虚增
             progressStore.prune(knownIds: allCardIds)
         }
-        .sheet(isPresented: $showPicker) {
-            PhotoPicker { image in
-                avatarStore.save(image)
+        .sheet(item: $activeSheet) { sheet in
+            switch sheet {
+            case .picker:
+                PhotoPicker { image in
+                    avatarStore.save(image)
+                }
+            case .login:
+                LoginView(auth: contentStore.cloudSync.auth)
             }
-        }
-        .sheet(isPresented: $showLogin) {
-            LoginView(auth: contentStore.cloudSync.auth)
         }
     }
 
@@ -104,8 +111,9 @@ struct ProfileView: View {
                 Text("未登录。登录后才能添加卡片、拖动排序并同步到网页。")
                     .appFont(14, .medium)
                     .foregroundColor(AppTheme.secondaryText)
-                Button("登录（mmmapr26@gmail.com）") {
-                    showLogin = true
+                // 标题里不能带邮箱：iOS 会把邮箱识别成 mailto 链接、点一下打开邮件 App。
+                Button("登录") {
+                    activeSheet = .login
                 }
                 .appFont(15, .semibold)
                 .foregroundColor(AppTheme.blue)
@@ -122,7 +130,7 @@ struct ProfileView: View {
 
     private var profileCard: some View {
         VStack(spacing: 14) {
-            Button(action: { showPicker = true }) {
+            Button(action: { activeSheet = .picker }) {
                 ZStack(alignment: .bottomTrailing) {
                     avatarImage
                         .frame(width: 88, height: 88)
