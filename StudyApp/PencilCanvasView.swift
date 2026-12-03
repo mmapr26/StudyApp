@@ -704,8 +704,17 @@ struct PencilCanvasView: UIViewRepresentable {
         }
 
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-            if gestureRecognizer === fingerPan { return !penActive }
-            return true
+            guard gestureRecognizer === fingerPan else { return true }
+            if penActive { return false }
+            // 只接竖向为主的拖动：横向滑动是翻页器的翻卡手势（v2.5.1），不抢——
+            // 第一版没分方向，横滑被滚卡手势先认走、翻卡手势饿死（测试 ⑮ 抓到）。
+            let t = (gestureRecognizer as? UIPanGestureRecognizer)?.translation(in: nil) ?? .zero
+            return abs(t.y) >= abs(t.x)
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+            gestureRecognizer === fingerPan
         }
 
         @objc private func handleFingerScrollPan(_ gr: UIPanGestureRecognizer) {
