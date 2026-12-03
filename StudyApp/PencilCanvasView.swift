@@ -480,7 +480,20 @@ final class PenGateCanvasView: PKCanvasView {
     var onFingerRoute: ((String) -> Void)?
     private var lastRouteDesc = ""
 
+    /// 临时诊断计数（v2.5.0）：hitTest 到底有没有被调用、调用时事件里有什么触摸
+    private var hitCount = 0
+    private var lastHitSig = ""
+
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        // 临时诊断：经 canvas.delegate（即 Coordinator）直达 handle，不走 onFingerRoute 闭包，
+        // 排除“闭包失联”这种可能。签名（触摸数/类型/放行标记）变了或整 50 次时汇报一次。
+        hitCount += 1
+        let ts = event?.allTouches
+        let sig = "n=\(ts?.count ?? -1) t=\(ts?.map { String($0.type.rawValue) }.joined(separator: ",") ?? "-") f=\(allowFingerDrawing)"
+        if sig != lastHitSig || hitCount % 50 == 0 {
+            lastHitSig = sig
+            (delegate as? PencilCanvasView.Coordinator)?.handle.noteRoute("#\(hitCount) \(sig)")
+        }
         if !allowFingerDrawing, let touches = event?.allTouches, !touches.isEmpty {
             let hasPen = touches.contains { $0.type == .pencil || $0.type == .stylus }
             // 手指：把触摸转交给外层的卡片滚动视图（直接返回它作命中视图），
