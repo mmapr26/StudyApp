@@ -207,7 +207,8 @@ struct BeisongCardPagerView: View {
                                         PencilCanvasView(cardId: card.id, store: overrides,
                                                          settings: annotationSettings, overlayState: overlayState,
                                                          reloadToken: reloadToken, width: canvasSize.width,
-                                                         handle: annotationHandle)
+                                                         handle: annotationHandle,
+                                                         onSwipeFlip: { next in goTo(next ? index + 1 : index - 1) })
                                             .frame(width: canvasSize.width, height: canvasSize.height)
                                         AnnotationOverlayView(state: overlayState, interactive: true)
                                     }
@@ -637,7 +638,8 @@ struct TiyuCardPagerView: View {
                                         PencilCanvasView(cardId: card.id, store: overrides,
                                                          settings: annotationSettings, overlayState: overlayState,
                                                          reloadToken: reloadToken, width: canvasSize.width,
-                                                         handle: annotationHandle)
+                                                         handle: annotationHandle,
+                                                         onSwipeFlip: { next in goTo(next ? index + 1 : index - 1) })
                                             .frame(width: canvasSize.width, height: canvasSize.height)
                                         AnnotationOverlayView(state: overlayState, interactive: true)
                                     }
