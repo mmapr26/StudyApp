@@ -11,9 +11,12 @@ import UIKit
 // 落笔中途绝不重设 canvas.tool、不触发整页重渲染，否则笔画被打断。
 //
 // v2.5.0 变化（用户要求）：画布分笔和手指——手指不能书写、只能拖动滚卡，笔才写。
-// 分流做在 PenGateCanvasView 的 hitTest：手指触摸穿透到下面的 ScrollView，
-// 笔触摸才落到画布。drawingPolicy 仍保持 .anyInput（分流不在它身上；
-// 任何笔到了画布都能画，不重蹈 .pencilOnly 让第三方笔不出墨的覆辙）。
+// 定稿机制（诊断两轮实证后定的）：不用 hitTest 分流——这个环境里 hitTest 拿到的
+// event.allTouches 是空的，按触摸类型分流根本触发不了。改法：正式版
+// drawingPolicy = .pencilOnly（PencilKit 自己不收手指的墨），手指拖动由
+// Coordinator 挂在画布上的手指专用平移手势接住、直接驱动卡片滚动视图。
+// 代价（已知取舍）：笔没电/未配对时它的触摸是手指型，会被当手指滚卡、不出墨——
+// 充上电或配对好即恢复；测试模式（-uitest-finger-draw）仍走 .anyInput 让手指能写。
 // 同版另一半：每支笔都要有调色盘——工具条上的调色盘按钮改成笔类工具常驻，
 // 笔设置面板的颜色区挪到最顶部，打开就能选色/开自定义取色器。
 //
@@ -405,15 +408,6 @@ final class PencilCanvasHandle: ObservableObject {
     /// 绝不在落笔中途碰 SwiftUI 状态，见文件头 v2.3.1）
     var strokeCount: Int = 0
 
-    /// 临时诊断（v2.5.0）：手指触摸最后被转交给了谁，测试 ⑬ 读它定位滚卡失败；
-    /// 定位完会连同 PenGateCanvasView 的 onFingerRoute 一起撤掉。
-    var routeDebug = "none"
-    func noteRoute(_ desc: String) {
-        guard routeDebug != desc else { return }
-        routeDebug = desc
-        objectWillChange.send()
-    }
-
     func flush() { onFlush?() }
     func clearPage() { onClearPage?() }
     func beginCustomErase() { onBeginCustomErase?() }
@@ -473,91 +467,6 @@ final class PencilCanvasHandle: ObservableObject {
 /// 触摸会把笔误判成手指放走、写不上；事件里有笔就交给画布，没笔才穿透。
 /// 笔已经在画时手掌再落下，触摸会到画布——PencilKit 同一时刻只认一支在画的
 /// 触摸，多余的手指触摸不会出墨，正好当手掌防误触用。
-final class PenGateCanvasView: PKCanvasView {
-    /// UI 测试专用放行（见 makeUIView 的注释）；正式版恒为 false。
-    var allowFingerDrawing = false
-    /// 临时诊断回调：手指触摸的转交结果（转交到哪个视图 / nil）
-    var onFingerRoute: ((String) -> Void)?
-    private var lastRouteDesc = ""
-
-    /// 临时诊断计数（v2.5.0）：hitTest 到底有没有被调用、调用时事件里有什么触摸
-    private var hitCount = 0
-    private var lastHitSig = ""
-
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        // 临时诊断：经 canvas.delegate（即 Coordinator）直达 handle，不走 onFingerRoute 闭包，
-        // 排除“闭包失联”这种可能。签名（触摸数/类型/放行标记）变了或整 50 次时汇报一次。
-        hitCount += 1
-        let ts = event?.allTouches
-        let sig = "n=\(ts?.count ?? -1) t=\(ts?.map { String($0.type.rawValue) }.joined(separator: ",") ?? "-") f=\(allowFingerDrawing)"
-        if sig != lastHitSig || hitCount % 50 == 0 {
-            lastHitSig = sig
-            (delegate as? PencilCanvasView.Coordinator)?.handle.noteRoute("#\(hitCount) \(sig)")
-        }
-        if !allowFingerDrawing, let touches = event?.allTouches, !touches.isEmpty {
-            let hasPen = touches.contains { $0.type == .pencil || $0.type == .stylus }
-            // 手指：把触摸转交给外层的卡片滚动视图（直接返回它作命中视图），
-            // 它的平移手势就会滚卡。第一版这里返回 nil 想让触摸“穿透”，
-            // 实测触摸在覆盖层里被吞掉（CI 测试 ⑬ 抓到：不滚也不出墨），
-            // 转交是确定能送达滚动视图的写法；找不到时才退回 nil。
-            if !hasPen {
-                let target = cardScrollView(forTouchPoint: point)
-                let desc: String
-                if let target {
-                    let f = target.convert(target.bounds, to: window)
-                    desc = "\(type(of: target)) frame=\(Int(f.minX)),\(Int(f.minY)),\(Int(f.width))x\(Int(f.height)) contentH=\(Int(target.contentSize.height))"
-                } else {
-                    desc = "nil"
-                }
-                if desc != lastRouteDesc {
-                    lastRouteDesc = desc
-                    onFingerRoute?(desc)
-                }
-                return target ?? nil
-            }
-        }
-        return super.hitTest(point, with: event)
-    }
-
-    /// 卡片滚动视图（手指触摸的转交目标）：
-    /// 先在整个窗口里找“不是画布祖先、又框得住画布中心”的滚动视图里最大的那个——
-    /// 覆盖层挂在滚动视图上层同级时它在这里被找到；侧栏列表等滚动视图框不住
-    /// 画布中心，不会误认。再找不到才沿 superview 向上找（覆盖层挂在它里面时走这条）。
-    /// （上一版只沿 superview 找，没找到就退回 nil，触摸照样被吞，测试 ⑬ 复验抓到。）
-    private func cardScrollView(forTouchPoint point: CGPoint) -> UIScrollView? {
-        guard let window else { return nil }
-        // 认领点必须用触摸点本身（换算到窗口坐标）：画布和整张卡一样高，
-        // 它的几何中心在可视区之外，拿中心认领永远框不住（上一版就栽在这）。
-        let myCenter = convert(point, to: window)
-        var ancestors = Set<ObjectIdentifier>()
-        var up = superview
-        while let cur = up { ancestors.insert(ObjectIdentifier(cur)); up = cur.superview }
-        var best: UIScrollView?
-        var bestArea: CGFloat = 0
-        func visit(_ view: UIView) {
-            for sub in view.subviews {
-                if let sv = sub as? UIScrollView, sv !== self,
-                   !ancestors.contains(ObjectIdentifier(sv)), !sv.isDescendant(of: self) {
-                    let f = sv.convert(sv.bounds, to: window)
-                    if f.contains(myCenter), f.width * f.height > bestArea {
-                        best = sv
-                        bestArea = f.width * f.height
-                    }
-                }
-                visit(sub)
-            }
-        }
-        visit(window)
-        if let best { return best }
-        var v = superview
-        while let cur = v {
-            if let sv = cur as? UIScrollView, sv !== self { return sv }
-            v = cur.superview
-        }
-        return nil
-    }
-}
-
 struct PencilCanvasView: UIViewRepresentable {
     let cardId: String
     let store: CardOverridesStore
@@ -572,19 +481,19 @@ struct PencilCanvasView: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> PKCanvasView {
-        let canvas = PenGateCanvasView()
+        let canvas = PKCanvasView()
         canvas.backgroundColor = .clear
         canvas.isOpaque = false
-        // UI 测试放行：模拟器合成的全是手指触摸，带 -uitest-finger-draw 启动时
-        // 手指也能写，云端自测才能验落笔出墨；正式版没这个参数，手指只滚卡。
-        canvas.allowFingerDrawing = ProcessInfo.processInfo.arguments.contains("-uitest-finger-draw")
-        let coord = context.coordinator
-        canvas.onFingerRoute = { [weak coord] desc in coord?.handle.noteRoute(desc) }
-        // v2.3.1：.pencilOnly 只认 Apple Pencil 的触摸，未配对/没电的笔与第三方手写笔
-        // 落笔不出墨（却能点按钮）；.anyInput 让到了画布的笔都能画。
-        // v2.5.0 起手指到不了画布（PenGateCanvasView 的 hitTest 把手指穿透给滚动视图），
-        // 所以这里保持 .anyInput 不影响“手指不能书写”。
-        canvas.drawingPolicy = .anyInput
+        // 笔/手指分流（v2.5.0 定稿，机制见文件头）：正式版 .pencilOnly + 手指平移手势滚卡；
+        // UI 测试放行：模拟器合成的全是手指触摸，带 -uitest-finger-draw 启动时用 .anyInput
+        // 让手指也能写，云端自测才能验落笔出墨（此时不挂滚卡手势，行为同 v2.4.x）。
+        if ProcessInfo.processInfo.arguments.contains("-uitest-finger-draw") {
+            canvas.drawingPolicy = .anyInput
+        } else {
+            canvas.drawingPolicy = .pencilOnly
+            canvas.isScrollEnabled = false
+            context.coordinator.installFingerScroll(on: canvas)
+        }
         canvas.delegate = context.coordinator
         // 双击笔切橡皮：这是 Apple Pencil 的系统手势，App 必须自己挂
         // UIPencilInteraction 才会响应（否则双击什么都不发生）。
@@ -1321,10 +1230,6 @@ struct AnnotationToolbarView: View {
                 .font(.system(size: 1))
                 .opacity(0)
                 .accessibilityIdentifier("annotation.strokeCount")
-            Text(handle.routeDebug)
-                .font(.system(size: 1))
-                .opacity(0)
-                .accessibilityIdentifier("annotation.routeDebug")
             Group {
                 if isVertical {
                     VStack(spacing: 2) { toolbarContent }
