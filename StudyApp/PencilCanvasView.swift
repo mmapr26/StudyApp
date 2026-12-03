@@ -475,14 +475,39 @@ final class PenGateCanvasView: PKCanvasView {
             // 它的平移手势就会滚卡。第一版这里返回 nil 想让触摸“穿透”，
             // 实测触摸在覆盖层里被吞掉（CI 测试 ⑬ 抓到：不滚也不出墨），
             // 转交是确定能送达滚动视图的写法；找不到时才退回 nil。
-            if !hasPen { return enclosingCardScrollView ?? nil }
+            if !hasPen { return cardScrollView ?? nil }
         }
         return super.hitTest(point, with: event)
     }
 
-    /// 外层卡片滚动视图：画布以 overlay 身份挂在它上面，沿 superview 向上找
-    /// 第一个不是自己的 UIScrollView 就是它。
-    private var enclosingCardScrollView: UIScrollView? {
+    /// 卡片滚动视图（手指触摸的转交目标）：
+    /// 先在整个窗口里找“不是画布祖先、又框得住画布中心”的滚动视图里最大的那个——
+    /// 覆盖层挂在滚动视图上层同级时它在这里被找到；侧栏列表等滚动视图框不住
+    /// 画布中心，不会误认。再找不到才沿 superview 向上找（覆盖层挂在它里面时走这条）。
+    /// （上一版只沿 superview 找，没找到就退回 nil，触摸照样被吞，测试 ⑬ 复验抓到。）
+    private var cardScrollView: UIScrollView? {
+        guard let window else { return nil }
+        let myCenter = convert(CGPoint(x: bounds.midX, y: bounds.midY), to: window)
+        var ancestors = Set<ObjectIdentifier>()
+        var up = superview
+        while let cur = up { ancestors.insert(ObjectIdentifier(cur)); up = cur.superview }
+        var best: UIScrollView?
+        var bestArea: CGFloat = 0
+        func visit(_ view: UIView) {
+            for sub in view.subviews {
+                if let sv = sub as? UIScrollView, sv !== self,
+                   !ancestors.contains(ObjectIdentifier(sv)), !sv.isDescendant(of: self) {
+                    let f = sv.convert(sv.bounds, to: window)
+                    if f.contains(myCenter), f.width * f.height > bestArea {
+                        best = sv
+                        bestArea = f.width * f.height
+                    }
+                }
+                visit(sub)
+            }
+        }
+        visit(window)
+        if let best { return best }
         var v = superview
         while let cur = v {
             if let sv = cur as? UIScrollView, sv !== self { return sv }
@@ -1154,20 +1179,28 @@ struct AnnotationToolbarView: View {
     private var edge: ToolbarEdge { ToolbarEdge(rawValue: edgeRaw) ?? .trailing }
     private var isVertical: Bool { edge == .leading || edge == .trailing }
 
-    /// 工具条长度（v2.4.5：按内容贴合，不再固定 720——按钮收小到 32 后，
-    /// 10 支笔（iOS 18）约 709，11 支笔（iOS 26 含书法笔）约 743；窄屏时缩到容器内）
+    /// 工具条格数与格长：每个按钮占一格（正常 32）。内容长 = 固定开销 29
+    ///（把手 4 + 分隔线 3 + padding 16 + 间距里固定那部分）+ 每格 (格长 + 2 间距)。
+    /// 格数 = 笔数 + 色点 6 + 撤销/重做/插入/更多 4 + 调色盘（笔类时 1）。
+    private var slotCount: CGFloat {
+        CGFloat(settings.visibleTools.count) + 10 + (settings.currentTool.isInk ? 1 : 0)
+    }
+
+    /// 格长：可用长度（容器沿条方向 - 16）装得下就 32；装不下整体等比缩小（下限 24），
+    /// 保证内容永不溢出胶囊。v2.5.0 调色盘常驻后内容约 777，在 11 寸模拟器上
+    ///（可用长约 744）溢出，顶上的细线笔被挤到导航栏底下、点不到（CI 测试 ⑤ 两轮抓到；
+    /// 第一轮只抬长度上限没用，可用长才是真约束）。用户 12.9 寸 iPad 可用长 1000+，恒 32。
+    private var slot: CGFloat {
+        let available = (isVertical ? containerSize.height : containerSize.width) - 16
+        let fit = (available - 29 - 2 * slotCount) / slotCount
+        return min(32, max(24, fit))
+    }
+
+    /// 工具条长度（v2.4.5：按内容贴合，不再固定 720）
     private var length: CGFloat {
-        let n = CGFloat(settings.visibleTools.count)
-        // 内容长 = 把手 4 + n 支笔×32 + 分隔线 3×1 + 6 色×32 + 撤销重做×32 + 插入更多×32
-        //        + 间距 (n+13)×2 + 两边 padding 16；调色盘圆点在时再 +34
-        //        （v2.5.0 起调色盘对笔类工具常驻，橡皮/套索时不在）
-        var content = 34 * n + 369
-        if settings.currentTool.isInk { content += 34 }
+        let content = 29 + slotCount * (slot + 2)
         let along = isVertical ? containerSize.height : containerSize.width
-        // 上限 760 → 840（v2.5.0 修复）：调色盘常驻后 11 支笔内容约 777，
-        // 超过旧上限会被压扁（按钮 32 压到 25），CI 测试 ⑤ 当场抓到；
-        // 真正防溢出靠 along - 16（容器尺寸）那一项。
-        return max(200, min(840, along - 16, content))
+        return max(200, min(along - 16, content))
     }
 
     private var center: CGPoint {
@@ -1401,7 +1434,7 @@ struct AnnotationToolbarView: View {
             Image(systemName: "arrow.uturn.backward")
                 .appFont(14, .semibold)
                 .foregroundColor(handle.canUndoCombined ? .primary : AppTheme.secondaryText)
-                .frame(width: 32, height: 32)
+                .frame(width: slot, height: slot)
         }
         .buttonStyle(.plain)
         .disabled(!handle.canUndoCombined)
@@ -1410,7 +1443,7 @@ struct AnnotationToolbarView: View {
             Image(systemName: "arrow.uturn.forward")
                 .appFont(14, .semibold)
                 .foregroundColor(handle.canRedoCombined ? .primary : AppTheme.secondaryText)
-                .frame(width: 32, height: 32)
+                .frame(width: slot, height: slot)
         }
         .buttonStyle(.plain)
         .disabled(!handle.canRedoCombined)
@@ -1420,7 +1453,7 @@ struct AnnotationToolbarView: View {
             Image(systemName: "plus")
                 .appFont(14, .semibold)
                 .foregroundColor(.primary)
-                .frame(width: 32, height: 32)
+                .frame(width: slot, height: slot)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("插入")
@@ -1428,7 +1461,7 @@ struct AnnotationToolbarView: View {
             Image(systemName: "ellipsis")
                 .appFont(14, .semibold)
                 .foregroundColor(.primary)
-                .frame(width: 32, height: 32)
+                .frame(width: slot, height: slot)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("更多")
@@ -1441,13 +1474,13 @@ struct AnnotationToolbarView: View {
                     AngularGradient(gradient: Gradient(colors: [.red, .yellow, .green, .blue, .purple, .red]),
                                     center: .center)
                 )
-                .frame(width: 20, height: 20)
+                .frame(width: slot - 12, height: slot - 12)
                 .overlay(
                     Circle()
                         .stroke(AppTheme.blue, lineWidth: 2)
-                        .frame(width: 26, height: 26)
+                        .frame(width: slot - 6, height: slot - 6)
                 )
-                .frame(width: 32, height: 32)
+                .frame(width: slot, height: slot)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("调色盘")
@@ -1465,7 +1498,7 @@ struct AnnotationToolbarView: View {
             Image(systemName: t.systemImage)
                 .appFont(16, .semibold)
                 .foregroundColor(settings.currentTool == t ? .white : .primary)
-                .frame(width: 32, height: 32)
+                .frame(width: slot, height: slot)
                 .background(Circle().fill(settings.currentTool == t ? AppTheme.blue : Color.clear))
         }
         .buttonStyle(.plain)
@@ -1486,13 +1519,13 @@ struct AnnotationToolbarView: View {
         }) {
             Circle()
                 .fill(c.color)
-                .frame(width: 20, height: 20)
+                .frame(width: slot - 12, height: slot - 12)
                 .overlay(
                     Circle()
                         .stroke(selected ? AppTheme.blue : Color.clear, lineWidth: 2)
-                        .frame(width: 26, height: 26)
+                        .frame(width: slot - 6, height: slot - 6)
                 )
-                .frame(width: 32, height: 32)
+                .frame(width: slot, height: slot)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(c.id)
