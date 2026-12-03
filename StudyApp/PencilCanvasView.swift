@@ -475,7 +475,7 @@ final class PenGateCanvasView: PKCanvasView {
             // 它的平移手势就会滚卡。第一版这里返回 nil 想让触摸“穿透”，
             // 实测触摸在覆盖层里被吞掉（CI 测试 ⑬ 抓到：不滚也不出墨），
             // 转交是确定能送达滚动视图的写法；找不到时才退回 nil。
-            if !hasPen { return cardScrollView ?? nil }
+            if !hasPen { return cardScrollView(forTouchPoint: point) ?? nil }
         }
         return super.hitTest(point, with: event)
     }
@@ -485,9 +485,11 @@ final class PenGateCanvasView: PKCanvasView {
     /// 覆盖层挂在滚动视图上层同级时它在这里被找到；侧栏列表等滚动视图框不住
     /// 画布中心，不会误认。再找不到才沿 superview 向上找（覆盖层挂在它里面时走这条）。
     /// （上一版只沿 superview 找，没找到就退回 nil，触摸照样被吞，测试 ⑬ 复验抓到。）
-    private var cardScrollView: UIScrollView? {
+    private func cardScrollView(forTouchPoint point: CGPoint) -> UIScrollView? {
         guard let window else { return nil }
-        let myCenter = convert(CGPoint(x: bounds.midX, y: bounds.midY), to: window)
+        // 认领点必须用触摸点本身（换算到窗口坐标）：画布和整张卡一样高，
+        // 它的几何中心在可视区之外，拿中心认领永远框不住（上一版就栽在这）。
+        let myCenter = convert(point, to: window)
         var ancestors = Set<ObjectIdentifier>()
         var up = superview
         while let cur = up { ancestors.insert(ObjectIdentifier(cur)); up = cur.superview }
