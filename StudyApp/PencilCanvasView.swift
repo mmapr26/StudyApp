@@ -522,7 +522,7 @@ struct PencilCanvasView: UIViewRepresentable {
     /// 画布的 delegate 与保存逻辑都跑在主线程（UIViewRepresentable 本身就是 @MainActor），
     /// 所以 Coordinator 也标 @MainActor，调 CardOverridesStore 时隔离正确。
     @MainActor
-    final class Coordinator: NSObject, PKCanvasViewDelegate, UIPencilInteractionDelegate {
+    final class Coordinator: NSObject, PKCanvasViewDelegate, UIPencilInteractionDelegate, UIGestureRecognizerDelegate {
         let store: CardOverridesStore
         let handle: PencilCanvasHandle
         let settingsStore: AnnotationSettingsStore
@@ -678,6 +678,91 @@ struct PencilCanvasView: UIViewRepresentable {
         }
 
         /// 立即落盘（点“完成”时调）
+        // MARK: 手指滚卡（v2.5.0 定稿）：画布上的手指专用平移手势，直接驱动卡片滚动视图
+
+        private var fingerPan: UIPanGestureRecognizer?
+        private var penActive = false
+        private weak var fingerScrollTarget: UIScrollView?
+        private var panStartOffsetY: CGFloat = 0
+        private var panStartTouchY: CGFloat = 0
+
+        func installFingerScroll(on canvas: PKCanvasView) {
+            guard fingerPan == nil else { return }
+            let pan = UIPanGestureRecognizer(target: self, action: #selector(handleFingerScrollPan(_:)))
+            // 只认手指型触摸（.direct）：笔的触摸（.pencil/.stylus）不触发滚卡
+            pan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+            pan.delegate = self
+            pan.cancelsTouchesInView = false
+            canvas.addGestureRecognizer(pan)
+            fingerPan = pan
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            if gestureRecognizer === fingerPan { return !penActive }
+            return true
+        }
+
+        @objc private func handleFingerScrollPan(_ gr: UIPanGestureRecognizer) {
+            switch gr.state {
+            case .began:
+                guard let canvas = gr.view as? PKCanvasView else { return }
+                let p = gr.location(in: nil)
+                guard let sv = findCardScrollView(from: canvas, windowPoint: p) else { return }
+                fingerScrollTarget = sv
+                panStartOffsetY = sv.contentOffset.y
+                panStartTouchY = p.y
+                // 卡片滚动视图若是画布的祖先，它自己的平移手势也会认这个触摸，先关掉防抢
+                sv.panGestureRecognizer.isEnabled = false
+            case .changed:
+                guard let sv = fingerScrollTarget else { return }
+                let dy = panStartTouchY - gr.location(in: nil).y
+                sv.contentOffset.y = min(max(panStartOffsetY + dy, 0), maxOffsetY(of: sv))
+            case .ended, .cancelled, .failed:
+                if let sv = fingerScrollTarget {
+                    sv.panGestureRecognizer.isEnabled = true
+                    let v = gr.velocity(in: nil).y
+                    if gr.state == .ended, abs(v) > 60 {
+                        // 甩动惯性：按速度往前投影一小段再动画过去，松手不死停
+                        let target = min(max(sv.contentOffset.y - v * 0.22, 0), maxOffsetY(of: sv))
+                        UIView.animate(withDuration: 0.3, delay: 0,
+                                       options: [.curveEaseOut, .allowUserInteraction]) {
+                            sv.contentOffset.y = target
+                        }
+                    }
+                }
+                fingerScrollTarget = nil
+            default:
+                break
+            }
+        }
+
+        private func maxOffsetY(of sv: UIScrollView) -> CGFloat {
+            max(0, sv.contentSize.height - sv.bounds.height + sv.adjustedContentInset.bottom)
+        }
+
+        /// 卡片滚动视图：整个窗口里“框得住触摸点”的滚动视图中面积最大的那个，
+        /// 排除画布自己和它的子视图（侧栏列表等框不住触摸点、不会误认；
+        /// 它可以是画布的祖先——覆盖层挂在滚动视图里面时就是这种关系）。
+        private func findCardScrollView(from canvas: PKCanvasView, windowPoint: CGPoint) -> UIScrollView? {
+            guard let window = canvas.window else { return nil }
+            var best: UIScrollView?
+            var bestArea: CGFloat = 0
+            func visit(_ view: UIView) {
+                for sub in view.subviews {
+                    if let sv = sub as? UIScrollView, sv !== canvas, !sv.isDescendant(of: canvas) {
+                        let f = sv.convert(sv.bounds, to: window)
+                        if f.contains(windowPoint), f.width * f.height > bestArea {
+                            best = sv
+                            bestArea = f.width * f.height
+                        }
+                    }
+                    visit(sub)
+                }
+            }
+            visit(window)
+            return best
+        }
+
         func flush() {
             saveWorkItem?.cancel()
             saveNow()
@@ -750,9 +835,16 @@ struct PencilCanvasView: UIViewRepresentable {
 
         func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
             strokeStartDrawing = canvasView.drawing
+            // 笔已落下：手指滚卡手势不得再起；正在滚的立刻取消（防手掌滑动干扰书写）
+            penActive = true
+            if let pan = fingerPan, pan.state == .began || pan.state == .changed {
+                pan.isEnabled = false
+                pan.isEnabled = true
+            }
         }
 
         func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
+            penActive = false
             postProcessLastStrokeIfNeeded(canvas: canvasView)
             scheduleSave()
             handle.refresh()
