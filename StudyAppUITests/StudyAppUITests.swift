@@ -70,9 +70,7 @@ final class StudyAppUITests: XCTestCase {
         let edit = app.buttons["编辑"]
         XCTAssertTrue(edit.waitForExistence(timeout: 10), "「编辑」按钮没出现")
         edit.tap()
-        let annotate = app.buttons["标注"]
-        XCTAssertTrue(annotate.waitForExistence(timeout: 5), "「标注」分段没出现")
-        annotate.tap()
+        // v2.5.2 起点「编辑」直接进标注（文字分段已舍弃），工具条直接出现
         let insert = app.buttons["插入"]
         XCTAssertTrue(insert.waitForExistence(timeout: 5), "标注工具条没出现")
     }

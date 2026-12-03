@@ -161,9 +161,6 @@ struct BeisongCardPagerView: View {
                         PrevNextBar(index: index, total: cards.count,
                                     onPrev: { goTo(index - 1) }, onNext: { goTo(index + 1) })
                             .disabled(isEditing && !isAnnotating)
-                        if isEditing {
-                            editSegmentBar
-                        }
                         ScrollView {
                             if isEditing && editSegment == 0 {
                                 CardTextEditForm(fields: editFields, draft: $draft)
@@ -261,10 +258,12 @@ struct BeisongCardPagerView: View {
                             .foregroundColor(AppTheme.blue)
                     }
                 } else {
-                    ToolbarItem(placement: .navigationBarTrailing) {
-                        Button("编辑") { startEdit() }
-                            .appFont(14, .semibold)
-                            .foregroundColor(AppTheme.blue)
+                    if isPad {
+                        ToolbarItem(placement: .navigationBarTrailing) {
+                            Button("编辑") { startEdit() }
+                                .appFont(14, .semibold)
+                                .foregroundColor(AppTheme.blue)
+                        }
                     }
                     ToolbarItem(placement: .navigationBarTrailing) {
                         CheckButton(checked: progressStore.isChecked(card.id)) {
@@ -420,8 +419,10 @@ struct BeisongCardPagerView: View {
     // MARK: v2.3.0 编辑
 
     private func startEdit() {
-        draft = Dictionary(uniqueKeysWithValues: editFields.map { ($0.key, $0.current) })
-        editSegment = 0
+        // v2.5.2：文字编辑栏已按用户要求舍弃——点「编辑」直接进标注（iPad）。
+        // editSegment 固定 1，文字表单分支（editSegment == 0）永不触发；
+        // 以前留下的文字覆盖仍生效，卡片上的「已编辑」可查看/恢复原文。
+        editSegment = 1
         isEditing = true
     }
 
@@ -592,9 +593,6 @@ struct TiyuCardPagerView: View {
                         PrevNextBar(index: index, total: cards.count,
                                     onPrev: { goTo(index - 1) }, onNext: { goTo(index + 1) })
                             .disabled(isEditing && !isAnnotating)
-                        if isEditing {
-                            editSegmentBar
-                        }
                         ScrollView {
                             if isEditing && editSegment == 0 {
                                 CardTextEditForm(fields: editFields, draft: $draft)
@@ -692,10 +690,12 @@ struct TiyuCardPagerView: View {
                             .foregroundColor(AppTheme.blue)
                     }
                 } else {
-                    ToolbarItem(placement: .navigationBarTrailing) {
-                        Button("编辑") { startEdit() }
-                            .appFont(14, .semibold)
-                            .foregroundColor(AppTheme.blue)
+                    if isPad {
+                        ToolbarItem(placement: .navigationBarTrailing) {
+                            Button("编辑") { startEdit() }
+                                .appFont(14, .semibold)
+                                .foregroundColor(AppTheme.blue)
+                        }
                     }
                     ToolbarItem(placement: .navigationBarTrailing) {
                         CheckButton(checked: progressStore.isChecked(card.id)) {
@@ -906,8 +906,10 @@ struct TiyuCardPagerView: View {
     // MARK: v2.3.0 编辑（与教基翻页器同款）
 
     private func startEdit() {
-        draft = Dictionary(uniqueKeysWithValues: editFields.map { ($0.key, $0.current) })
-        editSegment = 0
+        // v2.5.2：文字编辑栏已按用户要求舍弃——点「编辑」直接进标注（iPad）。
+        // editSegment 固定 1，文字表单分支（editSegment == 0）永不触发；
+        // 以前留下的文字覆盖仍生效，卡片上的「已编辑」可查看/恢复原文。
+        editSegment = 1
         isEditing = true
     }
 
