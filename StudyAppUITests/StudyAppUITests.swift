@@ -26,6 +26,10 @@ final class StudyAppUITests: XCTestCase {
         // 先转横屏再启动：竖屏侧栏收起，章列表点不到
         XCUIDevice.shared.orientation = .landscapeLeft
         app = XCUIApplication()
+        // v2.5.0 起正式版手指不能书写（只滚卡）；模拟器合成的全是手指触摸，
+        // 绘制类测试带 -uitest-finger-draw 放行参数启动，才能继续验落笔出墨。
+        // 正式版的分流行为由测试 ⑬ 用不带参数的启动单独验。
+        app.launchArguments = ["-uitest-finger-draw"]
         app.launch()
         dismissUpdateAlertIfNeeded()
     }
@@ -333,6 +337,34 @@ final class StudyAppUITests: XCTestCase {
         XCTAssertTrue(app.secureTextFields["密码"].waitForExistence(timeout: 5), "点「登录」后登录页没打开（没有密码输入框）")
         add(XCTAttachment(screenshot: app.screenshot()))
         app.buttons["取消"].tap()
+    }
+
+    /// ⑬ 正式版笔/手指分流（v2.5.0，用户要求：识别手指和笔，手指不能书写、可以拖动）：
+    /// 故意不带 -uitest-finger-draw 放行参数重新启动，验正式版行为——标注态里
+    /// 用手指拖一段，笔画数不能涨（手指写不了），页面要滚起来（scrollMinY 变负，
+    /// 说明手指触摸穿透到了滚动视图）。拖动区取详情区中部，避开工具条。
+    func testFingerDragScrollsCardWithoutDrawing() {
+        app.terminate()
+        app = XCUIApplication()
+        app.launch()
+        dismissUpdateAlertIfNeeded()
+        openFirstBeisongCard()
+        enterAnnotationMode()
+        let c0 = strokeCount()
+        let window = app.windows.firstMatch
+        let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.68))
+        let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.32))
+        start.press(forDuration: 0.1, thenDragTo: end)
+        XCTAssertEqual(strokeCount(), c0, "手指拖动也出墨了：笔和手指没分开")
+        var after = scrollOffset()
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline {
+            after = scrollOffset()
+            if after < -20 { break }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        XCTAssertLessThan(after, -20, "手指拖动没滚卡：触摸没穿透到滚动视图")
+        add(XCTAttachment(screenshot: app.screenshot()))
     }
 
     // 注意（v2.4.6）：文本框编辑器“关掉再点能重开”的回归测试本想放这里，但它在模拟器里

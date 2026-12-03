@@ -10,6 +10,11 @@ import UIKit
 // v2.3.1 教训：drawingPolicy 必须是 .anyInput（.pencilOnly 只认已配对的 Apple Pencil）；
 // 落笔中途绝不重设 canvas.tool、不触发整页重渲染，否则笔画被打断。
 //
+// v2.5.0 变化（用户要求）：画布分笔和手指——手指不能书写、只能拖动滚卡，笔才写。
+// 分流做在 PenGateCanvasView 的 hitTest：手指触摸穿透到下面的 ScrollView，
+// 笔触摸才落到画布。drawingPolicy 仍保持 .anyInput（分流不在它身上；
+// 任何笔到了画布都能画，不重蹈 .pencilOnly 让第三方笔不出墨的覆辙）。
+//
 // v2.4.0 变化：
 //   ① 每支笔独立设置（粗细/浓度/颜色/线型/直线绘制/稳定性），点工具再点一下弹设置面板，
 //      照用户发的 GoodNotes 三张图（圆珠笔/荧光笔/橡皮擦）做；设置存本机，下次打开还在。
@@ -451,6 +456,25 @@ final class PencilCanvasHandle: ObservableObject {
 
 // MARK: - 透明 Pencil 画布（盖在卡片内容上、跟着内容一起滚）
 
+/// 分笔/手指的画布（v2.5.0）：手指触摸在 hitTest 阶段穿透到下面的 ScrollView 滚卡，
+/// 笔（Apple Pencil 是 .pencil、第三方触控笔是 .stylus）才落到画布上书写。
+/// 判断看整个事件里有没有笔触摸：手掌先落、笔后下时事件里两样都有，只看第一个
+/// 触摸会把笔误判成手指放走、写不上；事件里有笔就交给画布，没笔才穿透。
+/// 笔已经在画时手掌再落下，触摸会到画布——PencilKit 同一时刻只认一支在画的
+/// 触摸，多余的手指触摸不会出墨，正好当手掌防误触用。
+final class PenGateCanvasView: PKCanvasView {
+    /// UI 测试专用放行（见 makeUIView 的注释）；正式版恒为 false。
+    var allowFingerDrawing = false
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        if !allowFingerDrawing, let touches = event?.allTouches, !touches.isEmpty {
+            let hasPen = touches.contains { $0.type == .pencil || $0.type == .stylus }
+            if !hasPen { return nil }
+        }
+        return super.hitTest(point, with: event)
+    }
+}
+
 struct PencilCanvasView: UIViewRepresentable {
     let cardId: String
     let store: CardOverridesStore
@@ -465,11 +489,16 @@ struct PencilCanvasView: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> PKCanvasView {
-        let canvas = PKCanvasView()
+        let canvas = PenGateCanvasView()
         canvas.backgroundColor = .clear
         canvas.isOpaque = false
+        // UI 测试放行：模拟器合成的全是手指触摸，带 -uitest-finger-draw 启动时
+        // 手指也能写，云端自测才能验落笔出墨；正式版没这个参数，手指只滚卡。
+        canvas.allowFingerDrawing = ProcessInfo.processInfo.arguments.contains("-uitest-finger-draw")
         // v2.3.1：.pencilOnly 只认 Apple Pencil 的触摸，未配对/没电的笔与第三方手写笔
-        // 落笔不出墨（却能点按钮）；.anyInput 让笔、手指、任何手写笔都能画。
+        // 落笔不出墨（却能点按钮）；.anyInput 让到了画布的笔都能画。
+        // v2.5.0 起手指到不了画布（PenGateCanvasView 的 hitTest 把手指穿透给滚动视图），
+        // 所以这里保持 .anyInput 不影响“手指不能书写”。
         canvas.drawingPolicy = .anyInput
         canvas.delegate = context.coordinator
         // 双击笔切橡皮：这是 Apple Pencil 的系统手势，App 必须自己挂
