@@ -326,7 +326,8 @@ final class StudyAppUITests: XCTestCase {
         let start = first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let target = second.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0.6, thenDragTo: target)
-        XCTAssertTrue(app.navigationBars["登录"].waitForExistence(timeout: 5),
+        // 登录页是否弹出查空着的密码框（导航栏标题查询不可靠，见 ⑨⑩ 的教训）。
+        XCTAssertTrue(app.secureTextFields["密码"].waitForExistence(timeout: 5),
                       "拖动后登录页没弹（拖拽可能没发起，或登录门禁没接上）")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
@@ -336,7 +337,8 @@ final class StudyAppUITests: XCTestCase {
     /// 并把 ProfileView 的双 sheet 合一。登录页邮箱框是预填的（占位不显示），
     /// 查空着的密码框判断登录页是否打开。
     func testProfileLoginButtonOpensLoginView() {
-        let myTab = app.buttons["我的"]
+        // iPadOS 26 浮动标签栏把一个 tab 暴露成两个嵌套 Button，必须用 firstMatch。
+        let myTab = app.buttons["我的"].firstMatch
         XCTAssertTrue(myTab.waitForExistence(timeout: 10), "顶部标签栏没有「我的」")
         myTab.tap()
         let loginButton = app.buttons["登录"]
