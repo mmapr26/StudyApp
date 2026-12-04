@@ -422,8 +422,16 @@ final class StudyAppUITests: XCTestCase {
     // ⑯ v2.6.0：体育思维导图独立入口 → 单元详情（章首卡四件套标题在）。
     func testMindmapUnitsEntryAndDetail() {
         app.buttons["学科体育"].firstMatch.tap()
+        // 思维导图区在 21 个科目之下，侧栏列表要先滑到底部才渲染出来。
         let row = app.staticTexts["体育思维导图 · 55单元"]
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "学科体育目录里没有思维导图入口")
+        var swipes = 0
+        while !row.exists && swipes < 8 {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.75))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.35))
+            start.press(forDuration: 0.1, thenDragTo: end)
+            swipes += 1
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有思维导图入口")
         row.tap()
         let unit = app.staticTexts["运动解剖学·概述与人体结构基础"]
         XCTAssertTrue(unit.waitForExistence(timeout: 10), "导图单元列表没打开或第一单元不在")
