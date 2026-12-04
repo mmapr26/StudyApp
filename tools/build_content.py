@@ -6,7 +6,7 @@ this repo (snapshots of the v21 web data; see tools/sources/README.md for the
 origin of each file). If the repo snapshot is missing (local runs from an old
 checkout), fall back to the absolute ~/workspace paths.
 
-  教基 628 卡: beisong-data-v21-0.json（v21 正文，version 21，133 板块）
+  教基 629 卡: beisong-data-v22-0.json（v22 正文，version 22）
                + beisong_mindmap_v20_0.json（492 条长正文的分点版）
   人物 200 位: beisong_figures_v19_1.json（200 位总表：姓名/生卒年/国别/
                流派原始值/重要度 ★★★103/★★83/★14；西蒙拆 3 条）+
@@ -14,19 +14,22 @@ checkout), fall back to the absolute ~/workspace paths.
                figures_schools_v18_8.json（17 流派组，86 位有流派，主归属以
                本文件为准，总表 school 字段是原始复合写法，不直接用）+
                portraits.json（137 张有图；肖像只归西蒙测验条）
-  体育 1830 卡: tiyu-review/extract/{zhuguan,tiankong-annotated}.json
+  体育： tiyu-review/extract/{zhuguan,tiankong-annotated,k18}.json
                + build/subchapters/{merged,panduant}.json
                + build/mindmap/mindmap_all.json（421 条长答案）
-               + gen_tiyu_fuxi.py 里的 K18（18 考点，ast 解析，不手抄）
+               + tiyu-meta.json（云端 meta 清单：总卡数/导图数/每科卡数，
+                 构建时核对；编辑器新增/删除卡后卡数会变，禁止写死）
+               （K18 自编辑器 Step 0 起在 extract/k18.json，不再从生成器
+               ast 解析；生成器文件仍随快照保存备查，构建不再读它。）
 
 输出: StudyApp/Resources/content.json（App 内置快照；同文件由 Actions 发布到
       https://mmapr26.github.io/study-app/content.json 供 App 拉取更新）
-校验: 教基 628（★★★232/★★319/★77）/ 体育 1830（410+1194+208+18）/
-      人物 200（7 类 / 34 子类 / 17 流派组 / 86 位有流派），缺一不可。
+校验: 教基 629（★★★232/★★320/★77）/ 体育按 tiyu-meta.json 核对
+      （总卡数/导图数/每科卡数）/ 人物 200（7 类 / 34 子类 / 17 流派组 /
+      86 位有流派），缺一不可。
 
 用法: python3 tools/build_content.py
 """
-import ast
 import json
 import re
 import sys
@@ -45,8 +48,8 @@ def _pick(repo_path: Path, ws_path: Path) -> Path:
 
 
 BEISONG_DATA = _pick(
-    SOURCES_DIR / "beisong" / "beisong-data-v21-0.json",
-    WS / "goals/goal-6/files/jiaji-beisong-qingdan-jihua/beisong-data-v21-0.json")
+    SOURCES_DIR / "beisong" / "beisong-data-v22-0.json",
+    WS / "goals/goal-6/files/jiaji-beisong-qingdan-jihua/beisong-data-v22-0.json")
 BEISONG_MINDMAP = _pick(
     SOURCES_DIR / "beisong" / "beisong_mindmap_v20_0.json",
     WS / "goals/goal-6/files/jiaji-beisong-qingdan-jihua/beisong_mindmap_v20_0.json")
@@ -64,7 +67,6 @@ PORTRAITS_JSON = _pick(
     SOURCES_DIR / "beisong" / "portraits.json",
     WS / "study-app/portraits/portraits.json")
 TIYU = _pick(SOURCES_DIR / "tiyu", WS / "tiyu-review")
-GEN_TIYU = TIYU / "build/gen_tiyu_fuxi.py"
 OUT = REPO_ROOT / "StudyApp" / "Resources" / "content.json"
 REPORT = Path(__file__).resolve().parent / "build_content_report.json"
 
@@ -168,7 +170,7 @@ def zg_freq(n):
 # ---------- 教基 ----------
 def build_beisong():
     fb = json.loads(BEISONG_DATA.read_text(encoding="utf-8"))
-    assert fb.get("version") == 21, f"beisong data version={fb.get('version')}，不是 21"
+    assert fb.get("version") == 22, f"beisong data version={fb.get('version')}，不是 22"
     mm_list = json.loads(BEISONG_MINDMAP.read_text(encoding="utf-8"))
     assert isinstance(mm_list, list) and len(mm_list) == 492, f"mindmap={len(mm_list)}，不是 492"
     mm = {m["title"]: m for m in mm_list}
@@ -220,14 +222,14 @@ def build_beisong():
             "tree": fb["trees"][ch["treeIndex"]]["tree"] if isinstance(ch.get("treeIndex"), int) else None,
             "cards": cards,
         })
-    assert total == 628, f"教基卡片数={total}，不是 628"
+    assert total == 629, f"教基卡片数={total}，不是 629"
     with_mm = sum(1 for ch in chapters for c in ch["cards"] if "mindmap" in c)
     assert with_mm == 492, f"长正文分点={with_mm}，不是 492"
     stars = Counter(c["level"] for ch in chapters for c in ch["cards"])
-    assert (stars[3], stars[2], stars[1]) == (232, 319, 77), \
-        f"教基星级={dict(stars)}，不是 232/319/77"
-    print(f"教基: {total} 卡，32 章，4 部分，长正文分点 {with_mm} 条，星级 232/319/77")
-    return {"parts": fb["parts"], "chapters": chapters}
+    assert (stars[3], stars[2], stars[1]) == (232, 320, 77), \
+        f"教基星级={dict(stars)}，不是 232/320/77"
+    print(f"教基: {total} 卡，32 章，4 部分，长正文分点 {with_mm} 条，星级 232/320/77")
+    return {"parts": fb["parts"], "chapters": chapters, "keyMigration": fb.get("keyMigration", {})}
 
 
 # ---------- 人物 ----------
@@ -429,18 +431,35 @@ def build_figures():
 
 # ---------- 体育 ----------
 def load_k18():
-    """从 gen_tiyu_fuxi.py 用 ast 抠 K18 列表和 K18_CH 映射（不手抄）。"""
-    tree = ast.parse(GEN_TIYU.read_text(encoding="utf-8"))
-    k18 = k18_ch = None
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-            if node.targets[0].id == "K18":
-                k18 = ast.literal_eval(node.value)
-            elif node.targets[0].id == "K18_CH":
-                k18_ch = ast.literal_eval(node.value)
-    assert isinstance(k18, list) and len(k18) == 18, "K18 解析失败"
-    assert isinstance(k18_ch, dict) and len(k18_ch) == 18, "K18_CH 解析失败"
-    return k18, k18_ch
+    """从 extract/k18.json 读 K18 列表（18 考点速记）。
+
+    历史：以前用 ast 解析 gen_tiyu_fuxi.py 里的 K18 字面量；编辑器 Step 0
+    已把 K18 抽成 extract/k18.json，现行生成器里只剩 K18 = _K18_DATA['K18']
+    （下标取值，ast.literal_eval 会抛错），所以改读 JSON。K18_CH 映射在
+    build_tiyu() 里未被使用（K18 卡归属走 merged.json 的 ids），不再加载。
+    卡数不写死：新增考点（t19+）时只断言结构有效。
+    """
+    data = json.loads((TIYU / "extract/k18.json").read_text(encoding="utf-8"))
+    k18 = data["K18"]
+    assert isinstance(k18, list) and k18, "K18 不是非空列表"
+    ids = [x["id"] for x in k18]
+    assert len(ids) == len(set(ids)), "K18 id 有重复"
+    for x in k18:
+        assert x.get("id") and x.get("title") and x.get("body") is not None, \
+            f"K18 条目缺 id/title/body: {x.get('id')}"
+    return k18
+
+
+def load_tiyu_manifest():
+    """体育快照清单（体育侧随快照附上的云端 meta）：总卡数/导图数/每科卡数。
+
+    缺失就报错，不要静默用写死数字代替——快照不完整时构建必须失败。
+    """
+    p = TIYU / "tiyu-meta.json"
+    if not p.exists():
+        raise FileNotFoundError(
+            f"体育快照缺 tiyu-meta.json（{p}），请体育侧随快照附上云端 meta 清单")
+    return json.loads(p.read_text(encoding="utf-8"))
 
 
 def build_tiyu():
@@ -449,7 +468,8 @@ def build_tiyu():
     pd = json.loads((TIYU / "build/subchapters/panduant.json").read_text(encoding="utf-8"))["items"]
     sub = json.loads((TIYU / "build/subchapters/merged.json").read_text(encoding="utf-8"))["subjects"]
     mm = json.loads((TIYU / "build/mindmap/mindmap_all.json").read_text(encoding="utf-8"))
-    k18, k18_ch = load_k18()
+    k18 = load_k18()
+    manifest = load_tiyu_manifest()
 
     # id -> (subject, subchapter)
     loc = {}
@@ -537,10 +557,29 @@ def build_tiyu():
     if unmapped:
         warn(f"体育有 {len(unmapped)} 张卡没进任何子章节: {unmapped[:10]}")
     by_kind = Counter(c["kind"] for c in cards)
-    print(f"体育: {len(cards)} 卡 {dict(by_kind)}，子章节 116，科目 21")
-    assert len(cards) == 1830, f"体育卡片数={len(cards)}，不是 1830"
-    assert by_kind["zg"] == 410 and by_kind["tk_obj"] + by_kind["tk_qa"] + by_kind["tk_jdg"] == 1194 \
-        and by_kind["pd"] == 208 and by_kind["k18"] == 18, f"体育分项不对: {dict(by_kind)}"
+    n_subchapters = sum(len(sdata["subchapters"]) for sdata in sub.values())
+    print(f"体育: {len(cards)} 卡 {dict(by_kind)}，子章节 {n_subchapters}，科目 {len(sub)}")
+    # 清单核对（tiyu-meta.json，体育侧随快照附）：总卡数/导图数/每科卡数，禁止写死。
+    # 编辑器新增/删除卡后数字会变，断言读清单——分项只打印，结构用下面三条兜底。
+    assert len(cards) == manifest["totalCards"], \
+        f"体育卡片数={len(cards)}，清单 totalCards={manifest['totalCards']}"
+    assert len(mm) == manifest["totalMindmap"], \
+        f"体育导图数={len(mm)}，清单 totalMindmap={manifest['totalMindmap']}"
+    by_subject = Counter(c["subject"] for c in cards)
+    for s in manifest["subjects"]:
+        assert by_subject.get(s["name"], 0) == s["cards"], \
+            f"体育 {s['name']} 卡数={by_subject.get(s['name'], 0)}，清单={s['cards']}"
+    mm_by_subject = Counter()
+    for key in mm:
+        cid = key if key in loc else ("zg-" + key if ("zg-" + key) in loc else None)
+        if cid is None:
+            warn(f"体育导图 {key} 找不到对应的卡")
+        else:
+            mm_by_subject[loc[cid][0]] += 1
+    for s in manifest["subjects"]:
+        assert mm_by_subject.get(s["name"], 0) == s["mindmap"], \
+            f"体育 {s['name']} 导图数={mm_by_subject.get(s['name'], 0)}，清单={s['mindmap']}"
+    assert len({c["id"] for c in cards}) == len(cards), "体育卡片 id 有重复"
 
     subjects = []
     for subj, sdata in sub.items():
@@ -549,6 +588,25 @@ def build_tiyu():
             subs.append({"name": sc["name"], "cardIds": sc["ids"]})
         subjects.append({"name": subj, "subchapters": subs})
     return {"subjects": subjects, "cards": cards}
+
+
+# ---------- 体育思维导图 55 单元（中匠未来，独立入口） ----------
+def build_mindmap_units():
+    p = _pick(SOURCES_DIR / "mindmap-units.json",
+              WS / "zhongjiang-integration/output/mindmap-units.json")
+    d = json.loads(p.read_text(encoding="utf-8"))
+    units = d["units"] if isinstance(d, dict) else d
+    assert len(units) == 55, f"导图单元数={len(units)}，不是 55"
+    out = []
+    for u in units:
+        out.append({
+            "unit": u.get("unit"), "part": u.get("part", ""), "title": u.get("title", ""),
+            "stars": u.get("stars", 0), "starLabel": u.get("starLabel", ""),
+            "headCard": u.get("headCard", {}), "examStats": u.get("examStats", {}),
+            "pages": u.get("pages", ""), "tree": u.get("tree", []),
+        })
+    print(f"导图单元: {len(out)} 个")
+    return out
 
 
 # ---------- 主流程 ----------
@@ -566,9 +624,10 @@ def main():
         "revision": revision,
         "schemaVersion": 1,
         "updatedAt": now,
-        "source": "beisong-data-v21-0.json (v21 正文) + beisong_mindmap_v20_0.json (492 条分点版) + beisong_figures_v19_1.json (200 位总表) + figures_classified_v18_8.json (7 大类/34 子类/分类补充) + figures_schools_v18_8.json (17 流派组) + portraits.json + tiyu JSON inputs",
+        "source": "beisong-data-v22-0.json (v22 正文) + beisong_mindmap_v20_0.json (492 条分点版) + beisong_figures_v19_1.json (200 位总表) + figures_classified_v18_8.json (7 大类/34 子类/分类补充) + figures_schools_v18_8.json (17 流派组) + portraits.json + tiyu JSON inputs",
         "beisong": beisong,
         "tiyu": tiyu,
+        "mindmapUnits": build_mindmap_units(),
         "figures": figures,
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,142 @@
+{
+ "version": 2,
+ "updatedAt": "2026-12-04T02:05:17Z",
+ "source": "seed",
+ "structureVersion": 1,
+ "totalCards": 2143,
+ "totalMindmap": 422,
+ "nextIds": {
+  "zg": 672,
+  "tk": 1247,
+  "pd": 209,
+  "k18": 19
+ },
+ "subjects": [
+  {
+   "id": "sub-01-anatomy",
+   "name": "运动解剖学",
+   "cards": 141,
+   "mindmap": 30
+  },
+  {
+   "id": "sub-02-physiology",
+   "name": "运动生理学",
+   "cards": 173,
+   "mindmap": 49
+  },
+  {
+   "id": "sub-03-health",
+   "name": "体育保健学",
+   "cards": 153,
+   "mindmap": 36
+  },
+  {
+   "id": "sub-04-track",
+   "name": "田径运动",
+   "cards": 265,
+   "mindmap": 79
+  },
+  {
+   "id": "sub-05-football",
+   "name": "足球运动",
+   "cards": 141,
+   "mindmap": 24
+  },
+  {
+   "id": "sub-06-basketball",
+   "name": "篮球运动",
+   "cards": 149,
+   "mindmap": 26
+  },
+  {
+   "id": "sub-07-volleyball",
+   "name": "排球运动",
+   "cards": 135,
+   "mindmap": 22
+  },
+  {
+   "id": "sub-08-pingpong",
+   "name": "乒羽运动",
+   "cards": 78,
+   "mindmap": 15
+  },
+  {
+   "id": "sub-09-gymnastics",
+   "name": "体操类运动",
+   "cards": 200,
+   "mindmap": 38
+  },
+  {
+   "id": "sub-10-wushu",
+   "name": "武术运动",
+   "cards": 103,
+   "mindmap": 11
+  },
+  {
+   "id": "sub-11-swim",
+   "name": "游泳运动",
+   "cards": 36,
+   "mindmap": 3
+  },
+  {
+   "id": "sub-12-intro",
+   "name": "体育概论",
+   "cards": 19,
+   "mindmap": 5
+  },
+  {
+   "id": "sub-13-school",
+   "name": "学校体育学",
+   "cards": 142,
+   "mindmap": 27
+  },
+  {
+   "id": "sub-14-teaching",
+   "name": "体育教学论",
+   "cards": 74,
+   "mindmap": 10
+  },
+  {
+   "id": "sub-15-games",
+   "name": "体育游戏",
+   "cards": 8,
+   "mindmap": 0
+  },
+  {
+   "id": "sub-16-std-2022",
+   "name": "义务教育阶段课程标准（2022版）",
+   "cards": 24,
+   "mindmap": 8
+  },
+  {
+   "id": "sub-17-std-hs",
+   "name": "普通高中阶段课程标准（2017版2020年修订）",
+   "cards": 13,
+   "mindmap": 5
+  },
+  {
+   "id": "sub-18-psych",
+   "name": "体育心理学",
+   "cards": 125,
+   "mindmap": 12
+  },
+  {
+   "id": "sub-19-training",
+   "name": "运动训练学",
+   "cards": 144,
+   "mindmap": 20
+  },
+  {
+   "id": "sub-20-olympic",
+   "name": "奥林匹克与其他运动会",
+   "cards": 3,
+   "mindmap": 0
+  },
+  {
+   "id": "sub-21-practice",
+   "name": "教学实践能力",
+   "cards": 9,
+   "mindmap": 2
+  }
+ ]
+}
