@@ -479,7 +479,8 @@ final class StudyAppUITests: XCTestCase {
         rename.tap()
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 5), "点改名没弹出输入框")
-        XCTAssertTrue(alert.textFields.firstMatch.exists, "改名弹窗里没有输入框")
+        // 弹窗刚出现时输入框可能还没进无障碍树（慢机器上竞态，连挂过两轮）——等它出现，不改断言本身
+        XCTAssertTrue(alert.textFields.firstMatch.waitForExistence(timeout: 5), "改名弹窗里没有输入框")
         add(XCTAttachment(screenshot: app.screenshot()))
         alert.buttons["取消"].tap()
     }
