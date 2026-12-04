@@ -4,6 +4,67 @@ import SwiftUI
 /// 独立入口（学科体育目录「思维导图」区），不并入 21 学科。
 /// 单元详情 = 章首卡四件套（核心考点 / 匠心小贴士 / 易混易错 / 流程链）+ 层级导图树
 /// （结构化大纲式：逐级缩进、可折叠；节点保留真题出处标注）。
+/// 55 单元 → 现有学科对应表（《整合报告》第一阶段对应表，2026-12-04）。
+/// 单元主体按书中体系归属一个学科；第 23 单元含奥林匹克时政、第 55 单元为
+/// 教案与教学过程设计，各双挂一个学科。体育概论、体育游戏无对应单元。
+enum MindmapUnitIndex {
+    static let subjectsByUnit: [Int: [String]] = {
+        var m: [Int: [String]] = [:]
+        func put(_ range: ClosedRange<Int>, _ subject: String) {
+            for u in range { m[u, default: []].append(subject) }
+        }
+        put(1...7, "运动解剖学")
+        put(8...13, "运动生理学")
+        put(14...17, "体育保健学")
+        put(18...24, "学校体育学")
+        put(25...25, "体育心理学")
+        put(26...30, "运动训练学")
+        put(31...34, "田径运动")
+        put(35...36, "篮球运动")
+        put(37...38, "足球运动")
+        put(39...40, "排球运动")
+        put(41...42, "乒羽运动")
+        put(43...45, "体操类运动")
+        put(46...47, "武术运动")
+        put(48...48, "游泳运动")
+        put(49...49, "义务教育阶段课程标准（2022版）")
+        put(50...50, "普通高中阶段课程标准（2017版2020年修订）")
+        put(51...55, "体育教学论")
+        m[23, default: []].append("奥林匹克与其他运动会")
+        m[55, default: []].append("教学实践能力")
+        return m
+    }()
+
+    static func units(for subject: String, in all: [MindmapUnit]) -> [MindmapUnit] {
+        all.filter { subjectsByUnit[$0.unit]?.contains(subject) == true }
+    }
+}
+
+/// 单元行（独立入口列表与学科页共用）。
+struct MindmapUnitRow: View {
+    let unit: MindmapUnit
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(unit.title)
+                .appFont(16, .medium)
+                .foregroundColor(Color.primary)
+            HStack(spacing: 8) {
+                Text(String(repeating: "★", count: max(0, min(3, unit.stars))))
+                    .foregroundColor(.orange)
+                if !unit.starLabel.isEmpty {
+                    Text(unit.starLabel)
+                        .foregroundColor(AppTheme.secondaryText)
+                }
+                Text("真题 \(unit.examStats.questions) 题 · \(unit.examStats.papers) 套 · \(unit.examStats.years)")
+                    .foregroundColor(AppTheme.secondaryText)
+            }
+            .appFont(12)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
 struct MindmapUnitsView: View {
     @EnvironmentObject var contentStore: ContentStore
 
@@ -28,23 +89,7 @@ struct MindmapUnitsView: View {
                 Section(part.name) {
                     ForEach(part.units) { unit in
                         NavigationLink(destination: MindmapUnitDetailView(unit: unit)) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(unit.title)
-                                    .appFont(16, .medium)
-                                    .foregroundColor(Color.primary)
-                                HStack(spacing: 8) {
-                                    Text(String(repeating: "★", count: max(0, min(3, unit.stars))))
-                                        .foregroundColor(.orange)
-                                    if !unit.starLabel.isEmpty {
-                                        Text(unit.starLabel)
-                                            .foregroundColor(AppTheme.secondaryText)
-                                    }
-                                    Text("真题 \(unit.examStats.questions) 题 · \(unit.examStats.papers) 套 · \(unit.examStats.years)")
-                                        .foregroundColor(AppTheme.secondaryText)
-                                }
-                                .appFont(12)
-                            }
-                            .padding(.vertical, 2)
+                            MindmapUnitRow(unit: unit)
                         }
                     }
                 }

@@ -441,6 +441,19 @@ final class StudyAppUITests: XCTestCase {
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
+    // ⑰ v2.6.1：导图双入口——学科页里也有本学科的导图单元，点进去是单元详情。
+    func testMindmapUnitInsideSubject() {
+        app.buttons["学科体育"].firstMatch.tap()
+        let subj = app.staticTexts["运动解剖学"]
+        XCTAssertTrue(subj.waitForExistence(timeout: 10), "学科体育目录里没有运动解剖学")
+        subj.tap()
+        let unit = app.staticTexts["运动解剖学·概述与人体结构基础"]
+        XCTAssertTrue(unit.waitForExistence(timeout: 10), "运动解剖学页里没有导图单元（双入口没生效）")
+        unit.tap()
+        XCTAssertTrue(app.staticTexts["核心考点"].waitForExistence(timeout: 10), "从学科页进的单元详情没显示章首卡")
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
     // 注意（v2.4.6）：文本框编辑器“关掉再点能重开”的回归测试本想放这里，但它在模拟器里
     // 跑不通——前置步骤“点『插入』开菜单”在 XCTest 下 5 轮都打不开（元素点按、坐标点按、
     // 重试 3 次、等 1 秒、insertRow 加 accessibilityLabel、拖动手势加 >10pt 阈值全试过）。

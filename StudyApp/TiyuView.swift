@@ -368,6 +368,11 @@ struct TiyuSubjectView: View {
         contentStore.content?.tiyu.cards.filter { $0.subject == subject.name && $0.subchapter == subchapter } ?? []
     }
 
+    /// v2.6.1：本学科对应的思维导图单元（双入口：学科页里也能进，独立入口保留）。
+    private var mindmapUnits: [MindmapUnit] {
+        MindmapUnitIndex.units(for: subject.name, in: contentStore.content?.mindmapUnits ?? [])
+    }
+
     /// iPad 卡片网格（设置里选了列表才回单列）；iPhone 永远单列列表。
     private var useGrid: Bool { DeviceInfo.isPad && display.padLayout != .list }
 
@@ -376,7 +381,23 @@ struct TiyuSubjectView: View {
             if useGrid {
                 GeometryReader { geo in
                     ScrollView {
-                        LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: geo.size.width, spacing: 12), spacing: 12) {
+                        VStack(alignment: .leading, spacing: 16) {
+                            if !mindmapUnits.isEmpty {
+                                VStack(alignment: .leading, spacing: 10) {
+                                    Text("思维导图单元")
+                                        .appFont(16, .semibold)
+                                    ForEach(mindmapUnits) { unit in
+                                        NavigationLink(destination: MindmapUnitDetailView(unit: unit)) {
+                                            MindmapUnitRow(unit: unit)
+                                                .frame(maxWidth: .infinity, alignment: .leading)
+                                                .padding(12)
+                                                .studyCard()
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
+                            LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: geo.size.width, spacing: 12), spacing: 12) {
                             ForEach(subject.subchapters) { sub in
                                 let cards = cards(of: sub.name)
                                 NavigationLink(destination: TiyuSubchapterCardsView(subject: subject, subchapterName: sub.name)) {
@@ -397,6 +418,7 @@ struct TiyuSubjectView: View {
                                 }
                                 .buttonStyle(.plain)
                             }
+                            }
                         }
                         .padding(16)
                     }
@@ -404,6 +426,15 @@ struct TiyuSubjectView: View {
                 }
             } else {
                 List {
+                    if !mindmapUnits.isEmpty {
+                        Section("思维导图单元") {
+                            ForEach(mindmapUnits) { unit in
+                                NavigationLink(destination: MindmapUnitDetailView(unit: unit)) {
+                                    MindmapUnitRow(unit: unit)
+                                }
+                            }
+                        }
+                    }
                     ForEach(subject.subchapters) { sub in
                         let cards = cards(of: sub.name)
                         NavigationLink(destination: TiyuSubchapterCardsView(subject: subject, subchapterName: sub.name)) {
