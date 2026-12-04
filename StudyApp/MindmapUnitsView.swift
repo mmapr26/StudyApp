@@ -11,13 +11,15 @@ struct MindmapUnitsView: View {
 
     /// 按 part 分组，保持数据里的出现顺序。
     private var parts: [(name: String, units: [MindmapUnit])] {
-        var order: [String] = []
-        var grouped: [String: [MindmapUnit]] = [:]
+        var result: [(name: String, units: [MindmapUnit])] = []
         for u in units {
-            if grouped[u.part] == nil { order.append(u.part) }
-            grouped[u.part, default: []].append(u)
+            if let idx = result.firstIndex(where: { $0.name == u.part }) {
+                result[idx].units.append(u)
+            } else {
+                result.append((name: u.part, units: [u]))
+            }
         }
-        return order.map { (name: $0, units: grouped[$0] ?? []) }
+        return result
     }
 
     var body: some View {
@@ -29,7 +31,7 @@ struct MindmapUnitsView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(unit.title)
                                     .appFont(16, .medium)
-                                    .foregroundColor(AppTheme.primaryText)
+                                    .foregroundColor(Color.primary)
                                 HStack(spacing: 8) {
                                     Text(String(repeating: "★", count: max(0, min(3, unit.stars))))
                                         .foregroundColor(.orange)
@@ -108,14 +110,14 @@ struct MindmapUnitDetailView: View {
         VStack(alignment: .leading, spacing: 8) {
             Label(title, systemImage: icon)
                 .appFont(16, .semibold)
-                .foregroundColor(AppTheme.primaryText)
+                .foregroundColor(Color.primary)
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 HStack(alignment: .top, spacing: 8) {
                     Text("·")
                         .foregroundColor(AppTheme.secondaryText)
                     Text(item)
                         .appFontSerif(15)
-                        .foregroundColor(AppTheme.primaryText)
+                        .foregroundColor(Color.primary)
                 }
             }
         }
@@ -129,10 +131,10 @@ struct MindmapUnitDetailView: View {
         VStack(alignment: .leading, spacing: 8) {
             Label("流程链", systemImage: "arrow.right.circle")
                 .appFont(16, .semibold)
-                .foregroundColor(AppTheme.primaryText)
+                .foregroundColor(Color.primary)
             Text(unit.headCard.flow.joined(separator: " → "))
                 .appFontSerif(15)
-                .foregroundColor(AppTheme.primaryText)
+                .foregroundColor(Color.primary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
@@ -144,7 +146,7 @@ struct MindmapUnitDetailView: View {
         VStack(alignment: .leading, spacing: 10) {
             Label("导图结构", systemImage: "list.bullet.indent")
                 .appFont(16, .semibold)
-                .foregroundColor(AppTheme.primaryText)
+                .foregroundColor(Color.primary)
             ForEach(Array(unit.tree.enumerated()), id: \.offset) { _, node in
                 MindmapTreeNodeRow(node: node, depth: 0)
             }
@@ -184,7 +186,7 @@ struct MindmapTreeNodeRow: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(node.label)
                         .appFontSerif(15, depth == 0 ? .bold : .semibold)
-                        .foregroundColor(AppTheme.primaryText)
+                        .foregroundColor(Color.primary)
                     if let refs = node.examRefs, !refs.isEmpty {
                         HStack(spacing: 4) {
                             ForEach(Array(refs.enumerated()), id: \.offset) { _, ref in
