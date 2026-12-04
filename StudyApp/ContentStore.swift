@@ -90,7 +90,7 @@ final class ContentStore: ObservableObject {
         content = StudyContent(
             revision: base.revision, schemaVersion: base.schemaVersion, updatedAt: base.updatedAt,
             beisong: BeisongData(parts: base.beisong.parts, chapters: mergedChapters),
-            tiyu: mergedTiyu, figures: base.figures
+            tiyu: mergedTiyu, figures: base.figures, mindmapUnits: base.mindmapUnits
         )
     }
 

@@ -1,5 +1,6 @@
 {
   "snapshot": "2026-12-01",
+  "tiyuMetaVersion": 4,
   "note": "v21.0 数据快照：教基 v21 正文（628 卡，★★★232/★★319/★77，133 板块；顺序+树结构变、内容一字未动）+ 492 条分点版（mindmap 未动，仍用 v20_0）；人物总表 v19.1（200 位，西蒙拆 3 条，★★★103/★★83/★14）；体育未变。相对已发布的 content.json revision 3，教基顺序/树结构有变，应触发 revision 4。",
   "files": {
     "tools/sources/beisong/beisong-cards-v18-5-final.html": {
@@ -58,9 +59,19 @@
       "bytes": 606091
     },
     "tools/sources/tiyu/build/gen_tiyu_fuxi.py": {
-      "sha256": "f59339640f935a00041cace3be4690d49286976efe2061261b5895462bfca319",
+      "sha256": "31aa1a7f177df4cc0aa0394dae6a41325b167be68cefecb9ee443dbb9dca5fc8",
       "origin": "/home/hatch/workspace/tiyu-review/build/gen_tiyu_fuxi.py",
-      "bytes": 89396
+      "bytes": 97531
+    },
+    "tools/sources/tiyu/extract/k18.json": {
+      "sha256": "1ac32725c31c0dfdc2101d43735c98e40a80a69e28e9784dfc7095689bca3a72",
+      "origin": "/home/hatch/workspace/tiyu-review/extract/k18.json",
+      "bytes": 19237
+    },
+    "tools/sources/tiyu/tiyu-meta.json": {
+      "sha256": "518bbae1c39179c4ac5c398db793d8e10d705d4038f4102d84e62150990c6a13",
+      "origin": "/home/hatch/workspace/tiyu-review/build/cloud-export/tiyu-meta.json",
+      "bytes": 2372
     },
     "tools/sources/beisong/figures_classified_v18_8.json": {
       "sha256": "1f8eb717c5ba489406a07cc68fac06932a241f9e609eb2a7ae8731a2f827b626",
@@ -81,6 +92,16 @@
       "sha256": "2872110d3afa8ad75145d6b2f4c0c59d6f1d4180bb9e4c4be23ff044cc847f2d",
       "origin": "/home/hatch/workspace/goals/goal-6/files/jiaji-beisong-qingdan-jihua/beisong-data-v21-0.json",
       "bytes": 1874582
+    },
+    "tools/sources/beisong/beisong-data-v22-0.json": {
+      "sha256": "12bc8c5e44f318fdd090a1240bd40b5c705351f241283a46f35f9a0e0c77fc15",
+      "origin": "/home/hatch/workspace/goals/goal-6/files/jiaji-beisong-qingdan-jihua/beisong-data-v22-0.json",
+      "bytes": 1887998
+    },
+    "tools/sources/mindmap-units.json": {
+      "sha256": "30b4be8e96a96e0170c4e06aedc581e360848af3d1ce9de38ba77535eedc9713",
+      "origin": "/home/hatch/workspace/zhongjiang-integration/output/mindmap-units.json",
+      "bytes": 510569
     }
   }
 }
