@@ -175,6 +175,7 @@ struct TiyuView: View {
             Spacer()
             Button("编辑目录") { showDirEditor = true }
                 .appFont(14, .semibold)
+                .accessibilityLabel("体育编辑目录")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
@@ -195,7 +196,7 @@ struct TiyuView: View {
             } label: {
                 Image(systemName: "square.and.pencil")
             }
-            .accessibilityLabel("编辑目录")
+            .accessibilityLabel("体育编辑目录")
             Spacer()
         }
         .padding(.top, 10)

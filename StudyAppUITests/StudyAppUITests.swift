@@ -139,7 +139,7 @@ final class StudyAppUITests: XCTestCase {
         // 从「插入」按钮起手、往左上方短拖到窗口 (0.85, 0.5) 处（约 300pt，
         // 比跨屏长拖稳得多）；起点取按钮中心，终点取窗口坐标
         let start = insert.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        let target = window.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
+        let target = window.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.40))
         start.press(forDuration: 0.3, thenDragTo: target)
 
         // 松手后工具条还在（把手在工具条顶端，它还在说明工具条没消失）。
@@ -457,7 +457,7 @@ final class StudyAppUITests: XCTestCase {
     // ⑱ v2.7.0：教基目录编辑——章节列表工具栏「编辑目录」打开编辑器，能看到章节与添加入口。
     func testBeisongDirectoryEditorOpens() {
         waitForChapterList()
-        let edit = app.buttons["编辑目录"].firstMatch
+        let edit = app.buttons["教基编辑目录"].firstMatch
         XCTAssertTrue(edit.waitForExistence(timeout: 10), "章节目录没有「编辑目录」入口")
         edit.tap()
         XCTAssertTrue(app.buttons["添加章节"].firstMatch.waitForExistence(timeout: 10), "章节目录编辑器没打开（没有添加章节按钮）")
@@ -487,7 +487,7 @@ final class StudyAppUITests: XCTestCase {
     // ⑳ v2.7.0：体育目录编辑——学科编辑器能打开，能进子章节编辑器。
     func testTiyuDirectoryEditorOpens() {
         app.buttons["学科体育"].firstMatch.tap()
-        let edit = app.buttons["编辑目录"].firstMatch
+        let edit = app.buttons["体育编辑目录"].firstMatch
         XCTAssertTrue(edit.waitForExistence(timeout: 10), "学科体育目录没有「编辑目录」入口")
         edit.tap()
         XCTAssertTrue(app.buttons["添加学科"].waitForExistence(timeout: 10), "学科目录编辑器没打开（没有添加学科按钮）")
