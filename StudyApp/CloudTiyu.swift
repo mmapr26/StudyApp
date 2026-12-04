@@ -36,7 +36,7 @@ enum TiyuFirestore {
         "足球运动": "sub-05-football", "篮球运动": "sub-06-basketball",
         "排球运动": "sub-07-volleyball", "乒羽运动": "sub-08-pingpong",
         "体操类运动": "sub-09-gymnastics", "武术运动": "sub-10-wushu",
-        "游泳运动（仅填空）": "sub-11-swim", "体育概论": "sub-12-intro",
+        "游泳运动": "sub-11-swim", "游泳运动（仅填空）": "sub-11-swim", "体育概论": "sub-12-intro",
         "学校体育学": "sub-13-school", "体育教学论": "sub-14-teaching",
         "体育游戏": "sub-15-games",
         "义务教育阶段课程标准（2022版）": "sub-16-std-2022",

@@ -419,6 +419,20 @@ final class StudyAppUITests: XCTestCase {
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
+    // ⑯ v2.6.0：体育思维导图独立入口 → 单元详情（章首卡四件套标题在）。
+    func testMindmapUnitsEntryAndDetail() {
+        app.buttons["学科体育"].firstMatch.tap()
+        let row = app.staticTexts["体育思维导图 · 55单元"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "学科体育目录里没有思维导图入口")
+        row.tap()
+        let unit = app.staticTexts["运动解剖学·概述与人体结构基础"]
+        XCTAssertTrue(unit.waitForExistence(timeout: 10), "导图单元列表没打开或第一单元不在")
+        unit.tap()
+        XCTAssertTrue(app.staticTexts["核心考点"].waitForExistence(timeout: 10), "单元详情没显示章首卡「核心考点」")
+        XCTAssertTrue(app.staticTexts["导图结构"].exists, "单元详情没显示导图结构")
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
     // 注意（v2.4.6）：文本框编辑器“关掉再点能重开”的回归测试本想放这里，但它在模拟器里
     // 跑不通——前置步骤“点『插入』开菜单”在 XCTest 下 5 轮都打不开（元素点按、坐标点按、
     // 重试 3 次、等 1 秒、insertRow 加 accessibilityLabel、拖动手势加 >10pt 阈值全试过）。

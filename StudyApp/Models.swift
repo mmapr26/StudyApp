@@ -10,6 +10,8 @@ struct StudyContent: Decodable {
     let beisong: BeisongData
     let tiyu: TiyuData
     let figures: FiguresData
+    /// v2.6.0：体育思维导图 55 单元（独立入口）。旧内容文件没有此键，optional 兼容。
+    let mindmapUnits: [MindmapUnit]?
 }
 
 // MARK: 教基
@@ -370,4 +372,88 @@ func groupSearchHits(_ hits: [SearchHit]) -> [SearchHitGroup] {
         return a.title < b.title
     }
     return Array(groups.prefix(30))
+}
+
+// MARK: - 体育思维导图 55 单元（v2.6.0，中匠未来《天津版体育学科思维导图》）
+// 全部字段防御性解码：单个单元数据缺字段不能拖垮整份 content.json。
+
+struct MindmapUnit: Decodable, Identifiable {
+    let unit: Int
+    let part: String
+    let title: String
+    let stars: Int
+    let starLabel: String
+    let headCard: MindmapHeadCard
+    let examStats: MindmapExamStats
+    let pages: String
+    let tree: [MindmapTreeNode]
+    var id: Int { unit }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        unit = try c.decodeIfPresent(Int.self, forKey: .unit) ?? 0
+        part = try c.decodeIfPresent(String.self, forKey: .part) ?? ""
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        stars = try c.decodeIfPresent(Int.self, forKey: .stars) ?? 0
+        starLabel = try c.decodeIfPresent(String.self, forKey: .starLabel) ?? ""
+        headCard = try c.decodeIfPresent(MindmapHeadCard.self, forKey: .headCard) ?? MindmapHeadCard(core: [], tips: [], confusables: [], flow: [])
+        examStats = try c.decodeIfPresent(MindmapExamStats.self, forKey: .examStats) ?? MindmapExamStats(questions: 0, papers: 0, years: "")
+        pages = try c.decodeIfPresent(String.self, forKey: .pages) ?? ""
+        tree = try c.decodeIfPresent([MindmapTreeNode].self, forKey: .tree) ?? []
+    }
+    enum CodingKeys: String, CodingKey { case unit, part, title, stars, starLabel, headCard, examStats, pages, tree }
+}
+
+struct MindmapHeadCard: Decodable {
+    let core: [String]
+    let tips: [String]
+    let confusables: [String]
+    let flow: [String]
+
+    init(core: [String], tips: [String], confusables: [String], flow: [String]) {
+        self.core = core; self.tips = tips; self.confusables = confusables; self.flow = flow
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        core = try c.decodeIfPresent([String].self, forKey: .core) ?? []
+        tips = try c.decodeIfPresent([String].self, forKey: .tips) ?? []
+        confusables = try c.decodeIfPresent([String].self, forKey: .confusables) ?? []
+        flow = try c.decodeIfPresent([String].self, forKey: .flow) ?? []
+    }
+    enum CodingKeys: String, CodingKey { case core, tips, confusables, flow }
+}
+
+struct MindmapExamStats: Decodable {
+    let questions: Int
+    let papers: Int
+    let years: String
+
+    init(questions: Int, papers: Int, years: String) {
+        self.questions = questions; self.papers = papers; self.years = years
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        questions = try c.decodeIfPresent(Int.self, forKey: .questions) ?? 0
+        papers = try c.decodeIfPresent(Int.self, forKey: .papers) ?? 0
+        years = try c.decodeIfPresent(String.self, forKey: .years) ?? ""
+    }
+    enum CodingKeys: String, CodingKey { case questions, papers, years }
+}
+
+struct MindmapTreeNode: Decodable {
+    let label: String
+    let note: String?
+    let examNote: String?
+    let examRefs: [String]?
+    let children: [MindmapTreeNode]
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        label = try c.decodeIfPresent(String.self, forKey: .label) ?? ""
+        note = try c.decodeIfPresent(String.self, forKey: .note)
+        examNote = try c.decodeIfPresent(String.self, forKey: .examNote)
+        examRefs = try c.decodeIfPresent([String].self, forKey: .examRefs)
+        children = try c.decodeIfPresent([MindmapTreeNode].self, forKey: .children) ?? []
+    }
+    enum CodingKeys: String, CodingKey { case label, note, examNote, examRefs, children }
 }

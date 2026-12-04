@@ -49,6 +49,10 @@ struct TiyuView: View {
                             NavigationStack {
                                 WebPageScreen(url: Study3DPages.muscle, title: "三维肌肉图")
                             }
+                        } else if name == "mindmap-units" {
+                            NavigationStack {
+                                MindmapUnitsView()
+                            }
                         } else if name == "3d-atlas" {
                             NavigationStack {
                                 WebPageScreen(url: Study3DPages.atlas, title: "人体图谱")
@@ -110,6 +114,11 @@ struct TiyuView: View {
                     subjectDirectoryRow(subject)
                         .tag(subject.name)
                 }
+                // v2.6.0：体育思维导图 55 单元（独立入口，不并入 21 学科）
+                Section("思维导图") {
+                    Label("体育思维导图 · 55单元", systemImage: "list.bullet.indent")
+                        .tag("mindmap-units")
+                }
                 // v2.2.0：三维图谱（只进 App 目录，不进网页体育页目录）
                 Section("三维图谱") {
                     Label("三维肌肉图", systemImage: "figure.walk")
@@ -137,6 +146,12 @@ struct TiyuView: View {
             } else {
                 ForEach(subjects) { subject in
                     subjectDirectoryRow(subject)
+                }
+                // v2.6.0：体育思维导图 55 单元（独立入口，不并入 21 学科）
+                Section("思维导图") {
+                    NavigationLink(destination: MindmapUnitsView()) {
+                        Label("体育思维导图 · 55单元", systemImage: "list.bullet.indent")
+                    }
                 }
                 // v2.2.0：三维图谱（只进 App 目录，不进网页体育页目录）
                 Section("三维图谱") {
