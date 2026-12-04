@@ -18,13 +18,36 @@ import Combine
 struct CloudOverlay: Codable {
     /// 教基：chapterId → 云端版章节（items + 树）。只存“云端有、且与 content.json 不同”的章。
     var beisongChapters: [String: OverlayBeisongChapter]
+    /// 教基：云端已删除的 base 章节 id（v2.7.0 目录编辑；缺席≠删除，靠与 base 比对得出）。
+    var beisongDeletedChapterIds: [String]
+    /// 教基：云端新增、content.json 里没有的章节（按云端顺序）。
+    var beisongAddedChapters: [OverlayBeisongChapter]
     /// 体育：云端有、content.json 里没有的新卡（App 格式）。
     var tiyuAddedCards: [TiyuCard]
     /// 体育：小节顺序覆盖，"\(subject)\u{1f}\(subchapter)" → 该小节 cardIds 全量顺序。
     var tiyuOrder: [String: [String]]
+    /// 体育：目录结构覆盖（v2.7.0：学科/子章节增删改名后与 base 结构不同才有值）。
+    /// 有值时 mergedTiyu 以它为骨架：卡片按结构里的归属改写 subject/subchapter，
+    /// 不在结构里的卡不显示。
+    var tiyuStructure: [OverlayTiyuSubject]?
     var updatedAt: Date
 
-    static let empty = CloudOverlay(beisongChapters: [:], tiyuAddedCards: [], tiyuOrder: [:], updatedAt: Date())
+    static let empty = CloudOverlay(
+        beisongChapters: [:], beisongDeletedChapterIds: [], beisongAddedChapters: [],
+        tiyuAddedCards: [], tiyuOrder: [:], tiyuStructure: nil, updatedAt: Date()
+    )
+}
+
+/// 体育目录结构覆盖的一项（docId 稳定，name 可改）。
+struct OverlayTiyuSubject: Codable {
+    var docId: String
+    var name: String
+    var subchapters: [OverlayTiyuSubchapter]
+}
+
+struct OverlayTiyuSubchapter: Codable {
+    var name: String
+    var cardIds: [String]
 }
 
 struct OverlayBeisongChapter: Codable {
@@ -127,14 +150,29 @@ final class CloudSyncStore: ObservableObject {
         do {
             var newOverlay = CloudOverlay.empty
             // 教基：6 个文档
+            var seenChapterIds = Set<String>()
             for docId in BeisongFirestore.allDocIds where docId != "meta" {
                 let doc = try await fetchBeisongDoc(docId)
                 for chapter in doc.chapters ?? [] {
+                    seenChapterIds.insert(chapter.id)
                     let tree = treeForChapter(chapter, in: doc)
-                    if let entry = overlayEntry(for: chapter, tree: tree, docId: docId, baseContent: baseContent) {
-                        newOverlay.beisongChapters[chapter.id] = entry
+                    if baseContent?.beisong.chapters.contains(where: { $0.id == chapter.id }) == true {
+                        if let entry = overlayEntry(for: chapter, tree: tree, docId: docId, baseContent: baseContent) {
+                            newOverlay.beisongChapters[chapter.id] = entry
+                        }
+                    } else {
+                        // 云端新增章节（目录编辑加的）：整章进 added 列表。
+                        newOverlay.beisongAddedChapters.append(
+                            OverlayBeisongChapter(docId: docId, chapter: chapter, tree: tree)
+                        )
                     }
                 }
+            }
+            // 墓碑：base 里有、云端整轮都没见到的章节 = 已被删除。
+            if let base = baseContent {
+                newOverlay.beisongDeletedChapterIds = base.beisong.chapters
+                    .map { $0.id }
+                    .filter { !seenChapterIds.contains($0) }
             }
             // 体育：22 个文档（meta + 21 科目）
             let meta = try await fetchTiyuMeta()
@@ -142,8 +180,31 @@ final class CloudSyncStore: ObservableObject {
             if let base = baseContent {
                 baseTiyuIds = Set(base.tiyu.cards.map { $0.id })
             }
-            for (subjectName, docId) in TiyuFirestore.subjectDocIds {
+            // 文档顺序：meta.subjects 注册表优先（App 新增的学科靠它被发现），
+            // 否则用静态表按 docId 排序（与 base 学科顺序一致）。
+            var docOrder: [(docId: String, nameHint: String)] = []
+            if let subs = meta.subjects, !subs.isEmpty {
+                for sub in subs {
+                    if let id = sub.id, !id.isEmpty { docOrder.append((id, sub.name ?? "")) }
+                }
+            }
+            if docOrder.isEmpty {
+                docOrder = TiyuFirestore.subjectDocIds
+                    .sorted { $0.value < $1.value }
+                    .map { (docId: $0.value, nameHint: $0.key) }
+            }
+            var cloudStructure: [OverlayTiyuSubject] = []
+            for (docId, nameHint) in docOrder {
                 let doc = try await fetchTiyuDoc(docId)
+                let subjectName = doc.subject ?? (nameHint.isEmpty
+                    ? (TiyuFirestore.subjectDocIds.first { $0.value == docId }?.key ?? docId)
+                    : nameHint)
+                cloudStructure.append(OverlayTiyuSubject(
+                    docId: docId, name: subjectName,
+                    subchapters: (doc.subchapters ?? []).map {
+                        OverlayTiyuSubchapter(name: $0.name, cardIds: $0.ids)
+                    }
+                ))
                 guard let cards = doc.cards, let subchapters = doc.subchapters else { continue }
                 // 新卡：云端有、content.json 里没有
                 for (cardId, fcard) in cards {
@@ -168,6 +229,10 @@ final class CloudSyncStore: ObservableObject {
                     }
                 }
             }
+            // 云端结构与 base 不一致（增删改名）才记结构覆盖。
+            if !tiyuStructureMatchesBase(cloudStructure, base: baseContent) {
+                newOverlay.tiyuStructure = cloudStructure
+            }
             _ = meta
             updateOverlay { $0 = newOverlay }
             lastSyncAt = Date()
@@ -175,6 +240,20 @@ final class CloudSyncStore: ObservableObject {
         } catch {
             syncError = (error as? FirestoreError)?.userMessage ?? "云端同步失败，请连上网再试"
         }
+    }
+
+    /// 云端体育结构与 base 是否完全一致（学科名/子章节名/每节 cardIds 全同）。
+    private func tiyuStructureMatchesBase(_ structure: [OverlayTiyuSubject], base: StudyContent?) -> Bool {
+        guard let base else { return false }
+        let baseSubjects = base.tiyu.subjects
+        guard baseSubjects.count == structure.count else { return false }
+        for (bs, cs) in zip(baseSubjects, structure) {
+            guard bs.name == cs.name, bs.subchapters.count == cs.subchapters.count else { return false }
+            for (bsc, csc) in zip(bs.subchapters, cs.subchapters) {
+                guard bsc.name == csc.name, bsc.cardIds == csc.cardIds else { return false }
+            }
+        }
+        return true
     }
 
     /// 某章的云端树（按 treeIndex 在文档的 trees/treeIndices 里找）。
@@ -238,13 +317,52 @@ final class CloudSyncStore: ObservableObject {
             }
         }
         return BeisongChapter(
-            id: base.id, part: base.part, title: base.title, focus: base.focus, exam: base.exam,
+            id: base.id, part: base.part, title: oc.chapter.title, focus: base.focus, exam: base.exam,
             overview: base.overview, tree: oc.tree ?? base.tree, cards: cards
+        )
+    }
+
+    /// 教基：云端新增章节（base 里没有）→ App 章节（卡 id 按 items 位置生成，与加卡规则一致）。
+    static func cloudOnlyChapter(overlayChapter oc: OverlayBeisongChapter) -> BeisongChapter {
+        let cards = oc.chapter.items.enumerated().map { (index, item) in
+            BeisongCard(
+                id: "bs-\(oc.chapter.id)-\(String(format: "%03d", index + 1))",
+                title: item.title, level: item.stars, exam: item.exam ?? "",
+                body: item.body, detail: item.detail, webKey: item.key,
+                yihun: item.yihun, koujue: item.koujue, mindmap: nil
+            )
+        }
+        return BeisongChapter(
+            id: oc.chapter.id, part: oc.chapter.part, title: oc.chapter.title,
+            focus: oc.chapter.focus ?? "", exam: oc.chapter.exam ?? "",
+            overview: oc.chapter.ov ?? "", tree: oc.tree, cards: cards
         )
     }
 
     /// 体育：base + overlay → 合并后（新卡追加；有顺序覆盖的小节按云端 ids 排）。
     static func mergedTiyu(base: TiyuData, overlay: CloudOverlay) -> TiyuData {
+        // v2.7.0：有目录结构覆盖时以云端结构为骨架（学科/子章节增删改名走这条）。
+        if let structure = overlay.tiyuStructure {
+            var allCards: [String: TiyuCard] = [:]
+            for c in base.cards { allCards[c.id] = c }
+            for c in overlay.tiyuAddedCards where allCards[c.id] == nil { allCards[c.id] = c }
+            var subjects: [TiyuSubject] = []
+            var cards: [TiyuCard] = []
+            for sub in structure {
+                var subchapters: [TiyuSubchapter] = []
+                for sc in sub.subchapters {
+                    let validIds = sc.cardIds.filter { allCards[$0] != nil }
+                    subchapters.append(TiyuSubchapter(name: sc.name, cardIds: validIds))
+                    for id in validIds {
+                        if let card = allCards[id] {
+                            cards.append(card.withPlacement(subject: sub.name, subchapter: sc.name))
+                        }
+                    }
+                }
+                subjects.append(TiyuSubject(name: sub.name, subchapters: subchapters))
+            }
+            return TiyuData(subjects: subjects, cards: cards)
+        }
         var cards = base.cards
         var existingIds = Set(cards.map { $0.id })
         for added in overlay.tiyuAddedCards where !existingIds.contains(added.id) {
@@ -313,7 +431,7 @@ extension CloudSyncStore {
         detail: [String], koujue: String?
     ) async throws -> BeisongCard {
         let token = try await requireIdToken()
-        let docId = BeisongFirestore.docId(forChapterId: chapterId, part: chapterPart(chapterId)) ?? "edu-a"
+        let docId = docIdForBeisongChapter(chapterId)
         var doc = try await fetchBeisongDoc(docId)
         guard let chIndex = doc.chapters?.firstIndex(where: { $0.id == chapterId }) else {
             throw FirestoreError.notFound
@@ -371,7 +489,7 @@ extension CloudSyncStore {
     /// 把某节里的一张卡从 from 移到 to（节内扁平序号）。只改树，不动 items 数组。
     func moveBeisongCard(chapterId: String, sectionTitle: String, cardKey: String, from: Int, to: Int) async throws {
         let token = try await requireIdToken()
-        let docId = BeisongFirestore.docId(forChapterId: chapterId, part: chapterPart(chapterId)) ?? "edu-a"
+        let docId = docIdForBeisongChapter(chapterId)
         var doc = try await fetchBeisongDoc(docId)
         guard let chIndex = doc.chapters?.firstIndex(where: { $0.id == chapterId }) else {
             throw FirestoreError.notFound
@@ -545,5 +663,380 @@ extension CloudSyncStore {
 
     private func chapterPart(_ chapterId: String) -> String {
         baseChapterForMerge(chapterId)?.part ?? "edu"
+    }
+}
+
+// MARK: - 目录编辑（v2.7.0：章节/板块/小节、学科/子章节 增删改名）
+//
+// 全部走云端（需登录），与网页编辑器同库。教基章节的文档归属以 overlay
+// 记录为准（自定义章节 id 不走编号路由）；体育学科以 docId 为稳定键，
+// 名字只是文档里的 subject 字段 + meta 注册表里的一项，改名不断同步。
+// 结构性改动写成功后同步更新本地 overlay，目录立即刷新；另一台设备
+// 下次 refreshFromCloud 时按同一套比对重建。
+
+extension CloudSyncStore {
+    /// 章节 → Firestore 文档 id：overlay 记录优先，其次按编号路由推断。
+    func docIdForBeisongChapter(_ chapterId: String) -> String {
+        if let entry = overlay.beisongChapters[chapterId] { return entry.docId }
+        if let entry = overlay.beisongAddedChapters.first(where: { $0.chapter.id == chapterId }) {
+            return entry.docId
+        }
+        return BeisongFirestore.docId(forChapterId: chapterId, part: chapterPart(chapterId)) ?? "edu-a"
+    }
+
+    private func writeBeisongDoc(_ doc: BeisongFirestoreDoc, docId: String, token: String) async throws {
+        let fields = try FirestoreDocCoding.encodeFields(doc)
+        try await firestore.setDocument(collection: BeisongFirestore.collection, docId: docId, fields: fields, idToken: token)
+        beisongDocCache[docId] = doc
+    }
+
+    private func writeTiyuMeta(_ meta: TiyuFirestoreMeta, token: String) async throws {
+        let fields = try FirestoreDocCoding.encodeFields(meta)
+        try await firestore.setDocument(collection: TiyuFirestore.collection, docId: TiyuFirestore.metaDocId, fields: fields, idToken: token)
+        tiyuMetaCache = meta
+    }
+
+    // MARK: 教基：章节改名 / 添加 / 删除
+
+    /// 章节改名：改文档里的 chapter.title，并同步树根标题（网页按树标题显示）。
+    func renameBeisongChapter(chapterId: String, newTitle: String) async throws {
+        let token = try await requireIdToken()
+        let docId = docIdForBeisongChapter(chapterId)
+        var doc = try await fetchBeisongDoc(docId)
+        guard let chIndex = doc.chapters?.firstIndex(where: { $0.id == chapterId }) else {
+            throw FirestoreError.notFound
+        }
+        doc.chapters?[chIndex].title = newTitle
+        if let treeIndex = doc.chapters?[chIndex].treeIndex,
+           let indices = doc.treeIndices, let pos = indices.firstIndex(of: treeIndex),
+           var trees = doc.trees, pos < trees.count {
+            trees[pos].title = newTitle
+            let root = trees[pos].tree
+            trees[pos].tree = MindmapNode(
+                id: root.id, title: newTitle, kind: root.kind,
+                level: root.level, key: root.key, hl: root.hl, children: root.children
+            )
+            doc.trees = trees
+        }
+        try await writeBeisongDoc(doc, docId: docId, token: token)
+        updateOverlay { overlay in
+            if var entry = overlay.beisongChapters[chapterId] {
+                entry.chapter.title = newTitle
+                overlay.beisongChapters[chapterId] = entry
+            }
+            if let i = overlay.beisongAddedChapters.firstIndex(where: { $0.chapter.id == chapterId }) {
+                overlay.beisongAddedChapters[i].chapter.title = newTitle
+            }
+        }
+    }
+
+    /// 添加章节：编号接该部分现有最大编号 +1（edu 新章 ≥15 自动落 edu-b，
+    /// 与 docId 路由一致）；同时在文档里新建一棵空树。返回新章节 id。
+    @discardableResult
+    func addBeisongChapter(part: String, title: String) async throws -> String {
+        let token = try await requireIdToken()
+        // 先定编号：edu 跨两个文档取最大编号。
+        var maxNumber = 0
+        var targetDocId: String
+        if part == "edu" {
+            for docId in ["edu-a", "edu-b"] {
+                let doc = try await fetchBeisongDoc(docId)
+                for ch in doc.chapters ?? [] {
+                    if let n = Int(ch.id.split(separator: "-").last ?? "") { maxNumber = max(maxNumber, n) }
+                }
+            }
+            targetDocId = (maxNumber + 1) <= 7 ? "edu-a" : "edu-b"
+        } else {
+            targetDocId = BeisongFirestore.docId(forChapterId: "ch-\(part)-1", part: part) ?? "xiaosimen"
+            let doc = try await fetchBeisongDoc(targetDocId)
+            for ch in doc.chapters ?? [] where ch.part == part {
+                if let n = Int(ch.id.split(separator: "-").last ?? "") { maxNumber = max(maxNumber, n) }
+            }
+        }
+        let newId = "ch-\(part)-\(maxNumber + 1)"
+        var doc = try await fetchBeisongDoc(targetDocId)
+        let newTreeIndex = (doc.treeIndices?.max() ?? -1) + 1
+        let root = MindmapNode(
+            id: "root-\(newId)", title: title, kind: "root",
+            level: nil, key: nil, hl: nil, children: []
+        )
+        let chapter = FirestoreChapter(
+            id: newId, part: part, title: title, treeIndex: newTreeIndex,
+            focus: nil, exam: nil, items: [], ov: nil
+        )
+        if doc.chapters == nil { doc.chapters = [] }
+        if doc.trees == nil { doc.trees = [] }
+        if doc.treeIndices == nil { doc.treeIndices = [] }
+        doc.chapters?.append(chapter)
+        doc.trees?.append(FirestoreTree(title: title, tree: root))
+        doc.treeIndices?.append(newTreeIndex)
+        try await writeBeisongDoc(doc, docId: targetDocId, token: token)
+        updateOverlay { overlay in
+            overlay.beisongAddedChapters.append(
+                OverlayBeisongChapter(docId: targetDocId, chapter: chapter, tree: root)
+            )
+        }
+        return newId
+    }
+
+    /// 删除章节：文档里摘掉章节与其树（整章卡片一并删除，调用方已二次确认）。
+    func deleteBeisongChapter(chapterId: String) async throws {
+        let token = try await requireIdToken()
+        let docId = docIdForBeisongChapter(chapterId)
+        var doc = try await fetchBeisongDoc(docId)
+        guard let chIndex = doc.chapters?.firstIndex(where: { $0.id == chapterId }) else {
+            throw FirestoreError.notFound
+        }
+        let chapter = doc.chapters![chIndex]
+        doc.chapters?.remove(at: chIndex)
+        if let treeIndex = chapter.treeIndex,
+           let indices = doc.treeIndices,
+           let pos = indices.firstIndex(of: treeIndex),
+           (doc.trees?.count ?? 0) > pos {
+            doc.trees?.remove(at: pos)
+            doc.treeIndices?.remove(at: pos)
+        }
+        try await writeBeisongDoc(doc, docId: docId, token: token)
+        let isBaseChapter = baseChapterForMerge(chapterId) != nil
+        updateOverlay { overlay in
+            overlay.beisongChapters.removeValue(forKey: chapterId)
+            overlay.beisongAddedChapters.removeAll { $0.chapter.id == chapterId }
+            if isBaseChapter, !overlay.beisongDeletedChapterIds.contains(chapterId) {
+                overlay.beisongDeletedChapterIds.append(chapterId)
+            }
+        }
+    }
+
+    // MARK: 教基：导图树目录节点（板块/小节）改名 / 添加 / 删除
+
+    /// 读某章当前生效的树（overlay 优先，否则 base）。
+    func effectiveBeisongTree(chapterId: String) -> MindmapNode? {
+        if let entry = overlay.beisongChapters[chapterId], let tree = entry.tree { return tree }
+        if let entry = overlay.beisongAddedChapters.first(where: { $0.chapter.id == chapterId }),
+           let tree = entry.tree { return tree }
+        return baseChapterForMerge(chapterId)?.tree
+    }
+
+    private func overlayTree(for chapterId: String) -> MindmapNode? {
+        if let entry = overlay.beisongChapters[chapterId] { return entry.tree }
+        if let entry = overlay.beisongAddedChapters.first(where: { $0.chapter.id == chapterId }) {
+            return entry.tree
+        }
+        return nil
+    }
+
+    private func setOverlayTree(chapterId: String, docId: String, chapter: FirestoreChapter, tree: MindmapNode?) {
+        updateOverlay { overlay in
+            if overlay.beisongChapters[chapterId] != nil {
+                overlay.beisongChapters[chapterId]?.tree = tree
+            } else if let i = overlay.beisongAddedChapters.firstIndex(where: { $0.chapter.id == chapterId }) {
+                overlay.beisongAddedChapters[i].tree = tree
+            } else if let tree {
+                overlay.beisongChapters[chapterId] = OverlayBeisongChapter(docId: docId, chapter: chapter, tree: tree)
+            }
+        }
+    }
+
+    /// 对某章的树做一次变换并写回（乐观更新 + 失败回滚，同拖卡口径）。
+    private func mutateBeisongTree(
+        chapterId: String,
+        _ transform: (MindmapNode) -> MindmapNode?
+    ) async throws {
+        let token = try await requireIdToken()
+        let docId = docIdForBeisongChapter(chapterId)
+        var doc = try await fetchBeisongDoc(docId)
+        guard let chIndex = doc.chapters?.firstIndex(where: { $0.id == chapterId }),
+              let treeIndex = doc.chapters?[chIndex].treeIndex,
+              let indices = doc.treeIndices,
+              let trees = doc.trees,
+              let pos = indices.firstIndex(of: treeIndex), pos < trees.count else {
+            throw FirestoreError.notFound
+        }
+        let chapter = doc.chapters![chIndex]
+        let oldRoot = trees[pos].tree
+        guard let newRoot = transform(oldRoot) else { throw FirestoreError.invalidResponse }
+        let oldOverlayTree = overlayTree(for: chapterId)
+        setOverlayTree(chapterId: chapterId, docId: docId, chapter: chapter, tree: newRoot)
+        doc.trees?[pos].tree = newRoot
+        do {
+            try await writeBeisongDoc(doc, docId: docId, token: token)
+        } catch {
+            setOverlayTree(chapterId: chapterId, docId: docId, chapter: chapter, tree: oldOverlayTree)
+            throw error
+        }
+    }
+
+    func renameBeisongTreeGroup(chapterId: String, path: [Int], newTitle: String) async throws {
+        try await mutateBeisongTree(chapterId: chapterId) {
+            BeisongTree.renameGroup(in: $0, at: path, newTitle: newTitle)
+        }
+    }
+
+    func addBeisongTreeGroup(chapterId: String, parentPath: [Int], title: String) async throws {
+        let groupId = "grp-\(UUID().uuidString.prefix(8))"
+        try await mutateBeisongTree(chapterId: chapterId) {
+            BeisongTree.addGroup(in: $0, parentPath: parentPath, title: title, id: groupId)
+        }
+    }
+
+    func deleteBeisongTreeGroup(chapterId: String, path: [Int]) async throws {
+        try await mutateBeisongTree(chapterId: chapterId) {
+            BeisongTree.deleteGroup(in: $0, at: path)
+        }
+    }
+
+    // MARK: 体育：结构重建（写操作后与 refresh 同口径刷新 overlay 结构）
+
+    /// 当前生效的体育学科清单（docId + 名字）：结构覆盖优先，否则 base + 静态表。
+    func effectiveTiyuSubjects() -> [(docId: String, name: String)] {
+        if let structure = overlay.tiyuStructure {
+            return structure.map { (docId: $0.docId, name: $0.name) }
+        }
+        guard let base = baseContentProvider?() else { return [] }
+        return base.tiyu.subjects.map {
+            (docId: TiyuFirestore.docId(forSubject: $0.name) ?? "", name: $0.name)
+        }
+    }
+
+    /// 从文档缓存重建 overlay.tiyuStructure（写操作成功后调用；缓存缺失的文档现拉）。
+    private func rebuildTiyuStructureOverlay() async throws {
+        let meta = try await fetchTiyuMeta()
+        var docOrder: [(docId: String, nameHint: String)] = []
+        if let subs = meta.subjects, !subs.isEmpty {
+            for sub in subs {
+                if let id = sub.id, !id.isEmpty { docOrder.append((id, sub.name ?? "")) }
+            }
+        }
+        if docOrder.isEmpty {
+            docOrder = TiyuFirestore.subjectDocIds
+                .sorted { $0.value < $1.value }
+                .map { (docId: $0.value, nameHint: $0.key) }
+        }
+        var structure: [OverlayTiyuSubject] = []
+        for (docId, nameHint) in docOrder {
+            let doc = try await fetchTiyuDoc(docId)
+            let name = doc.subject ?? (nameHint.isEmpty
+                ? (TiyuFirestore.subjectDocIds.first { $0.value == docId }?.key ?? docId)
+                : nameHint)
+            structure.append(OverlayTiyuSubject(
+                docId: docId, name: name,
+                subchapters: (doc.subchapters ?? []).map {
+                    OverlayTiyuSubchapter(name: $0.name, cardIds: $0.ids)
+                }
+            ))
+        }
+        let matches = tiyuStructureMatchesBase(structure, base: baseContentProvider?())
+        updateOverlay { overlay in
+            overlay.tiyuStructure = matches ? nil : structure
+        }
+    }
+
+    // MARK: 体育：学科改名 / 添加 / 删除
+
+    /// 学科改名：改文档 subject 字段 + meta 注册表的名字（docId 不变，同步不断）。
+    func renameTiyuSubject(docId: String, newName: String) async throws {
+        let token = try await requireIdToken()
+        var doc = try await fetchTiyuDoc(docId)
+        doc.subject = newName
+        try await writeTiyuDoc(doc: doc, docId: docId, token: token)
+        var meta = try await fetchTiyuMeta()
+        if var subs = meta.subjects, let i = subs.firstIndex(where: { $0.id == docId }) {
+            subs[i].name = newName
+            meta.subjects = subs
+            try await writeTiyuMeta(meta, token: token)
+        }
+        try await rebuildTiyuStructureOverlay()
+    }
+
+    /// 添加学科：新建文档 + 在 meta 注册表登记。返回新 docId。
+    @discardableResult
+    func addTiyuSubject(name: String) async throws -> String {
+        let token = try await requireIdToken()
+        let docId = "sub-u\(Int(Date().timeIntervalSince1970))"
+        let doc = TiyuFirestoreDoc(
+            subject: name, part: "",
+            updatedAt: ISO8601DateFormatter().string(from: Date()),
+            subchapters: [], cards: [:], mindmap: [:]
+        )
+        try await writeTiyuDoc(doc: doc, docId: docId, token: token)
+        var meta = try await fetchTiyuMeta()
+        if meta.subjects == nil { meta.subjects = [] }
+        meta.subjects?.append(TiyuFirestoreMeta.MetaSubject(id: docId, name: name, cards: 0, mindmap: 0))
+        try await writeTiyuMeta(meta, token: token)
+        try await rebuildTiyuStructureOverlay()
+        return docId
+    }
+
+    /// 删除学科：删文档 + meta 注册表摘除（整科卡片一并删除，调用方已二次确认）。
+    func deleteTiyuSubject(docId: String) async throws {
+        let token = try await requireIdToken()
+        let name = (try? await fetchTiyuDoc(docId))?.subject
+            ?? effectiveTiyuSubjects().first { $0.docId == docId }?.name
+        try await firestore.deleteDocument(collection: TiyuFirestore.collection, docId: docId, idToken: token)
+        tiyuDocCache.removeValue(forKey: docId)
+        var meta = try await fetchTiyuMeta()
+        meta.subjects?.removeAll { $0.id == docId }
+        try await writeTiyuMeta(meta, token: token)
+        if let name {
+            updateOverlay { overlay in
+                overlay.tiyuAddedCards.removeAll { $0.subject == name }
+            }
+        }
+        try await rebuildTiyuStructureOverlay()
+    }
+
+    // MARK: 体育：子章节改名 / 添加 / 删除
+
+    func renameTiyuSubchapter(docId: String, oldName: String, newName: String) async throws {
+        let token = try await requireIdToken()
+        var doc = try await fetchTiyuDoc(docId)
+        guard let i = doc.subchapters?.firstIndex(where: { $0.name == oldName }) else {
+            throw FirestoreError.notFound
+        }
+        doc.subchapters?[i].name = newName
+        // 判断题卡自带 subchapter 字段，一并改名保持一致。
+        if var cards = doc.cards {
+            for key in cards.keys where cards[key]?.subchapter == oldName {
+                cards[key]?.subchapter = newName
+            }
+            doc.cards = cards
+        }
+        try await writeTiyuDoc(doc: doc, docId: docId, token: token)
+        try await rebuildTiyuStructureOverlay()
+    }
+
+    func addTiyuSubchapter(docId: String, name: String) async throws {
+        let token = try await requireIdToken()
+        var doc = try await fetchTiyuDoc(docId)
+        if doc.subchapters == nil { doc.subchapters = [] }
+        guard !(doc.subchapters?.contains { $0.name == name } ?? false) else {
+            throw FirestoreError.invalidResponse
+        }
+        doc.subchapters?.append(TiyuFirestoreDoc.TiyuFirestoreSubchapter(name: name, ids: []))
+        try await writeTiyuDoc(doc: doc, docId: docId, token: token)
+        try await rebuildTiyuStructureOverlay()
+    }
+
+    /// 删除子章节：该节的卡一并从文档删除（调用方已二次确认并写清卡数）。
+    func deleteTiyuSubchapter(docId: String, name: String) async throws {
+        let token = try await requireIdToken()
+        var doc = try await fetchTiyuDoc(docId)
+        guard let i = doc.subchapters?.firstIndex(where: { $0.name == name }) else {
+            throw FirestoreError.notFound
+        }
+        let removedIds = doc.subchapters?[i].ids ?? []
+        doc.subchapters?.remove(at: i)
+        for id in removedIds { doc.cards?.removeValue(forKey: id) }
+        try await writeTiyuDoc(doc: doc, docId: docId, token: token)
+        if !removedIds.isEmpty {
+            var meta = try await fetchTiyuMeta()
+            meta.totalCards = max(0, (meta.totalCards ?? 0) - removedIds.count)
+            try await writeTiyuMeta(meta, token: token)
+            let removedSet = Set(removedIds)
+            updateOverlay { overlay in
+                overlay.tiyuAddedCards.removeAll { removedSet.contains($0.id) }
+            }
+        }
+        try await rebuildTiyuStructureOverlay()
     }
 }

@@ -213,6 +213,19 @@ struct TiyuCard: Codable, Identifiable {
     let lines: [AnswerLine]?
     let pitfalls: [String]?
 
+    /// 换个学科/子章节位置的副本（目录改名/结构覆盖合并用，其余字段原样）。
+    func withPlacement(subject: String, subchapter: String) -> TiyuCard {
+        TiyuCard(
+            id: id, subject: subject, subchapter: subchapter, kind: kind, type: type,
+            title: title, answer: answer, stars: stars, freq: freq,
+            question: question, part: part, bookPage: bookPage,
+            knowledgePoint: knowledgePoint, relatedIds: relatedIds,
+            section: section, qno: qno, statement: statement, correct: correct,
+            explanation: explanation, source: source, warn: warn, mnem: mnem,
+            mindmap: mindmap, lines: lines, pitfalls: pitfalls
+        )
+    }
+
     /// 卡片主标题（填空题用题干，判断题用陈述句）
     var displayTitle: String {
         if kind == "pd" { return statement ?? title }

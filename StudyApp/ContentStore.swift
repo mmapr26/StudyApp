@@ -83,8 +83,15 @@ final class ContentStore: ObservableObject {
             return
         }
         let overlay = cloudSync.overlay
-        let mergedChapters = base.beisong.chapters.map { chapter in
-            CloudSyncStore.mergedBeisongChapter(base: chapter, overlayChapter: overlay.beisongChapters[chapter.id])
+        let deletedChapterIds = Set(overlay.beisongDeletedChapterIds)
+        var mergedChapters = base.beisong.chapters
+            .filter { !deletedChapterIds.contains($0.id) }
+            .map { chapter in
+                CloudSyncStore.mergedBeisongChapter(base: chapter, overlayChapter: overlay.beisongChapters[chapter.id])
+            }
+        // v2.7.0：云端新增的章节拼在末尾（目录里按 part 分组显示）。
+        mergedChapters += overlay.beisongAddedChapters.map {
+            CloudSyncStore.cloudOnlyChapter(overlayChapter: $0)
         }
         let mergedTiyu = CloudSyncStore.mergedTiyu(base: base.tiyu, overlay: overlay)
         content = StudyContent(

@@ -214,6 +214,28 @@ final class FirestoreClient {
         }
     }
 
+    // MARK: 删（删整个文档；需 idToken）
+
+    /// 删除整个文档（目录编辑删学科用）。文档不存在时按成功处理（幂等）。
+    func deleteDocument(collection: String, docId: String, idToken: String) async throws {
+        let url = documentURL(collection: collection, docId: docId)
+        var request = URLRequest(url: url)
+        request.httpMethod = "DELETE"
+        request.setValue("Bearer \(idToken)", forHTTPHeaderField: "Authorization")
+        let response: URLResponse
+        do {
+            (_, response) = try await session.data(for: request)
+        } catch {
+            throw FirestoreError.network(error)
+        }
+        guard let http = response as? HTTPURLResponse else { throw FirestoreError.invalidResponse }
+        switch http.statusCode {
+        case 200..<300, 404: return
+        case 401, 403: throw FirestoreError.permissionDenied
+        default: throw FirestoreError.http(http.statusCode, "删除云端文档失败（HTTP \(http.statusCode)）")
+        }
+    }
+
     // MARK: 解析
 
     private func parseDocument(data: Data) throws -> FirestoreDocument {

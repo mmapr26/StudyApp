@@ -9,6 +9,8 @@ struct BeisongView: View {
 
     @State private var searchText = ""
     @State private var selectedChapterId: String?
+    /// v2.7.0：章节目录编辑器
+    @State private var showDirEditor = false
     @State private var selectedPart = "全部"
     /// 大类折叠态（点大类标题展开/收起该部分）
     @State private var collapsedParts: Set<String> = []
@@ -48,6 +50,11 @@ struct BeisongView: View {
             if isPad {
                 NavigationSplitView {
                     sidebar
+                        .toolbar {
+                            ToolbarItem(placement: .navigationBarTrailing) {
+                                Button("编辑目录") { showDirEditor = true }
+                            }
+                        }
                 } detail: {
                     if let chapter = contentStore.beisongChapter(id: selectedChapterId ?? "") {
                         NavigationStack {
@@ -74,8 +81,16 @@ struct BeisongView: View {
                     chapterList
                         .navigationTitle("教基")
                         .searchable(text: $searchText, prompt: "搜卡片标题或正文")
+                        .toolbar {
+                            ToolbarItem(placement: .navigationBarTrailing) {
+                                Button("编辑目录") { showDirEditor = true }
+                            }
+                        }
                 }
             }
+        }
+        .sheet(isPresented: $showDirEditor) {
+            BeisongDirectoryEditorView()
         }
     }
 
@@ -437,6 +452,7 @@ struct BeisongChapterCardsView: View {
     private enum ActiveSheet: Identifiable {
         case addCard
         case login
+        case treeEditor
         var id: Self { self }
     }
     @State private var activeSheet: ActiveSheet?
@@ -606,6 +622,14 @@ struct BeisongChapterCardsView: View {
                 }
                 .accessibilityLabel("添加卡片")
             }
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button {
+                    activeSheet = .treeEditor
+                } label: {
+                    Image(systemName: "list.bullet.indent")
+                }
+                .accessibilityLabel("目录编辑")
+            }
         }
         .sheet(item: $activeSheet) { sheet in
             switch sheet {
@@ -613,6 +637,10 @@ struct BeisongChapterCardsView: View {
                 AddBeisongCardSheet(chapter: chapter)
             case .login:
                 LoginView(auth: contentStore.cloudSync.auth)
+            case .treeEditor:
+                NavigationStack {
+                    ChapterTreeEditorView(chapterId: chapter.id)
+                }
             }
         }
         .onChange(of: dragState.needsLogin) { needsLogin in

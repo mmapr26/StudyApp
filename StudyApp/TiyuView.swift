@@ -9,6 +9,8 @@ struct TiyuView: View {
 
     @State private var searchText = ""
     @State private var selectedSubjectName: String?
+    /// v2.7.0：学科目录编辑器
+    @State private var showDirEditor = false
     /// 目录细分（v2.3.2）：学科展开态本机记忆，下次打开还在
     @AppStorage("tiyu.expandedSubjects") private var expandedSubjectsData = "[]"
     /// 目录小节跳转：点小节后右侧直接显示该小节卡片；nil = 显示小节列表
@@ -43,6 +45,11 @@ struct TiyuView: View {
             if isPad {
                 NavigationSplitView {
                     sidebar
+                        .toolbar {
+                            ToolbarItem(placement: .navigationBarTrailing) {
+                                Button("编辑目录") { showDirEditor = true }
+                            }
+                        }
                 } detail: {
                     if let name = selectedSubjectName {
                         if name == "3d-muscle" {
@@ -100,8 +107,16 @@ struct TiyuView: View {
                     subjectList
                         .navigationTitle("学科体育")
                         .searchable(text: $searchText, prompt: "搜卡片标题或正文")
+                        .toolbar {
+                            ToolbarItem(placement: .navigationBarTrailing) {
+                                Button("编辑目录") { showDirEditor = true }
+                            }
+                        }
                 }
             }
+        }
+        .sheet(isPresented: $showDirEditor) {
+            TiyuDirectoryEditorView()
         }
     }
 
@@ -363,6 +378,8 @@ struct TiyuSubjectView: View {
     @EnvironmentObject var progressStore: ProgressStore
     @EnvironmentObject var display: DisplaySettings
     let subject: TiyuSubject
+    /// v2.7.0：子章节目录编辑器
+    @State private var showSubEditor = false
 
     private func cards(of subchapter: String) -> [TiyuCard] {
         contentStore.content?.tiyu.cards.filter { $0.subject == subject.name && $0.subchapter == subchapter } ?? []
@@ -460,6 +477,25 @@ struct TiyuSubjectView: View {
         }
         .navigationTitle(subject.name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button {
+                    showSubEditor = true
+                } label: {
+                    Image(systemName: "list.bullet.indent")
+                }
+                .accessibilityLabel("子章节编辑")
+            }
+        }
+        .sheet(isPresented: $showSubEditor) {
+            NavigationStack {
+                TiyuSubchapterEditorView(
+                    docId: contentStore.cloudSync.effectiveTiyuSubjects()
+                        .first { $0.name == subject.name }?.docId
+                        ?? TiyuFirestore.docId(forSubject: subject.name) ?? ""
+                )
+            }
+        }
     }
 }
 

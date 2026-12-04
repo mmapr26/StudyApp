@@ -223,6 +223,105 @@ enum BeisongTree {
         return root
     }
 
+    // MARK: 目录节点操作（v2.7.0 目录编辑：板块/小节改名、添加、删除）
+    //
+    // 路径 = 从根出发、逐层 children 下标（含 item 在内的全下标，保证与编辑器
+    // 展平顺序一致）。目录节点 = kind != "item" 的节点（group/section/guide）。
+    // MindmapNode 的 title 是 let，改名靠沿路径重建节点。
+
+    /// 按路径取节点。
+    static func node(in root: MindmapNode, at path: [Int]) -> MindmapNode? {
+        var current = root
+        for index in path {
+            guard let children = current.children, index >= 0, index < children.count else { return nil }
+            current = children[index]
+        }
+        return current
+    }
+
+    /// 收集某节点子树里的全部 item 节点（深度优先、按 key 去重）。
+    static func collectItems(in node: MindmapNode) -> [MindmapNode] {
+        var out: [MindmapNode] = []
+        var seen = Set<String>()
+        func walk(_ n: MindmapNode) {
+            for child in n.children ?? [] {
+                if child.kind == "item" {
+                    let key = child.key ?? child.title
+                    if !seen.contains(key) { seen.insert(key); out.append(child) }
+                }
+                walk(child)
+            }
+        }
+        walk(node)
+        return out
+    }
+
+    private static func rebuilt(_ node: MindmapNode, title: String? = nil, children: [MindmapNode]? = nil) -> MindmapNode {
+        MindmapNode(
+            id: node.id, title: title ?? node.title, kind: node.kind,
+            level: node.level, key: node.key, hl: node.hl,
+            children: children ?? node.children
+        )
+    }
+
+    /// 改名路径指向的目录节点。
+    static func renameGroup(in root: MindmapNode, at path: [Int], newTitle: String) -> MindmapNode? {
+        guard !path.isEmpty else { return nil }
+        func rec(_ node: MindmapNode, _ path: ArraySlice<Int>) -> MindmapNode? {
+            guard let index = path.first, var children = node.children,
+                  index >= 0, index < children.count else { return nil }
+            if path.count == 1 {
+                guard children[index].kind != "item" else { return nil }
+                children[index] = rebuilt(children[index], title: newTitle)
+            } else {
+                guard let newChild = rec(children[index], path.dropFirst()) else { return nil }
+                children[index] = newChild
+            }
+            return rebuilt(node, children: children)
+        }
+        return rec(root, path[...])
+    }
+
+    /// 在父路径下追加一个目录节点（parentPath 为空 = 根下，即新板块）。
+    static func addGroup(in root: MindmapNode, parentPath: [Int], title: String, id: String) -> MindmapNode? {
+        let group = MindmapNode(id: id, title: title, kind: "group", level: nil, key: nil, hl: nil, children: [])
+        func rec(_ node: MindmapNode, _ path: ArraySlice<Int>) -> MindmapNode? {
+            if path.isEmpty {
+                var children = node.children ?? []
+                children.append(group)
+                return rebuilt(node, children: children)
+            }
+            guard let index = path.first, var children = node.children,
+                  index >= 0, index < children.count,
+                  children[index].kind != "item",
+                  let newChild = rec(children[index], path.dropFirst()) else { return nil }
+            children[index] = newChild
+            return rebuilt(node, children: children)
+        }
+        return rec(root, parentPath[...])
+    }
+
+    /// 删除路径指向的目录节点：它子树里的卡（item 节点）不删，
+    /// 按原顺序上移到父节点的同一位置（删目录不删卡）。
+    static func deleteGroup(in root: MindmapNode, at path: [Int]) -> MindmapNode? {
+        guard !path.isEmpty else { return nil }
+        func rec(_ node: MindmapNode, _ path: ArraySlice<Int>) -> MindmapNode? {
+            guard let index = path.first, var children = node.children,
+                  index >= 0, index < children.count else { return nil }
+            if path.count == 1 {
+                let target = children[index]
+                guard target.kind != "item" else { return nil }
+                let items = collectItems(in: target)
+                children.replaceSubrange(index...index, with: items)
+            } else {
+                guard let newChild = rec(children[index], path.dropFirst()) else { return nil }
+                children[index] = newChild
+            }
+            return rebuilt(node, children: children)
+        }
+        return rec(root, path[...])
+    }
+
     // MARK: 内部：按 key 删节点 / 在前驱后插入 / 节首插入（递归改 struct，用 inout）
 
     /// 按 key 删除第一次出现的 item 节点（返回是否删到）。

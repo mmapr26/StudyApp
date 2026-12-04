@@ -454,6 +454,52 @@ final class StudyAppUITests: XCTestCase {
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
+    // ⑱ v2.7.0：教基目录编辑——章节列表工具栏「编辑目录」打开编辑器，能看到章节与添加入口。
+    func testBeisongDirectoryEditorOpens() {
+        waitForChapterList()
+        let edit = app.buttons["编辑目录"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), "章节目录没有「编辑目录」入口")
+        edit.tap()
+        XCTAssertTrue(app.buttons["添加章节"].firstMatch.waitForExistence(timeout: 10), "章节目录编辑器没打开（没有添加章节按钮）")
+        XCTAssertTrue(app.staticTexts["第1章 教育与教育学"].exists, "编辑器里没有第 1 章")
+        add(XCTAttachment(screenshot: app.screenshot()))
+        app.buttons["关闭"].tap()
+    }
+
+    // ⑲ v2.7.0：章节页「目录编辑」打开导图树编辑器，能看到板块、能弹改名框。
+    func testChapterTreeEditorOpens() {
+        waitForChapterList().tap()
+        let edit = app.buttons["目录编辑"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), "章节页没有「目录编辑」按钮")
+        edit.tap()
+        XCTAssertTrue(app.staticTexts["教育的概述"].waitForExistence(timeout: 10), "树编辑器里没看到板块「教育的概述」")
+        XCTAssertTrue(app.buttons["添加板块"].exists, "树编辑器没有「添加板块」按钮")
+        let rename = app.buttons["改名"].firstMatch
+        XCTAssertTrue(rename.waitForExistence(timeout: 5), "板块行没有「改名」按钮")
+        rename.tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "点改名没弹出输入框")
+        XCTAssertTrue(alert.textFields.firstMatch.exists, "改名弹窗里没有输入框")
+        add(XCTAttachment(screenshot: app.screenshot()))
+        alert.buttons["取消"].tap()
+    }
+
+    // ⑳ v2.7.0：体育目录编辑——学科编辑器能打开，能进子章节编辑器。
+    func testTiyuDirectoryEditorOpens() {
+        app.buttons["学科体育"].firstMatch.tap()
+        let edit = app.buttons["编辑目录"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), "学科体育目录没有「编辑目录」入口")
+        edit.tap()
+        XCTAssertTrue(app.buttons["添加学科"].waitForExistence(timeout: 10), "学科目录编辑器没打开（没有添加学科按钮）")
+        XCTAssertTrue(app.staticTexts["运动解剖学"].exists, "编辑器里没有运动解剖学")
+        let dir = app.buttons["编辑子章节"].firstMatch
+        XCTAssertTrue(dir.waitForExistence(timeout: 5), "学科行没有「目录」按钮")
+        dir.tap()
+        XCTAssertTrue(app.buttons["添加子章节"].waitForExistence(timeout: 10), "子章节编辑器没打开")
+        XCTAssertTrue(app.staticTexts["人体基本结构"].exists, "子章节编辑器里没有「人体基本结构」")
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
     // 注意（v2.4.6）：文本框编辑器“关掉再点能重开”的回归测试本想放这里，但它在模拟器里
     // 跑不通——前置步骤“点『插入』开菜单”在 XCTest 下 5 轮都打不开（元素点按、坐标点按、
     // 重试 3 次、等 1 秒、insertRow 加 accessibilityLabel、拖动手势加 >10pt 阈值全试过）。
