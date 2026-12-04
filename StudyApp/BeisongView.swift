@@ -11,6 +11,10 @@ struct BeisongView: View {
     @State private var selectedChapterId: String?
     /// v2.7.0：章节目录编辑器
     @State private var showDirEditor = false
+    /// v2.7.1：iPad 侧栏收起态（自绘停靠侧栏，不再用 NavigationSplitView 的浮层侧栏）
+    @AppStorage("beisong.sidebarCollapsed") private var sidebarCollapsed = false
+    /// v2.7.1：右侧显示人物总表（原先靠分栏的 NavigationLink 跳转，自绘布局后改状态驱动）
+    @State private var showFigures = false
     @State private var selectedPart = "全部"
     /// 大类折叠态（点大类标题展开/收起该部分）
     @State private var collapsedParts: Set<String> = []
@@ -48,15 +52,19 @@ struct BeisongView: View {
     var body: some View {
         Group {
             if isPad {
-                NavigationSplitView {
-                    sidebar
-                        .toolbar {
-                            ToolbarItem(placement: .navigationBarTrailing) {
-                                Button("编辑目录") { showDirEditor = true }
-                            }
+                HStack(spacing: 0) {
+                    if sidebarCollapsed {
+                        collapsedRail
+                    } else {
+                        sidebar
+                            .frame(width: 340)
+                    }
+                    Divider()
+                    if showFigures {
+                        NavigationStack {
+                            FiguresView().environmentObject(figuresDirState)
                         }
-                } detail: {
-                    if let chapter = contentStore.beisongChapter(id: selectedChapterId ?? "") {
+                    } else if let chapter = contentStore.beisongChapter(id: selectedChapterId ?? "") {
                         NavigationStack {
                             BeisongChapterCardsView(chapter: chapter, jumpToCardId: jumpToCardId, jumpToken: jumpToken)
                         }
@@ -92,6 +100,9 @@ struct BeisongView: View {
         .sheet(isPresented: $showDirEditor) {
             BeisongDirectoryEditorView()
         }
+        .onChange(of: selectedChapterId) { _ in
+            if selectedChapterId != nil { showFigures = false }
+        }
     }
 
     // MARK: 侧栏 / 章节列表
@@ -100,10 +111,12 @@ struct BeisongView: View {
     // 点按会被 List 的行选择吃掉，点了没反应）；大类标题改成可点按的折叠按钮。
 
     private var sidebar: some View {
-        VStack(spacing: 0) {
-            if !searching {
-                partChips
-            }
+        NavigationStack {
+            VStack(spacing: 0) {
+                sidebarHeader
+                if !searching {
+                    partChips
+                }
             List(selection: $selectedChapterId) {
                 if searching {
                     searchResults
@@ -119,7 +132,9 @@ struct BeisongView: View {
                         }
                     }
                     Section("附录") {
-                        NavigationLink(destination: FiguresView().environmentObject(figuresDirState)) {
+                        Button {
+                            showFigures = true
+                        } label: {
                             Label("人物总表 · 200 位", systemImage: "person.2.fill")
                         }
                     }
@@ -147,6 +162,46 @@ struct BeisongView: View {
                 BeisongCardPagerView(chapter: chapter, initialCardId: dest.cardId, currentCardId: .constant(nil))
             }
         }
+        }
+    }
+
+    /// 侧栏顶部行：收起按钮 + 编辑目录（v2.7.1 自绘布局后工具栏不再有宿主，放这里）。
+    private var sidebarHeader: some View {
+        HStack(spacing: 10) {
+            Button {
+                sidebarCollapsed = true
+            } label: {
+                Image(systemName: "sidebar.leading")
+            }
+            .accessibilityLabel("收起目录")
+            Spacer()
+            Button("编辑目录") { showDirEditor = true }
+                .appFont(14, .semibold)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+    }
+
+    /// 侧栏收起后留的窄条：展开 + 编辑目录。
+    private var collapsedRail: some View {
+        VStack(spacing: 16) {
+            Button {
+                sidebarCollapsed = false
+            } label: {
+                Image(systemName: "sidebar.leading")
+            }
+            .accessibilityLabel("展开目录")
+            Button {
+                showDirEditor = true
+            } label: {
+                Image(systemName: "square.and.pencil")
+            }
+            .accessibilityLabel("编辑目录")
+            Spacer()
+        }
+        .padding(.top, 10)
+        .frame(width: 48)
+        .background(AppTheme.pageBackground)
     }
 
     private var chapterList: some View {

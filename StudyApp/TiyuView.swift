@@ -11,6 +11,8 @@ struct TiyuView: View {
     @State private var selectedSubjectName: String?
     /// v2.7.0：学科目录编辑器
     @State private var showDirEditor = false
+    /// v2.7.1：iPad 侧栏收起态（自绘停靠侧栏，不再用 NavigationSplitView 的浮层侧栏）
+    @AppStorage("tiyu.sidebarCollapsed") private var sidebarCollapsed = false
     /// 目录细分（v2.3.2）：学科展开态本机记忆，下次打开还在
     @AppStorage("tiyu.expandedSubjects") private var expandedSubjectsData = "[]"
     /// 目录小节跳转：点小节后右侧直接显示该小节卡片；nil = 显示小节列表
@@ -43,14 +45,14 @@ struct TiyuView: View {
     var body: some View {
         Group {
             if isPad {
-                NavigationSplitView {
-                    sidebar
-                        .toolbar {
-                            ToolbarItem(placement: .navigationBarTrailing) {
-                                Button("编辑目录") { showDirEditor = true }
-                            }
-                        }
-                } detail: {
+                HStack(spacing: 0) {
+                    if sidebarCollapsed {
+                        collapsedRail
+                    } else {
+                        sidebar
+                            .frame(width: 340)
+                    }
+                    Divider()
                     if let name = selectedSubjectName {
                         if name == "3d-muscle" {
                             NavigationStack {
@@ -121,7 +123,10 @@ struct TiyuView: View {
     }
 
     private var sidebar: some View {
-        List(selection: $selectedSubjectName) {
+        NavigationStack {
+            VStack(spacing: 0) {
+                sidebarHeader
+                List(selection: $selectedSubjectName) {
             if searching {
                 searchResults
             } else {
@@ -152,6 +157,47 @@ struct TiyuView: View {
                 TiyuCardPagerView.pager(for: card, contentStore: contentStore, currentCardId: .constant(nil))
             }
         }
+            }
+        }
+    }
+
+    /// 侧栏顶部行：收起按钮 + 编辑目录（v2.7.1 自绘布局后工具栏不再有宿主，放这里）。
+    private var sidebarHeader: some View {
+        HStack(spacing: 10) {
+            Button {
+                sidebarCollapsed = true
+            } label: {
+                Image(systemName: "sidebar.leading")
+            }
+            .accessibilityLabel("收起目录")
+            Spacer()
+            Button("编辑目录") { showDirEditor = true }
+                .appFont(14, .semibold)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+    }
+
+    /// 侧栏收起后留的窄条：展开 + 编辑目录。
+    private var collapsedRail: some View {
+        VStack(spacing: 16) {
+            Button {
+                sidebarCollapsed = false
+            } label: {
+                Image(systemName: "sidebar.leading")
+            }
+            .accessibilityLabel("展开目录")
+            Button {
+                showDirEditor = true
+            } label: {
+                Image(systemName: "square.and.pencil")
+            }
+            .accessibilityLabel("编辑目录")
+            Spacer()
+        }
+        .padding(.top, 10)
+        .frame(width: 48)
+        .background(AppTheme.pageBackground)
     }
 
     private var subjectList: some View {
