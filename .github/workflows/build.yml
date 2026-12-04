@@ -125,7 +125,7 @@ jobs:
           ty = len(d["tiyu"]["cards"])
           fg = sum(len(c["figures"]) for c in d["figures"]["categories"])
           print(f"revision={d['revision']} 教基={bs} 体育={ty} 人物={fg}")
-          assert bs == 628 and ty == 1830 and fg == 200, "内容数量不对"
+          assert bs == 629 and ty == 2143 and fg == 200, "内容数量不对"
           EOF
 
       - name: 读版本号
