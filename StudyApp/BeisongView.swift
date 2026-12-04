@@ -58,6 +58,7 @@ struct BeisongView: View {
                     } else {
                         sidebar
                             .frame(width: 340)
+                            .clipped()
                     }
                     Divider()
                     if showFigures {
@@ -154,6 +155,7 @@ struct BeisongView: View {
             }
             .pageListStyle()
         }
+        .frame(width: 340)
         .navigationTitle("教基")
         .searchable(text: $searchText, prompt: "搜卡片标题或正文")
         .navigationDestination(isPresented: $showSearchCard) {
@@ -180,6 +182,7 @@ struct BeisongView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
+        .frame(width: 340)
     }
 
     /// 侧栏收起后留的窄条：展开 + 编辑目录。

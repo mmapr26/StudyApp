@@ -776,27 +776,39 @@ struct PencilCanvasView: UIViewRepresentable {
             max(0, sv.contentSize.height - sv.bounds.height + sv.adjustedContentInset.bottom)
         }
 
-        /// 卡片滚动视图：整个窗口里“框得住触摸点”的滚动视图中面积最大的那个，
-        /// 排除画布自己和它的子视图（侧栏列表等框不住触摸点、不会误认；
-        /// 它可以是画布的祖先——覆盖层挂在滚动视图里面时就是这种关系）。
+        /// 卡片滚动视图：从画布往上爬祖先，取最近一层子树里“框得住触摸点”的
+        /// 最大滚动视图（排除画布自己和它的子视图）。
+        /// v2.7.1：不再搜整个窗口——三个标签页保活后，别的页面的全屏列表
+        /// （如「我的」的表单）面积更大、又框得住触摸点，会被误认成卡片滚动视图，
+        /// 手指滚卡就滚到隐藏页面上去了。卡片滚动视图和画布同在翻页器子树里，
+        /// 爬几层祖先必能找到。
         private func findCardScrollView(from canvas: PKCanvasView, windowPoint: CGPoint) -> UIScrollView? {
             guard let window = canvas.window else { return nil }
-            var best: UIScrollView?
-            var bestArea: CGFloat = 0
-            func visit(_ view: UIView) {
-                for sub in view.subviews {
-                    if let sv = sub as? UIScrollView, sv !== canvas, !sv.isDescendant(of: canvas) {
-                        let f = sv.convert(sv.bounds, to: window)
-                        if f.contains(windowPoint), f.width * f.height > bestArea {
-                            best = sv
-                            bestArea = f.width * f.height
+            func largestIn(_ root: UIView) -> UIScrollView? {
+                var best: UIScrollView?
+                var bestArea: CGFloat = 0
+                func visit(_ view: UIView) {
+                    for sub in view.subviews {
+                        if let sv = sub as? UIScrollView, sv !== canvas, !sv.isDescendant(of: canvas) {
+                            let f = sv.convert(sv.bounds, to: window)
+                            if f.contains(windowPoint), f.width * f.height > bestArea {
+                                best = sv
+                                bestArea = f.width * f.height
+                            }
                         }
+                        visit(sub)
                     }
-                    visit(sub)
                 }
+                visit(root)
+                return best
             }
-            visit(window)
-            return best
+            var ancestor: UIView? = canvas.superview
+            for _ in 0..<10 {
+                guard let node = ancestor else { break }
+                if let found = largestIn(node) { return found }
+                ancestor = node.superview
+            }
+            return largestIn(window)
         }
 
         func flush() {

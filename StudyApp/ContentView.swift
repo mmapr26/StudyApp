@@ -10,16 +10,28 @@ struct ContentView: View {
     @EnvironmentObject var updateChecker: UpdateChecker
     @EnvironmentObject var display: DisplaySettings
     @State private var tab = 0
+    /// 懒加载：标签第一次被选中才建页面，之后保活（冷启动只建教基，
+    /// 和系统 TabView 的行为一致；三页同时建会拖慢首屏、还互相干扰手势）。
+    @State private var visitedTabs: Set<Int> = [0]
 
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
-                BeisongView()
-                    .tabLayer(active: tab == 0)
-                TiyuView()
-                    .tabLayer(active: tab == 1)
-                ProfileView(selectedTab: $tab)
-                    .tabLayer(active: tab == 2)
+                if visitedTabs.contains(0) {
+                    BeisongView()
+                        .tabLayer(active: tab == 0)
+                }
+                if visitedTabs.contains(1) {
+                    TiyuView()
+                        .tabLayer(active: tab == 1)
+                }
+                if visitedTabs.contains(2) {
+                    ProfileView(selectedTab: $tab)
+                        .tabLayer(active: tab == 2)
+                }
+            }
+            .onChange(of: tab) { newValue in
+                visitedTabs.insert(newValue)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             bottomBar

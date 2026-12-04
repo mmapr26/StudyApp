@@ -51,6 +51,7 @@ struct TiyuView: View {
                     } else {
                         sidebar
                             .frame(width: 340)
+                            .clipped()
                     }
                     Divider()
                     if let name = selectedSubjectName {
@@ -158,6 +159,7 @@ struct TiyuView: View {
             }
         }
             }
+            .frame(width: 340)
         }
     }
 
@@ -176,6 +178,7 @@ struct TiyuView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
+        .frame(width: 340)
     }
 
     /// 侧栏收起后留的窄条：展开 + 编辑目录。
