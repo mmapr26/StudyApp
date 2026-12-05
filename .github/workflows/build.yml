@@ -67,8 +67,53 @@ jobs:
           path: build/TestResults.xcresult
           retention-days: 7
 
+  # v2.8.0：刷题页 iPhone 也要验（系统 TabView 底部入口、答题/提交/答题卡）。
+  # 现有标注类测试依赖 iPad，只在上面的 iPad job 跑；这里只跑 QuizUITests。
+  uitest-iphone:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 找一台 iPhone 模拟器
+        id: sim
+        run: |
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)
+          for runtime, devs in d['devices'].items():
+              for dev in devs:
+                  ok = dev.get('isAvailable') is True or dev.get('availability') == '(available)'
+                  if ok and 'iPhone' in dev['name']:
+                      print(dev['name']); raise SystemExit
+          ")
+          if [ -z "$DEVICE" ]; then
+            echo "::error::没有可用的 iPhone 模拟器（刷题 iPhone 测试跑不了）"
+            xcrun simctl list devices available | head -30
+            exit 1
+          fi
+          echo "device=$DEVICE" >> "$GITHUB_OUTPUT"
+          echo "用模拟器：$DEVICE"
+
+      - name: 跑刷题 UI 测试（iPhone）
+        run: |
+          xcodebuild test \
+            -project StudyApp.xcodeproj \
+            -scheme StudyApp \
+            -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.device }}" \
+            -only-testing:StudyAppUITests/QuizUITests \
+            -resultBundlePath build/TestResults-iPhone.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: 上传 iPhone 测试结果
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uitest-results-iphone
+          path: build/TestResults-iPhone.xcresult
+          retention-days: 7
+
   build:
-    needs: uitest
+    needs: [uitest, uitest-iphone]
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4

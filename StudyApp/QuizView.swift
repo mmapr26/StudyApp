@@ -1,0 +1,1119 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+// MARK: - 刷题首页（v2.8.0）
+//
+// 教基按四大部分 → 超格 32 章；体育按学科 → 子章节。
+// 正式题库走私有同步/本地导入；未灌入前只显示自写样例题并明确标注来源。
+// 刷题页字体先按清晰标准做：题干 18 semibold、选项 16 medium、
+// 次要信息不低于 13 且用深次要色；全量字体审计拆 v2.8.1。
+
+struct QuizView: View {
+    @EnvironmentObject var contentStore: ContentStore
+    @ObservedObject private var store = QuizStore.shared
+    @ObservedObject private var auth = FirebaseAuthStore.shared
+
+    @State private var subject: QuizSubject = .beisong
+    @State private var showImporter = false
+    @State private var showLogin = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    headerCard
+                        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                        .listRowBackground(Color.clear)
+                }
+
+                Section {
+                    Picker("科目", selection: $subject) {
+                        ForEach(QuizSubject.allCases, id: \.self) { item in
+                            Text(item.title).tag(item)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("quiz.subjectPicker")
+                }
+
+                if subject == .beisong {
+                    beisongSections
+                } else {
+                    tiyuSections
+                }
+
+                uncategorizedSection
+            }
+            .pageListStyle()
+            .navigationTitle("刷题")
+            .accessibilityIdentifier("quiz.home")
+            .fileImporter(
+                isPresented: $showImporter,
+                allowedContentTypes: [.json],
+                allowsMultipleSelection: false
+            ) { result in
+                importFile(result)
+            }
+            .sheet(isPresented: $showLogin) {
+                LoginView(auth: auth)
+            }
+            .alert(
+                "刷题",
+                isPresented: Binding(
+                    get: { store.message != nil },
+                    set: { if !$0 { store.message = nil } }
+                )
+            ) {
+                Button("好", role: .cancel) { store.message = nil }
+            } message: {
+                Text(store.message ?? "")
+            }
+        }
+    }
+
+    // MARK: 头部：来源、统计、私有同步/导入
+
+    private var headerCard: some View {
+        let stats = store.stats(for: store.questions)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(store.bank.sourceLabel)
+                        .appFont(18, .bold)
+                        .foregroundColor(.primary)
+                    Text("共 \(store.questions.count) 题 · revision \(store.bank.revision)")
+                        .appFont(13, .medium)
+                        .foregroundColor(AppTheme.deepSecondaryText)
+                }
+                Spacer()
+                if store.bank.sourceKind == "sample" {
+                    Text("样例")
+                        .appFont(13, .bold)
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(AppTheme.star2Background)
+                        .cornerRadius(999)
+                }
+            }
+
+            HStack(spacing: 10) {
+                statBlock(title: "已答", value: "\(stats.attempted)")
+                statBlock(title: "首次正确率", value: percentText(stats.firstAccuracy))
+                statBlock(title: "当前正确率", value: percentText(stats.currentAccuracy))
+                statBlock(title: "错题", value: "\(stats.wrong)")
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    if auth.isSignedIn {
+                        Task { await store.syncPrivateBank() }
+                    } else {
+                        showLogin = true
+                    }
+                } label: {
+                    Label(
+                        store.isSyncing ? "同步中" : (auth.isSignedIn ? "同步私有题库" : "登录后同步"),
+                        systemImage: "lock.shield.fill"
+                    )
+                    .appFont(15, .semibold)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 11)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(store.isSyncing)
+                .accessibilityIdentifier("quiz.syncPrivate")
+
+                Button {
+                    showImporter = true
+                } label: {
+                    Label("导入题库", systemImage: "square.and.arrow.down")
+                        .appFont(15, .semibold)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 11)
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("quiz.import")
+            }
+
+            if store.bank.sourceKind != "sample" {
+                Button("切回自写样例题", role: .destructive) {
+                    store.clearCustomBank()
+                }
+                .appFont(14, .medium)
+            }
+
+            Text("正式题库只走登录后的私有通道或本机导入，不进公开包和公开网页。")
+                .appFont(13, .medium)
+                .foregroundColor(AppTheme.deepSecondaryText)
+                .lineSpacing(4)
+        }
+        .padding(16)
+        .studyCard()
+    }
+
+    private func statBlock(title: String, value: String) -> some View {
+        VStack(spacing: 3) {
+            Text(value)
+                .appFont(17, .bold)
+                .foregroundColor(.primary)
+            Text(title)
+                .appFont(13, .medium)
+                .foregroundColor(AppTheme.deepSecondaryText)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 9)
+        .background(AppTheme.noteBackground)
+        .cornerRadius(12)
+    }
+
+    // MARK: 教基分类
+
+    @ViewBuilder
+    private var beisongSections: some View {
+        if let content = contentStore.content {
+            ForEach(content.beisong.parts) { part in
+                Section(part.name) {
+                    ForEach(content.beisong.chapters.filter { $0.part == part.id }) { chapter in
+                        categoryRow(category(for: chapter))
+                    }
+                }
+            }
+        } else {
+            Section("教基") {
+                ForEach(derivedCategories(subject: .beisong)) { category in
+                    categoryRow(category)
+                }
+            }
+        }
+    }
+
+    private func category(for chapter: BeisongChapter) -> QuizCategory {
+        QuizCategory(
+            id: chapter.id,
+            title: chapter.title,
+            subtitle: chapter.partName,
+            subject: .beisong,
+            partId: chapter.part,
+            chapterId: chapter.id,
+            chapterTitle: chapter.title,
+            subchapterId: nil,
+            subchapterTitle: nil
+        )
+    }
+
+    // MARK: 体育分类
+
+    @ViewBuilder
+    private var tiyuSections: some View {
+        if let content = contentStore.content {
+            Section("学科") {
+                ForEach(content.tiyu.subjects) { subjectItem in
+                    let categories = subjectItem.subchapters.map {
+                        category(subject: subjectItem, subchapter: $0)
+                    }
+                    let questions = categories.flatMap { store.questions(in: $0, filter: .all) }
+                    let stats = store.stats(for: questions)
+                    NavigationLink {
+                        QuizTiyuSubjectView(subjectName: subjectItem.name, categories: categories)
+                    } label: {
+                        categoryLabel(
+                            title: subjectItem.name,
+                            subtitle: "\(subjectItem.subchapters.count) 个子章节",
+                            stats: stats
+                        )
+                    }
+                    .accessibilityIdentifier("quiz.subject.\(subjectItem.name)")
+                }
+            }
+        } else {
+            Section("学科体育") {
+                ForEach(derivedCategories(subject: .tiyu)) { category in
+                    categoryRow(category)
+                }
+            }
+        }
+    }
+
+    private func category(subject: TiyuSubject, subchapter: TiyuSubchapter) -> QuizCategory {
+        QuizCategory(
+            id: "tiyu-\(subject.name)-\(subchapter.name)",
+            title: subchapter.name,
+            subtitle: subject.name,
+            subject: .tiyu,
+            partId: nil,
+            chapterId: subject.name,
+            chapterTitle: subject.name,
+            subchapterId: subchapter.name,
+            subchapterTitle: subchapter.name
+        )
+    }
+
+    // MARK: 未归类与派生分类
+
+    @ViewBuilder
+    private var uncategorizedSection: some View {
+        let categories = uncategorizedCategories(subject: subject)
+        if !categories.isEmpty {
+            Section("未归类题目") {
+                ForEach(categories) { category in
+                    categoryRow(category)
+                }
+            }
+        }
+    }
+
+    private func knownCategories() -> [QuizCategory] {
+        guard let content = contentStore.content else { return [] }
+        let beisong = content.beisong.chapters.map { category(for: $0) }
+        let tiyu = content.tiyu.subjects.flatMap { subjectItem in
+            subjectItem.subchapters.map { category(subject: subjectItem, subchapter: $0) }
+        }
+        return beisong + tiyu
+    }
+
+    private func uncategorizedCategories(subject: QuizSubject) -> [QuizCategory] {
+        let known = knownCategories()
+        guard !known.isEmpty else { return [] }
+        let leftover = store.questions.filter { q in
+            q.subject == subject && !known.contains { $0.contains(q) }
+        }
+        return groupedCategories(from: leftover)
+    }
+
+    private func derivedCategories(subject: QuizSubject) -> [QuizCategory] {
+        groupedCategories(from: store.questions.filter { $0.subject == subject })
+    }
+
+    private func groupedCategories(from questions: [QuizQuestion]) -> [QuizCategory] {
+        var seen = Set<String>()
+        var result: [QuizCategory] = []
+        for q in questions {
+            let key = "\(q.subject.rawValue)|\(q.chapterId)|\(q.subchapterId ?? "")"
+            guard seen.insert(key).inserted else { continue }
+            result.append(
+                QuizCategory(
+                    id: "derived-\(key)",
+                    title: q.subchapterTitle ?? q.subchapterId ?? q.chapterTitle ?? q.chapterId,
+                    subtitle: q.chapterTitle ?? q.chapterId,
+                    subject: q.subject,
+                    partId: q.partId,
+                    chapterId: q.chapterId,
+                    chapterTitle: q.chapterTitle,
+                    subchapterId: q.subchapterId,
+                    subchapterTitle: q.subchapterTitle
+                )
+            )
+        }
+        return result
+    }
+
+    // MARK: 行
+
+    private func categoryRow(_ category: QuizCategory) -> some View {
+        let stats = store.stats(for: store.questions(in: category, filter: .all))
+        return NavigationLink {
+            QuizSessionView(category: category)
+        } label: {
+            categoryLabel(title: category.title, subtitle: category.subtitle, stats: stats)
+        }
+        .accessibilityIdentifier("quiz.category.\(category.id)")
+    }
+
+    private func categoryLabel(title: String, subtitle: String, stats: QuizStats) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .appFont(16, .semibold)
+                    .foregroundColor(.primary)
+                    .lineSpacing(3)
+                Text(subtitle)
+                    .appFont(13, .medium)
+                    .foregroundColor(AppTheme.deepSecondaryText)
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 4) {
+                Text(stats.total > 0 ? "\(stats.total) 题" : "暂无题")
+                    .appFont(15, .bold)
+                    .foregroundColor(stats.total > 0 ? AppTheme.blue : AppTheme.deepSecondaryText)
+                Text("已答 \(stats.attempted) · 错题 \(stats.wrong)")
+                    .appFont(13, .medium)
+                    .foregroundColor(AppTheme.deepSecondaryText)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func percentText(_ value: Double?) -> String {
+        guard let value else { return "—" }
+        return "\(Int((value * 100).rounded()))%"
+    }
+
+    private func importFile(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer {
+                if scoped { url.stopAccessingSecurityScopedResource() }
+            }
+            do {
+                let data = try Data(contentsOf: url)
+                store.importBank(data: data)
+            } catch {
+                store.message = "导入失败：读不到所选文件。"
+            }
+        case .failure:
+            store.message = "导入已取消或文件不可用。"
+        }
+    }
+}
+
+private struct QuizTiyuSubjectView: View {
+    let subjectName: String
+    let categories: [QuizCategory]
+    @ObservedObject private var store = QuizStore.shared
+
+    var body: some View {
+        List {
+            ForEach(categories) { category in
+                let stats = store.stats(for: store.questions(in: category, filter: .all))
+                NavigationLink {
+                    QuizSessionView(category: category)
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(category.title)
+                                .appFont(16, .semibold)
+                                .foregroundColor(.primary)
+                            Text("已答 \(stats.attempted) · 错题 \(stats.wrong)")
+                                .appFont(13, .medium)
+                                .foregroundColor(AppTheme.deepSecondaryText)
+                        }
+                        Spacer()
+                        Text(stats.total > 0 ? "\(stats.total) 题" : "暂无题")
+                            .appFont(15, .bold)
+                            .foregroundColor(stats.total > 0 ? AppTheme.blue : AppTheme.deepSecondaryText)
+                    }
+                    .padding(.vertical, 4)
+                }
+                .accessibilityIdentifier("quiz.category.\(category.id)")
+            }
+        }
+        .pageListStyle()
+        .navigationTitle(subjectName)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: - 答题页
+
+struct QuizSessionView: View {
+    let category: QuizCategory
+
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var store = QuizStore.shared
+
+    @State private var mode: QuizMode = .practice
+    @State private var filter: QuizFilter = .all
+    @State private var session: QuizSessionState?
+    @State private var showAnswerCard = false
+    @State private var showSubmitConfirm = false
+
+    var body: some View {
+        Group {
+            if let session {
+                sessionBody(session)
+            } else {
+                ProgressView("正在打开题目")
+                    .appFont(15, .medium)
+            }
+        }
+        .background(AppTheme.pageBackground.ignoresSafeArea())
+        .navigationTitle(category.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    showAnswerCard = true
+                } label: {
+                    Label("答题卡", systemImage: "square.grid.3x3.fill")
+                }
+                .disabled(session?.questionIds.isEmpty != false)
+                .accessibilityIdentifier("quiz.answerCardButton")
+            }
+        }
+        .sheet(isPresented: $showAnswerCard) {
+            if let session {
+                answerCard(session)
+            }
+        }
+        .alert("还有未答题目", isPresented: $showSubmitConfirm) {
+            Button("取消", role: .cancel) {}
+            Button("仍要提交") { submitExam() }
+        } message: {
+            Text("未答题目会按答错记录。确定提交吗？")
+        }
+        .onAppear {
+            guard session == nil else { return }
+            if let existing = store.session, existing.categoryId == category.id {
+                mode = existing.mode
+                filter = existing.filter
+            }
+            session = store.startOrResumeSession(category: category, mode: mode, filter: filter)
+        }
+    }
+
+    @ViewBuilder
+    private func sessionBody(_ current: QuizSessionState) -> some View {
+        VStack(spacing: 0) {
+            controls(current)
+            Divider().background(AppTheme.divider)
+            if current.questionIds.isEmpty {
+                emptyState(current)
+            } else if let question = currentQuestion(current) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        progressHeader(current)
+                        if current.finished || current.submitted {
+                            summaryCard(current)
+                        }
+                        questionCard(current, question: question)
+                        if isRevealed(current, question: question) {
+                            explanationCard(current, question: question)
+                        }
+                    }
+                    .padding(16)
+                    .frame(maxWidth: 860)
+                    .frame(maxWidth: .infinity)
+                }
+                bottomBar(current, question: question)
+            } else {
+                emptyState(current)
+            }
+        }
+    }
+
+    private func controls(_ current: QuizSessionState) -> some View {
+        VStack(spacing: 10) {
+            Picker("模式", selection: $mode) {
+                ForEach(QuizMode.allCases, id: \.self) { item in
+                    Text(item.title).tag(item)
+                }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("quiz.modePicker")
+            .onChange(of: mode) { newMode in
+                session = store.startOrResumeSession(category: category, mode: newMode, filter: filter)
+            }
+
+            Picker("范围", selection: $filter) {
+                ForEach(QuizFilter.allCases, id: \.self) { item in
+                    Text(item.title).tag(item)
+                }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("quiz.filterPicker")
+            .onChange(of: filter) { newFilter in
+                session = store.startOrResumeSession(category: category, mode: mode, filter: newFilter)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(AppTheme.cardBackground)
+    }
+
+    private func emptyState(_ current: QuizSessionState) -> some View {
+        VStack(spacing: 12) {
+            Image(systemName: current.filter == .wrong ? "checkmark.seal.fill" : "tray")
+                .font(.system(size: 42))
+                .foregroundColor(AppTheme.blue)
+            Text(emptyTitle(current))
+                .appFont(18, .bold)
+                .foregroundColor(.primary)
+            Text(emptyMessage(current))
+                .appFont(15, .medium)
+                .foregroundColor(AppTheme.deepSecondaryText)
+                .multilineTextAlignment(.center)
+                .lineSpacing(5)
+            if current.filter != .all {
+                Button("查看全部题目") {
+                    filter = .all
+                }
+                .buttonStyle(.borderedProminent)
+                .appFont(15, .semibold)
+            }
+        }
+        .padding(28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func emptyTitle(_ current: QuizSessionState) -> String {
+        switch current.filter {
+        case .all: return "本章暂无题目"
+        case .wrong: return "暂无错题"
+        case .unanswered: return "都答过了"
+        }
+    }
+
+    private func emptyMessage(_ current: QuizSessionState) -> String {
+        switch current.filter {
+        case .all: return "正式题库灌入后会显示在这里；当前可先用样例题联调。"
+        case .wrong: return "答错的题会自动进错题；错题重练时选项会重排，连对 2 次移出。"
+        case .unanswered: return "这一章的题都已经答过，可以切到全部或错题继续练。"
+        }
+    }
+
+    private func progressHeader(_ current: QuizSessionState) -> some View {
+        let answered = current.questionIds.filter { !(current.selections[$0] ?? []).isEmpty }.count
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("第 \(current.index + 1) / \(current.questionIds.count) 题")
+                    .appFont(15, .bold)
+                    .foregroundColor(.primary)
+                Spacer()
+                Text("已选 \(answered) · \(current.mode.title)模式")
+                    .appFont(13, .medium)
+                    .foregroundColor(AppTheme.deepSecondaryText)
+            }
+            ProgressView(
+                value: Double(current.index + 1),
+                total: Double(max(current.questionIds.count, 1))
+            )
+            .tint(AppTheme.blue)
+        }
+    }
+
+    private func summaryCard(_ current: QuizSessionState) -> some View {
+        let questions = current.questionIds.compactMap { store.question(id: $0) }
+        let correct = questions.filter {
+            $0.isCorrect(selected: current.selections[$0.id] ?? [])
+        }.count
+        let stats = store.stats(for: store.questions(in: category, filter: .all))
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("本组完成：答对 \(correct) / \(questions.count)")
+                .appFont(18, .bold)
+                .foregroundColor(.primary)
+            Text("本章首次正确率 \(percentText(stats.firstAccuracy)) · 当前正确率 \(percentText(stats.currentAccuracy)) · 错题 \(stats.wrong) · 已掌握 \(stats.mastered)")
+                .appFont(14, .medium)
+                .foregroundColor(AppTheme.deepSecondaryText)
+                .lineSpacing(4)
+            HStack(spacing: 10) {
+                Button("错题重练") {
+                    mode = .practice
+                    filter = .wrong
+                    session = store.restartSession(category: category, mode: .practice, filter: .wrong)
+                }
+                .buttonStyle(.borderedProminent)
+                .appFont(15, .semibold)
+                .accessibilityIdentifier("quiz.retryWrong")
+
+                Button("再做一遍") {
+                    session = store.restartSession(category: category, mode: mode, filter: filter)
+                }
+                .buttonStyle(.bordered)
+                .appFont(15, .semibold)
+
+                Button("返回目录") { dismiss() }
+                    .buttonStyle(.bordered)
+                    .appFont(15, .semibold)
+            }
+        }
+        .padding(16)
+        .studyCard()
+    }
+
+    private func questionCard(_ current: QuizSessionState, question: QuizQuestion) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 8) {
+                Text(question.type.title)
+                    .appFont(13, .bold)
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(AppTheme.blue)
+                    .cornerRadius(999)
+                if let source = question.source, !source.isEmpty {
+                    Text(source)
+                        .appFont(13, .medium)
+                        .foregroundColor(AppTheme.deepSecondaryText)
+                }
+                Spacer()
+                if let record = store.records[question.id], record.wrongCount > 0, !record.mastered {
+                    Label("错题", systemImage: "exclamationmark.circle.fill")
+                        .appFont(13, .bold)
+                        .foregroundColor(.red)
+                }
+            }
+
+            if let material = question.material, !material.isEmpty {
+                Text(material)
+                    .appFont(15, .medium)
+                    .foregroundColor(.primary)
+                    .lineSpacing(6)
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(AppTheme.noteBackground)
+                    .cornerRadius(12)
+            }
+
+            Text(question.stem)
+                .appFont(18, .semibold)
+                .foregroundColor(.primary)
+                .lineSpacing(6)
+                .accessibilityIdentifier("quiz.stem")
+
+            if let imageURL = question.stemImageURL, let url = URL(string: imageURL) {
+                AsyncImage(url: url) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image.resizable().scaledToFit()
+                    case .failure:
+                        Label("题干图片加载失败", systemImage: "photo")
+                            .appFont(14, .medium)
+                            .foregroundColor(AppTheme.deepSecondaryText)
+                    default:
+                        ProgressView()
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .cornerRadius(12)
+            }
+
+            VStack(spacing: 12) {
+                ForEach(Array(displayOptions(current, question: question).enumerated()), id: \.element.key) { index, option in
+                    optionButton(
+                        current,
+                        question: question,
+                        option: option,
+                        displayLabel: displayLabel(index)
+                    )
+                }
+            }
+
+            if question.type == .multiple && !isRevealed(current, question: question) {
+                Text("多选题：选好后点下方确认/提交。")
+                    .appFont(13, .medium)
+                    .foregroundColor(AppTheme.deepSecondaryText)
+            }
+        }
+        .padding(18)
+        .studyCard()
+    }
+
+    private func optionButton(
+        _ current: QuizSessionState,
+        question: QuizQuestion,
+        option: QuizOption,
+        displayLabel: String
+    ) -> some View {
+        let selected = (current.selections[question.id] ?? []).contains(option.key)
+        let revealed = isRevealed(current, question: question)
+        let isCorrect = question.correctAnswerSet.contains(option.key)
+        let background: Color = {
+            if revealed && isCorrect { return Color.green.opacity(0.16) }
+            if revealed && selected && !isCorrect { return Color.red.opacity(0.14) }
+            if selected { return AppTheme.blue.opacity(0.14) }
+            return AppTheme.pageBackground
+        }()
+        let border: Color = {
+            if revealed && isCorrect { return .green }
+            if revealed && selected && !isCorrect { return .red }
+            if selected { return AppTheme.blue }
+            return AppTheme.divider
+        }()
+
+        return Button {
+            toggleOption(question: question, key: option.key)
+        } label: {
+            HStack(alignment: .top, spacing: 12) {
+                Text(displayLabel)
+                    .appFont(16, .bold)
+                    .foregroundColor(selected || (revealed && isCorrect) ? .white : AppTheme.blue)
+                    .frame(width: 34, height: 34)
+                    .background(selected || (revealed && isCorrect) ? AppTheme.blue : AppTheme.noteBackground)
+                    .clipShape(Circle())
+
+                VStack(alignment: .leading, spacing: 8) {
+                    if !option.text.isEmpty {
+                        Text(option.text)
+                            .appFont(16, .medium)
+                            .foregroundColor(.primary)
+                            .lineSpacing(5)
+                            .multilineTextAlignment(.leading)
+                    }
+                    if let imageURL = option.imageURL, let url = URL(string: imageURL) {
+                        AsyncImage(url: url) { phase in
+                            switch phase {
+                            case .success(let image):
+                                image.resizable().scaledToFit()
+                            case .failure:
+                                Label("选项图片加载失败", systemImage: "photo")
+                                    .appFont(14, .medium)
+                                    .foregroundColor(AppTheme.deepSecondaryText)
+                            default:
+                                ProgressView()
+                            }
+                        }
+                        .frame(maxHeight: 180)
+                        .cornerRadius(10)
+                    }
+                }
+                Spacer()
+                if revealed && isCorrect {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundColor(.green)
+                } else if revealed && selected {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundColor(.red)
+                } else if selected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundColor(AppTheme.blue)
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(background)
+            .overlay(
+                RoundedRectangle(cornerRadius: 14)
+                    .stroke(border, lineWidth: selected || revealed ? 2 : 1)
+            )
+            .cornerRadius(14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(revealed || current.finished)
+        .accessibilityIdentifier("quiz.option.\(displayLabel)")
+        .accessibilityLabel("选项 \(displayLabel)：\(option.text)")
+    }
+
+    private func explanationCard(_ current: QuizSessionState, question: QuizQuestion) -> some View {
+        let selected = current.selections[question.id] ?? []
+        let correct = question.isCorrect(selected: selected)
+        return VStack(alignment: .leading, spacing: 10) {
+            Label(
+                correct ? "回答正确" : "回答错误",
+                systemImage: correct ? "checkmark.circle.fill" : "xmark.circle.fill"
+            )
+            .appFont(17, .bold)
+            .foregroundColor(correct ? .green : .red)
+            .accessibilityIdentifier("quiz.result")
+
+            Text("正确答案：\(correctDisplayLabels(current, question: question))")
+                .appFont(15, .bold)
+                .foregroundColor(.primary)
+
+            Text(question.explanation.isEmpty ? "暂无解析。" : question.explanation)
+                .appFont(15, .medium)
+                .foregroundColor(.primary)
+                .lineSpacing(6)
+                .accessibilityIdentifier("quiz.explanation")
+
+            let meta = metaText(question)
+            if !meta.isEmpty {
+                Text(meta)
+                    .appFont(13, .medium)
+                    .foregroundColor(AppTheme.deepSecondaryText)
+                    .lineSpacing(4)
+            }
+            if !question.knowledgeTags.isEmpty {
+                Text("知识点：\(question.knowledgeTags.joined(separator: "、"))")
+                    .appFont(13, .medium)
+                    .foregroundColor(AppTheme.deepSecondaryText)
+            }
+            let flags = question.qualityFlags.filter { $0 != "sample" }
+            if !flags.isEmpty {
+                Text("质量标记：\(flags.joined(separator: "、"))")
+                    .appFont(13, .medium)
+                    .foregroundColor(.orange)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(correct ? Color.green.opacity(0.10) : Color.red.opacity(0.08))
+        .cornerRadius(16)
+    }
+
+    private func bottomBar(_ current: QuizSessionState, question: QuizQuestion) -> some View {
+        HStack(spacing: 10) {
+            Button {
+                move(to: current.index - 1)
+            } label: {
+                Label("上一题", systemImage: "chevron.left")
+                    .appFont(15, .semibold)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+            }
+            .buttonStyle(.bordered)
+            .disabled(current.index == 0)
+            .accessibilityIdentifier("quiz.previous")
+
+            primaryButton(current, question: question)
+
+            Button {
+                move(to: current.index + 1)
+            } label: {
+                Label("下一题", systemImage: "chevron.right")
+                    .appFont(15, .semibold)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+            }
+            .buttonStyle(.bordered)
+            .disabled(current.index >= current.questionIds.count - 1)
+            .accessibilityIdentifier("quiz.next")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(AppTheme.cardBackground)
+        .overlay(alignment: .top) {
+            Rectangle().fill(AppTheme.divider).frame(height: 0.5)
+        }
+    }
+
+    @ViewBuilder
+    private func primaryButton(_ current: QuizSessionState, question: QuizQuestion) -> some View {
+        if current.mode == .practice {
+            if isRevealed(current, question: question) {
+                Button {
+                    if current.index >= current.questionIds.count - 1 {
+                        mutateSession { $0.finished = true }
+                    } else {
+                        move(to: current.index + 1)
+                    }
+                } label: {
+                    Text(current.index >= current.questionIds.count - 1 ? "完成本组" : "下一题")
+                        .appFont(16, .bold)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(current.finished)
+                .accessibilityIdentifier("quiz.primary")
+            } else {
+                Button {
+                    confirmPractice(question: question)
+                } label: {
+                    Text("确认答案")
+                        .appFont(16, .bold)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled((current.selections[question.id] ?? []).isEmpty)
+                .accessibilityIdentifier("quiz.confirm")
+            }
+        } else {
+            Button {
+                let unanswered = current.questionIds.filter {
+                    (current.selections[$0] ?? []).isEmpty
+                }.count
+                if unanswered > 0 {
+                    showSubmitConfirm = true
+                } else {
+                    submitExam()
+                }
+            } label: {
+                Text(current.submitted ? "已提交" : "提交")
+                    .appFont(16, .bold)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(current.submitted)
+            .accessibilityIdentifier("quiz.submit")
+        }
+    }
+
+    private func answerCard(_ current: QuizSessionState) -> some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack(spacing: 14) {
+                        legend(color: AppTheme.blue, title: "当前/已答")
+                        legend(color: .green, title: "答对")
+                        legend(color: .red, title: "答错")
+                        legend(color: AppTheme.divider, title: "未答")
+                    }
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 52), spacing: 12)], spacing: 12) {
+                        ForEach(Array(current.questionIds.enumerated()), id: \.element) { index, questionId in
+                            Button {
+                                move(to: index)
+                                showAnswerCard = false
+                            } label: {
+                                Text("\(index + 1)")
+                                    .appFont(16, .bold)
+                                    .foregroundColor(answerCardTextColor(current, index: index, questionId: questionId))
+                                    .frame(width: 52, height: 52)
+                                    .background(answerCardBackground(current, index: index, questionId: questionId))
+                                    .overlay(
+                                        Circle().stroke(
+                                            index == current.index ? AppTheme.blue : AppTheme.divider,
+                                            lineWidth: index == current.index ? 3 : 1
+                                        )
+                                    )
+                                    .clipShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("quiz.answerCard.\(index + 1)")
+                        }
+                    }
+                }
+                .padding(18)
+            }
+            .background(AppTheme.pageBackground.ignoresSafeArea())
+            .navigationTitle("答题卡")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("关闭") { showAnswerCard = false }
+                }
+            }
+        }
+    }
+
+    private func legend(color: Color, title: String) -> some View {
+        HStack(spacing: 6) {
+            Circle().fill(color).frame(width: 12, height: 12)
+            Text(title)
+                .appFont(13, .medium)
+                .foregroundColor(AppTheme.deepSecondaryText)
+        }
+    }
+
+    // MARK: 状态计算与操作
+
+    private func currentQuestion(_ current: QuizSessionState) -> QuizQuestion? {
+        guard current.questionIds.indices.contains(current.index) else { return nil }
+        return store.question(id: current.questionIds[current.index])
+    }
+
+    private func isRevealed(_ current: QuizSessionState, question: QuizQuestion) -> Bool {
+        if current.mode == .exam { return current.submitted }
+        return current.revealedIds.contains(question.id)
+    }
+
+    private func displayOptions(_ current: QuizSessionState, question: QuizQuestion) -> [QuizOption] {
+        let order = current.optionOrders[question.id] ?? question.options.map(\.key)
+        let byKey = Dictionary(uniqueKeysWithValues: question.options.map { ($0.key, $0) })
+        let ordered = order.compactMap { byKey[$0] }
+        return ordered.count == question.options.count ? ordered : question.options
+    }
+
+    private func displayLabel(_ index: Int) -> String {
+        let labels = ["A", "B", "C", "D", "E", "F", "G", "H"]
+        return labels.indices.contains(index) ? labels[index] : "\(index + 1)"
+    }
+
+    private func correctDisplayLabels(_ current: QuizSessionState, question: QuizQuestion) -> String {
+        let options = displayOptions(current, question: question)
+        let labels = options.enumerated().compactMap { index, option in
+            question.correctAnswerSet.contains(option.key) ? displayLabel(index) : nil
+        }
+        return labels.joined(separator: "、")
+    }
+
+    private func toggleOption(question: QuizQuestion, key: String) {
+        guard let current = session, !isRevealed(current, question: question), !current.finished else {
+            return
+        }
+        mutateSession { state in
+            var selected = state.selections[question.id] ?? []
+            if question.type == .multiple {
+                if selected.contains(key) {
+                    selected.removeAll { $0 == key }
+                } else {
+                    selected.append(key)
+                }
+            } else {
+                selected = [key]
+            }
+            state.selections[question.id] = selected
+        }
+    }
+
+    private func confirmPractice(question: QuizQuestion) {
+        guard let current = session else { return }
+        let selected = current.selections[question.id] ?? []
+        guard !selected.isEmpty, !current.revealedIds.contains(question.id) else { return }
+        store.recordAnswer(
+            question: question,
+            selected: selected,
+            shuffledRetry: current.filter == .wrong
+        )
+        mutateSession { state in
+            if !state.revealedIds.contains(question.id) {
+                state.revealedIds.append(question.id)
+            }
+        }
+    }
+
+    private func submitExam() {
+        guard let current = session, !current.submitted else { return }
+        for questionId in current.questionIds {
+            guard let question = store.question(id: questionId) else { continue }
+            store.recordAnswer(
+                question: question,
+                selected: current.selections[questionId] ?? [],
+                shuffledRetry: current.filter == .wrong
+            )
+        }
+        mutateSession { state in
+            state.submitted = true
+            state.finished = true
+            state.revealedIds = state.questionIds
+        }
+    }
+
+    private func move(to index: Int) {
+        mutateSession { state in
+            guard !state.questionIds.isEmpty else { return }
+            state.index = min(max(index, 0), state.questionIds.count - 1)
+        }
+    }
+
+    private func mutateSession(_ change: (inout QuizSessionState) -> Void) {
+        guard var state = session else { return }
+        change(&state)
+        session = state
+        store.updateSession(state)
+    }
+
+    private func answerCardBackground(_ current: QuizSessionState, index: Int, questionId: String) -> Color {
+        guard let question = store.question(id: questionId) else { return AppTheme.cardBackground }
+        let selected = current.selections[questionId] ?? []
+        if isRevealed(current, question: question) {
+            return question.isCorrect(selected: selected)
+                ? Color.green.opacity(0.18)
+                : Color.red.opacity(0.16)
+        }
+        if index == current.index || !selected.isEmpty {
+            return AppTheme.blue.opacity(0.16)
+        }
+        return AppTheme.cardBackground
+    }
+
+    private func answerCardTextColor(_ current: QuizSessionState, index: Int, questionId: String) -> Color {
+        guard let question = store.question(id: questionId) else { return .primary }
+        let selected = current.selections[questionId] ?? []
+        if isRevealed(current, question: question) {
+            return question.isCorrect(selected: selected) ? .green : .red
+        }
+        return index == current.index || !selected.isEmpty ? AppTheme.blue : .primary
+    }
+
+    private func metaText(_ question: QuizQuestion) -> String {
+        var parts: [String] = []
+        if let source = question.source, !source.isEmpty { parts.append(source) }
+        if let year = question.year { parts.append("\(year)年") }
+        if let originalChapter = question.originalChapter, !originalChapter.isEmpty {
+            parts.append("原章节：\(originalChapter)")
+        }
+        if let page = question.originalPage { parts.append("原页码：\(page)") }
+        return parts.joined(separator: " · ")
+    }
+
+    private func percentText(_ value: Double?) -> String {
+        guard let value else { return "—" }
+        return "\(Int((value * 100).rounded()))%"
+    }
+}

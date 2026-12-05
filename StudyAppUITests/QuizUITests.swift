@@ -1,0 +1,105 @@
+import XCTest
+
+/// v2.8.0 刷题 UI 测试：iPad 与 iPhone 都跑这一组。
+/// 用 -uitest-quiz-reset 清空刷题进度并切回自写样例题，保证结果确定。
+final class QuizUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        super.setUp()
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        app = XCUIApplication()
+        app.launchArguments = ["-uitest-quiz-reset"]
+        app.launch()
+        dismissUpdateAlertIfNeeded()
+    }
+
+    override func tearDown() {
+        app = nil
+        super.tearDown()
+    }
+
+    private func dismissUpdateAlertIfNeeded() {
+        let alert = app.alerts.firstMatch
+        if alert.waitForExistence(timeout: 3), alert.buttons["稍后"].exists {
+            alert.buttons["稍后"].tap()
+        }
+    }
+
+    private func element(_ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any)[identifier].firstMatch
+    }
+
+    private func openQuizFirstChapter() {
+        let quizTab = app.buttons["刷题"].firstMatch
+        XCTAssertTrue(quizTab.waitForExistence(timeout: 15), "没有「刷题」入口")
+        quizTab.tap()
+
+        let category = app.buttons["quiz.category.ch-edu-1"].firstMatch
+        XCTAssertTrue(category.waitForExistence(timeout: 10), "刷题页没有教基第一章分类")
+        category.tap()
+
+        let stem = element("quiz.stem")
+        XCTAssertTrue(stem.waitForExistence(timeout: 10), "答题页没有题干")
+        XCTAssertTrue(stem.label.contains("样例"), "样例题没有显示出来")
+    }
+
+    func testQuizPracticeWrongAnswerShowsExplanationAndAnswerCard() {
+        openQuizFirstChapter()
+
+        let optionB = app.buttons["quiz.option.B"].firstMatch
+        XCTAssertTrue(optionB.waitForExistence(timeout: 5), "没有 B 选项")
+        optionB.tap()
+
+        let confirm = app.buttons["quiz.confirm"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "没有确认答案按钮")
+        XCTAssertTrue(confirm.isEnabled, "选了选项后确认按钮仍不可用")
+        confirm.tap()
+
+        let result = element("quiz.result")
+        XCTAssertTrue(result.waitForExistence(timeout: 5), "确认后没有判题结果")
+        XCTAssertTrue(result.label.contains("回答错误"), "选错后没有显示回答错误")
+
+        let explanation = element("quiz.explanation")
+        XCTAssertTrue(explanation.waitForExistence(timeout: 5), "确认后没有解析")
+
+        let answerCard = app.buttons["quiz.answerCardButton"].firstMatch
+        XCTAssertTrue(answerCard.waitForExistence(timeout: 5), "没有答题卡按钮")
+        answerCard.tap()
+
+        let second = app.buttons["quiz.answerCard.2"].firstMatch
+        XCTAssertTrue(second.waitForExistence(timeout: 5), "答题卡没有第 2 题")
+        second.tap()
+
+        let stem = element("quiz.stem")
+        XCTAssertTrue(stem.waitForExistence(timeout: 5), "答题卡跳题后没有题干")
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
+    func testQuizExamModeSubmitShowsResult() {
+        openQuizFirstChapter()
+
+        let examMode = app.segmentedControls["quiz.modePicker"].buttons["提交"].firstMatch
+        XCTAssertTrue(examMode.waitForExistence(timeout: 5), "没有提交模式")
+        examMode.tap()
+
+        let optionA = app.buttons["quiz.option.A"].firstMatch
+        XCTAssertTrue(optionA.waitForExistence(timeout: 5), "提交模式没有 A 选项")
+        optionA.tap()
+
+        let submit = app.buttons["quiz.submit"].firstMatch
+        XCTAssertTrue(submit.waitForExistence(timeout: 5), "没有提交按钮")
+        submit.tap()
+
+        // 本章样例有 2 题，只答 1 题会先弹未答确认。
+        let stillSubmit = app.buttons["仍要提交"].firstMatch
+        if stillSubmit.waitForExistence(timeout: 3) {
+            stillSubmit.tap()
+        }
+
+        let result = element("quiz.result")
+        XCTAssertTrue(result.waitForExistence(timeout: 5), "提交后没有判题结果")
+        XCTAssertTrue(result.label.contains("回答正确"), "提交后第一题应显示回答正确")
+    }
+}

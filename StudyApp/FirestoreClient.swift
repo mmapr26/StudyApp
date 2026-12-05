@@ -161,12 +161,15 @@ final class FirestoreClient {
         URL(string: "\(base)/\(collection)/\(docId)")!
     }
 
-    // MARK: 读（公开读，不用令牌）
+    // MARK: 读（公开集合可不用令牌；私有集合传 idToken）
 
-    func getDocument(collection: String, docId: String) async throws -> FirestoreDocument {
+    func getDocument(collection: String, docId: String, idToken: String? = nil) async throws -> FirestoreDocument {
         let url = documentURL(collection: collection, docId: docId)
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
+        if let idToken {
+            request.setValue("Bearer \(idToken)", forHTTPHeaderField: "Authorization")
+        }
         let data: Data
         let response: URLResponse
         do {
