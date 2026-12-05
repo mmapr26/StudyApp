@@ -174,11 +174,13 @@ final class QuizJumpUITests: XCTestCase {
         let secondaryBadge2 = element("autofreq.knowledge.bs-ch-edu-1-002.secondary")
         XCTAssertTrue(secondaryBadge1.waitForExistence(timeout: 5),
                       "第 1 卡应有关联徽标")
-        XCTAssertTrue(staticText(containing: "关联 1").exists,
+        // 徽标文字并入按钮 accessibilityLabel（关联考点，题库映射 N 题次），
+        // 不是独立 staticText，读徽标元素 label 断言题次。
+        XCTAssertTrue(secondaryBadge1.label.contains("映射 1 题次"),
                       "第 1 卡关联徽标应显示关联 1")
         XCTAssertTrue(secondaryBadge2.waitForExistence(timeout: 5),
                       "第 2 卡应有关联徽标")
-        XCTAssertTrue(staticText(containing: "关联 2").exists,
+        XCTAssertTrue(secondaryBadge2.label.contains("映射 2 题次"),
                       "第 2 卡关联徽标应显示关联 2")
         XCTAssertFalse(element("autofreq.knowledge.bs-ch-edu-1-002").exists,
                        "第 2 卡只有次考点映射，不应有高频徽标")
@@ -229,6 +231,9 @@ final class QuizJumpUITests: XCTestCase {
 
     /// 刷题页题目详情（解析区）同样反向列主/次考点并可跳回卡片。
     func testQuizExplanationReverseKnowledgeRefs() {
+        // 与 QuizUITests 同款竖屏：iPhone 横屏高度小，选项在折叠线下
+        // 存在但不可点，拖拽 helper 来回滚也带不进可点区（CI 第五轮实测）。
+        XCUIDevice.shared.orientation = .portrait
         launch(seed: "-uitest-quizjump-seed")
 
         let quizTab = app.buttons["刷题"].firstMatch
