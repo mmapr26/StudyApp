@@ -347,6 +347,9 @@ struct TiyuView: View {
                             .appFont(12, .bold)
                             .foregroundColor(.red)
                     }
+                    AutoFreqChapterBadge(chapterId: subject.name,
+                                         accessibilityId: "autofreq.chapter.\(subject.name)",
+                                         jumpTitle: subject.name)
                 }
                 Text("\(subject.subchapters.count) 节 · \(cards.count) 卡")
                     .appFont(12, .medium)
@@ -367,6 +370,7 @@ struct TiyuView: View {
         return Group {
             if groups.isEmpty {
                 Text("没有找到相关卡片")
+                    .appFont(15, .medium)
                     .foregroundColor(AppTheme.secondaryText)
             } else {
                 ForEach(groups) { group in
@@ -398,7 +402,8 @@ struct TiyuView: View {
             }
             hits.append(SearchHit(cardId: card.id, locationId: card.subchapter, title: titleText,
                                   subtitle: "\(card.subject) · \(card.subchapter)",
-                                  stars: card.stars, titleHit: titleHit, snippet: snippet))
+                                  stars: card.stars, titleHit: titleHit, snippet: snippet,
+                                  autoFreqKey: card.id))
         }
         hits.sort {
             if $0.titleHit != $1.titleHit { return $0.titleHit }
@@ -721,9 +726,12 @@ struct TiyuCardRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     StarBadge(stars: card.stars)
+                    AutoFreqKnowledgeBadge(knowledgeId: card.id,
+                                           accessibilityId: "autofreq.knowledge.\(card.id)",
+                                           jumpTitle: card.displayTitle)
                     if card.kind == "k18" {
                         Text("18考点")
-                            .appFont(11, .bold)
+                            .appFont(12, .bold)
                             .foregroundColor(.white)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -745,10 +753,10 @@ struct TiyuCardRow: View {
                     .lineLimit(2)
                 HStack(spacing: 8) {
                     Text(card.type)
-                        .appFont(11, .medium)
+                        .appFont(12, .medium)
                     if !card.freq.isEmpty {
                         Text(card.freq)
-                            .appFont(11, .medium)
+                            .appFont(12, .medium)
                             .foregroundColor(card.freq == "高频" ? .red : AppTheme.secondaryText)
                     }
                 }

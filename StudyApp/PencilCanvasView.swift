@@ -1638,7 +1638,7 @@ struct AnnotationToolbarView: View {
             insertRow("三角形", "triangle") { overlayState.creation = .shape(.triangle) }
             insertRow("图片", "photo") { overlayState.creation = .image }
             Text("点一下放下，拖一下拉框")
-                .appFont(11)
+                .appFont(12)
                 .foregroundColor(AppTheme.secondaryText)
                 .padding(.top, 6)
         }

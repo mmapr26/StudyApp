@@ -28,6 +28,8 @@ struct ContentView: View {
                 .updateBadge(updateChecker.hasUpdate)
         }
         .tint(AppTheme.blue)
+        // autoFreq / 真题标识点按跳转题目页（sheet，关掉回原位置）
+        .quizJumpSheet()
         .background(AppTheme.pageBackground.ignoresSafeArea())
         // 外观按「显示与布局」里的设置来（跟随系统 / 浅色 / 深色）
         .preferredColorScheme(display.colorScheme)

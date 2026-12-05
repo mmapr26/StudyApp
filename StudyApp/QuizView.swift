@@ -220,7 +220,8 @@ struct QuizView: View {
                         categoryLabel(
                             title: subjectItem.name,
                             subtitle: "\(subjectItem.subchapters.count) 个子章节",
-                            stats: stats
+                            stats: stats,
+                            chapterId: subjectItem.name
                         )
                     }
                     .accessibilityIdentifier("quiz.subject.\(subjectItem.name)")
@@ -315,18 +316,28 @@ struct QuizView: View {
         return NavigationLink {
             QuizSessionView(category: category)
         } label: {
-            categoryLabel(title: category.title, subtitle: category.subtitle, stats: stats)
+            // 章节级分类（无子章节）挂 autoFreq 高频章徽标；子章节行不挂。
+            categoryLabel(title: category.title, subtitle: category.subtitle, stats: stats,
+                          chapterId: category.subchapterId == nil ? category.chapterId : nil)
         }
         .accessibilityIdentifier("quiz.category.\(category.id)")
     }
 
-    private func categoryLabel(title: String, subtitle: String, stats: QuizStats) -> some View {
+    private func categoryLabel(title: String, subtitle: String, stats: QuizStats,
+                               chapterId: String? = nil) -> some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .appFont(16, .semibold)
-                    .foregroundColor(.primary)
-                    .lineSpacing(3)
+                HStack(spacing: 6) {
+                    Text(title)
+                        .appFont(16, .semibold)
+                        .foregroundColor(.primary)
+                        .lineSpacing(3)
+                    if let chapterId {
+                        AutoFreqChapterBadge(chapterId: chapterId,
+                                             accessibilityId: "autofreq.chapter.\(chapterId)",
+                                             jumpTitle: title)
+                    }
+                }
                 Text(subtitle)
                     .appFont(13, .medium)
                     .foregroundColor(AppTheme.deepSecondaryText)
@@ -526,7 +537,7 @@ struct QuizSessionView: View {
     private func emptyState(_ current: QuizSessionState) -> some View {
         VStack(spacing: 12) {
             Image(systemName: current.filter == .wrong ? "checkmark.seal.fill" : "tray")
-                .font(.system(size: 42))
+                .font(.system(size: 42, weight: .medium))
                 .foregroundColor(AppTheme.blue)
             Text(emptyTitle(current))
                 .appFont(18, .bold)
@@ -821,6 +832,10 @@ struct QuizSessionView: View {
                     .appFont(13, .medium)
                     .foregroundColor(AppTheme.deepSecondaryText)
             }
+            // 一题多处标记反向显示（第 7 项）：主考点 + 次考点，
+            // 点任一考点跳回对应卡片；无映射 / 标识开关关时不显示。
+            QuestionKnowledgeRefsView(questionId: question.id,
+                                      accessibilityPrefix: "quiz")
             let flags = question.qualityFlags.filter { $0 != "sample" }
             if !flags.isEmpty {
                 Text("质量标记：\(flags.joined(separator: "、"))")

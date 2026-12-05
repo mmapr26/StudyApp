@@ -80,6 +80,7 @@ final class ContentStore: ObservableObject {
     func recomputeContent() {
         guard let base = baseContent else {
             content = nil
+            AutoFreqStore.shared.update(content: nil)
             return
         }
         let overlay = cloudSync.overlay
@@ -99,6 +100,8 @@ final class ContentStore: ObservableObject {
             beisong: BeisongData(parts: base.beisong.parts, chapters: mergedChapters),
             tiyu: mergedTiyu, figures: base.figures, mindmapUnits: base.mindmapUnits
         )
+        // autoFreq 知识点归属按生效内容判定，内容一变就重算聚合（见 AutoFreq.swift）。
+        AutoFreqStore.shared.update(content: content)
     }
 
     // MARK: 本地加载（缓存优先，内置快照兜底）

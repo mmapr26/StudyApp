@@ -67,8 +67,9 @@ jobs:
           path: build/TestResults.xcresult
           retention-days: 7
 
-  # v2.8.0：刷题页 iPhone 也要验（系统 TabView 底部入口、答题/提交/答题卡）。
-  # 现有标注类测试依赖 iPad，只在上面的 iPad job 跑；这里只跑 QuizUITests。
+  # v2.8.0：刷题页 iPhone 也要验（系统 TabView 底部入口、答题/提交/答题卡）；
+  # 徽标跳转（QuizJumpUITests）iPhone 同样验缓存直达/下载重试/返回原位置。
+  # 现有标注类测试依赖 iPad，只在上面的 iPad job 跑。
   uitest-iphone:
     runs-on: macos-15
     steps:
@@ -101,6 +102,7 @@ jobs:
             -scheme StudyApp \
             -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.device }}" \
             -only-testing:StudyAppUITests/QuizUITests \
+            -only-testing:StudyAppUITests/QuizJumpUITests \
             -resultBundlePath build/TestResults-iPhone.xcresult \
             CODE_SIGNING_ALLOWED=NO
 
@@ -157,6 +159,9 @@ jobs:
           echo "== content.json =="
           find "$APP" -name "content.json" | head -5
           test -n "$(find "$APP" -name 'content.json' -print -quit)" || { echo "::error::包里没有 content.json（内置快照丢了）"; exit 1; }
+          echo "== 私有题库防泄漏（公开包绝不带 quiz-bank.json） =="
+          if [ -n "$(find "$APP" -name 'quiz-bank.json' -print -quit)" ]; then echo "::error::公开包里混入了私有题库 quiz-bank.json，停止发布"; exit 1; fi
+          echo "公开包无 quiz-bank.json，OK"
           echo "== 肖像 =="
           N=$(find "$APP" -name "*.jpg" | wc -l | tr -d ' ')
           echo "包内 jpg 数量：$N"

@@ -340,6 +340,8 @@ struct SearchHit: Identifiable {
     let stars: Int
     let titleHit: Bool
     let snippet: String
+    /// autoFreq 知识点键：教基为卡 webKey，体育为卡 id；空 = 不挂自动高频徽标。
+    var autoFreqKey: String = ""
 }
 
 /// 按标题合并后的搜索结果组（浏览器 navSearchCards 同款：

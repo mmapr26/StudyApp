@@ -411,6 +411,9 @@ struct BeisongView: View {
                             .appFont(12, .bold)
                             .foregroundColor(.red)
                     }
+                    AutoFreqChapterBadge(chapterId: chapter.id,
+                                         accessibilityId: "autofreq.chapter.\(chapter.id)",
+                                         jumpTitle: chapter.title)
                 }
                 Text("\(chapter.cards.count) 条 · ★★★ \(chapter.star3Count) 条")
                     .appFont(12, .medium)
@@ -431,6 +434,7 @@ struct BeisongView: View {
         return Group {
             if groups.isEmpty {
                 Text("没有找到相关卡片")
+                    .appFont(15, .medium)
                     .foregroundColor(AppTheme.secondaryText)
             } else {
                 ForEach(groups) { group in
@@ -474,7 +478,8 @@ struct BeisongView: View {
                     snippet = String(card.body[start..<end])
                 }
                 hits.append(SearchHit(cardId: card.id, locationId: ch.id, title: card.title, subtitle: ch.title,
-                                      stars: card.level, titleHit: titleHit, snippet: snippet))
+                                      stars: card.level, titleHit: titleHit, snippet: snippet,
+                                      autoFreqKey: card.webKey))
             }
         }
         hits.sort {
@@ -626,6 +631,9 @@ struct BeisongChapterCardsView: View {
                                             VStack(alignment: .leading, spacing: 4) {
                                                 HStack(spacing: 6) {
                                                     StarBadge(stars: card.level)
+                                                    AutoFreqKnowledgeBadge(knowledgeId: card.webKey,
+                                                                           accessibilityId: "autofreq.knowledge.\(card.id)",
+                                                                           jumpTitle: card.title)
                                                     Text(card.title)
                                                         .appFont(15, .semibold)
                                                     if overrides.hasAnnotation(card.id) {
@@ -640,7 +648,7 @@ struct BeisongChapterCardsView: View {
                                                     .foregroundColor(AppTheme.secondaryText)
                                                     .lineLimit(2)
                                                 Text(card.exam)
-                                                    .appFont(11, .medium)
+                                                    .appFont(12, .medium)
                                                     .foregroundColor(AppTheme.secondaryText)
                                             }
                                         }
@@ -758,6 +766,9 @@ struct BeisongCardCell: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     StarBadge(stars: card.level)
+                    AutoFreqKnowledgeBadge(knowledgeId: card.webKey,
+                                           accessibilityId: "autofreq.knowledge.\(card.id)",
+                                           jumpTitle: card.title)
                     Text(card.title)
                         .appFont(15, .semibold)
                         .lineLimit(2)
@@ -777,7 +788,7 @@ struct BeisongCardCell: View {
                     .foregroundColor(AppTheme.secondaryText)
                     .lineLimit(display.density == .compact ? 1 : 2)
                 Text(card.exam)
-                    .appFont(11, .medium)
+                    .appFont(12, .medium)
                     .foregroundColor(AppTheme.secondaryText)
             }
             .padding(display.density == .compact ? 10 : 14)
@@ -815,6 +826,7 @@ struct MindmapOutlineView: View {
                 }
             } else {
                 Text("本章没有导图")
+                    .appFont(15, .medium)
                     .foregroundColor(AppTheme.secondaryText)
             }
         }
@@ -891,12 +903,12 @@ struct OutlineNodeView: View {
         HStack(spacing: 6) {
             if let level = node.level, !level.isEmpty {
                 Text(level)
-                    .appFont(11, .bold)
+                    .appFont(12, .bold)
                     .foregroundColor(.red)
             }
             Text(node.title)
                 .appFont(node.kind == "item" ? 15 : 14,
-                         node.kind == "item" ? .semibold : (node.kind == "group" ? .bold : .regular))
+                         node.kind == "item" ? .semibold : (node.kind == "group" ? .bold : .medium))
                 .foregroundColor(node.kind == "item" ? .primary : AppTheme.secondaryText)
         }
     }

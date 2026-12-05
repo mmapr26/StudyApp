@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>刷题 · 私有题库</title>
+<!--
+  网页刷题页（离线交付第8项，尚未部署）。
+  商业题库不进本文件：登录本人账号后从 Firestore 私有集合 quizPrivate
+  拉取分片，存入本机 IndexedDB，之后离线可刷；也可本地导入 quiz-bank.json。
+  前置：quizPrivate 规则须先合并为仅本人账号可读并通过规则测试，
+  未完成前不要把题库灌入 Firestore，也不要部署本页对外宣称可用。
+-->
+<style>
+:root{color-scheme:light dark;--bg:#f6f6f4;--card:#fff;--text:#1c1c1e;--muted:#565d66;--line:#e2e2de;--accent:#b3541e;--ok:#1a7f37;--bad:#c0392b}
+@media(prefers-color-scheme:dark){:root{--bg:#161617;--card:#222224;--text:#f2f2f0;--muted:#aab2bd;--line:#38383a;--accent:#e08a4c}}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);font-size:16px;line-height:1.6;font-weight:500;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}button,input,select,textarea{font-family:inherit;font-weight:500}
+main{max-width:760px;margin:0 auto;padding:20px 16px 64px}
+h1{font-size:22px;margin:8px 0 4px}.sub{color:var(--muted);font-size:14px;margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0}
+label{display:block;font-size:14px;color:var(--muted);margin:10px 0 4px}
+input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font-size:16px}
+button{padding:11px 18px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);font-size:16px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.row button{flex:1}
+.err{color:var(--bad);font-size:14px;min-height:1.4em}.note{color:var(--muted);font-size:14px}
+.opt{display:block;width:100%;text-align:left;margin:8px 0;padding:13px 14px;border-radius:12px}
+.opt.sel{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.opt.right{border-color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok)}
+.opt.wrong{border-color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad)}
+.stem{font-size:17px;font-weight:600;white-space:pre-wrap}
+.meta{color:var(--muted);font-size:13px}
+.explain{border-top:1px solid var(--line);margin-top:14px;padding-top:12px;white-space:pre-wrap}
+.progress{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:10px 0}
+.progress i{display:block;height:100%;background:var(--accent);width:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>刷题</h1>
+<p class="sub" id="status">私有题库 · 登录同步一次后存本机，离线可刷</p>
+
+<section class="card" id="gate">
+  <div id="loginBox">
+    <label for="email">邮箱</label>
+    <input id="email" type="email" autocomplete="username" placeholder="本人账号邮箱">
+    <label for="pw">密码</label>
+    <input id="pw" type="password" autocomplete="current-password">
+    <p class="err" id="loginErr"></p>
+    <div class="row"><button class="primary" id="loginBtn">登录并同步题库</button></div>
+  </div>
+  <div id="cacheBox" hidden>
+    <p class="note" id="cacheInfo"></p>
+    <div class="row">
+      <button class="primary" id="offlineBtn">离线继续刷题</button>
+      <button id="resyncBtn">重新登录同步</button>
+    </div>
+  </div>
+  <div class="row">
+    <button id="importBtn">本地导入 quiz-bank.json</button>
+    <input id="importFile" type="file" accept="application/json,.json" hidden>
+  </div>
+  <p class="note">导入文件只存本机浏览器，不上传。题库数据不包含在本页面代码里。</p>
+</section>
+
+<section class="card" id="picker" hidden>
+  <label for="subject">科目</label>
+  <select id="subject"><option value="beisong">教基</option><option value="tiyu">学科体育</option></select>
+  <label for="chapter">章节</label>
+  <select id="chapter"></select>
+  <label for="filter">范围</label>
+  <select id="filter"><option value="all">全部</option><option value="wrong">错题</option><option value="unanswered">未答</option></select>
+  <div class="row">
+    <button class="primary" id="startBtn">开始刷题</button>
+    <button id="clearBtn">清除本机题库</button>
+    <button id="logoutBtn">退出登录</button>
+  </div>
+  <p class="note" id="bankInfo"></p>
+</section>
+
+<section class="card" id="quiz" hidden>
+  <p class="meta" id="qMeta"></p>
+  <div class="progress"><i id="bar"></i></div>
+  <p class="stem" id="qStem"></p>
+  <div id="qOpts"></div>
+  <p class="err" id="qErr"></p>
+  <div class="explain" id="qExplain" hidden></div>
+  <div class="row">
+    <button id="prevBtn">上一题</button>
+    <button class="primary" id="submitBtn">提交</button>
+    <button id="nextBtn">下一题</button>
+  </div>
+  <div class="row"><button id="backBtn">返回章节选择</button></div>
+</section>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+"use strict";
+// Firebase 客户端配置与教基/体育编辑页公开配置一致（apiKey 是客户端标识，
+// 安全靠 Firestore 规则 + Auth）；部署前由现有页面同源配置注入。
+const FIREBASE_CFG = {"apiKey":"AIzaSyCgv3UHIN-XeWx19i-ut1WMFlFt0ZbYeNY","appId":"1:1083463301627:web:b995108a2eccb1efef735e","authDomain":"mmapr26-site.firebaseapp.com","messagingSenderId":"1083463301627","projectId":"mmapr26-site","storageBucket":"mmapr26-site.firebasestorage.app"};
+const OWNER_EMAIL = "mmmapr26@gmail.com";
+const DB_NAME = "study-quiz", STORE = "bank", BANK_KEY = "active-bank";
+const RECORDS_KEY = "study-quiz-records-v1";
+let auth = null, fdb = null, bank = null, queue = [], idx = 0, selected = new Set(), revealed = false;
+const $ = id => document.getElementById(id);
+
+// ---------- IndexedDB 本地永久缓存 ----------
+function idb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function cacheSave(env) {
+  const db = await idb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).put(env, BANK_KEY);
+    tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
+  });
+}
+async function cacheLoad() {
+  const db = await idb();
+  return new Promise((res, rej) => {
+    const rq = db.transaction(STORE).objectStore(STORE).get(BANK_KEY);
+    rq.onsuccess = () => res(rq.result || null);
+    rq.onerror = () => rej(rq.error);
+  });
+}
+async function cacheClear() {
+  const db = await idb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).delete(BANK_KEY);
+    tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
+  });
+}
+
+// ---------- 校验（与 App 校验器同口径的最小集） ----------
+function validateBank(env) {
+  if (!env || !Array.isArray(env.questions) || !env.questions.length) return "题库为空或格式不对";
+  if ((env.schemaVersion ?? 1) !== 1) return "schemaVersion 不受支持";
+  const seen = new Set();
+  for (const q of env.questions) {
+    if (!q.id || seen.has(q.id)) return "题目 id 缺失或重复";
+    seen.add(q.id);
+    if (!q.stem || !Array.isArray(q.options) || q.options.length < 2) return "题目字段不完整：" + q.id;
+    const keys = new Set(q.options.map(o => String(o.key).toUpperCase()));
+    if (!Array.isArray(q.answer) || !q.answer.length || !q.answer.every(a => keys.has(String(a).toUpperCase())))
+      return "答案与选项对不上：" + q.id;
+  }
+  return null;
+}
+
+// ---------- 私有通道同步 ----------
+async function syncPrivate() {
+  const metaSnap = await fdb.collection("quizPrivate").doc("meta").get();
+  if (!metaSnap.exists) throw new Error("私有题库还没有灌入（quizPrivate/meta 不存在）");
+  const meta = metaSnap.data();
+  const chunkIds = meta.chunkIds || [], mappingChunkIds = meta.mappingChunkIds || [];
+  if (!chunkIds.length) throw new Error("私有题库清单里没有分片");
+  let questions = [], mappings = [];
+  for (const cid of chunkIds) {
+    const snap = await fdb.collection("quizPrivate").doc(cid).get();
+    if (!snap.exists) throw new Error("分片缺失：" + cid);
+    const d = snap.data();
+    if (d.schemaVersion !== meta.schemaVersion || d.revision !== meta.revision)
+      throw new Error("分片版本对不上：" + cid);
+    questions = questions.concat(JSON.parse(d.payloadJson));
+  }
+  for (const cid of mappingChunkIds) {
+    const snap = await fdb.collection("quizPrivate").doc(cid).get();
+    if (snap.exists) mappings = mappings.concat(JSON.parse(snap.data().payloadJson));
+  }
+  if (meta.totalQuestions && questions.length !== meta.totalQuestions)
+    throw new Error("总题量对不上（清单 " + meta.totalQuestions + "，实际 " + questions.length + "）");
+  const env = {schemaVersion: meta.schemaVersion, revision: meta.revision,
+    sourceKind: "private", sourceLabel: "私有题库",
+    savedAt: new Date().toISOString(), questions, mappings,
+    chunkIndex: meta.chunkIndex || {}};
+  const err = validateBank(env);
+  if (err) throw new Error("校验未通过：" + err);
+  await cacheSave(env);
+  return env;
+}
+
+// ---------- 界面 ----------
+function showBank(env, how) {
+  bank = env;
+  $("gate").hidden = true; $("picker").hidden = false; $("quiz").hidden = true;
+  $("status").textContent = "题库已就绪（" + how + "）· 离线可刷";
+  $("bankInfo").textContent = "共 " + env.questions.length + " 题 · revision " + (env.revision ?? "?") +
+    " · 来源 " + (env.sourceLabel || env.sourceKind || "");
+  fillChapters();
+}
+function fillChapters() {
+  const subj = $("subject").value, map = new Map();
+  for (const q of bank.questions) {
+    if (q.subject !== subj) continue;
+    const key = q.chapterId + "||" + (q.subchapterId || "");
+    if (!map.has(key)) map.set(key, {key, title: q.chapterTitle || q.chapterId,
+      sub: q.subchapterTitle || q.subchapterId || "", n: 0});
+    map.get(key).n++;
+  }
+  $("chapter").innerHTML = [...map.values()]
+    .map(c => `<option value="${c.key.replace(/"/g, "&quot;")}">${c.title}${c.sub ? " · " + c.sub : ""}（${c.n} 题）</option>`).join("");
+}
+function records() { try { return JSON.parse(localStorage.getItem(RECORDS_KEY) || "{}"); } catch { return {}; } }
+function saveRecord(q, ok) {
+  const r = records(), rec = r[q.id] || {attempts: 0, wrong: 0};
+  rec.attempts++; if (!ok) rec.wrong++; rec.lastCorrect = ok;
+  r[q.id] = rec; localStorage.setItem(RECORDS_KEY, JSON.stringify(r));
+}
+function startQuiz() {
+  const subj = $("subject").value, [ch, sub] = $("chapter").value.split("||");
+  const filter = $("filter").value, r = records();
+  queue = bank.questions.filter(q => q.subject === subj && q.chapterId === ch &&
+    (q.subchapterId || "") === sub)
+    .sort((a, b) => (a.order - b.order) || a.id.localeCompare(b.id))
+    .filter(q => filter === "all" || (filter === "wrong"
+      ? (r[q.id] && r[q.id].wrong > 0 && !r[q.id].lastCorrect)
+      : !(r[q.id] && r[q.id].attempts > 0)));
+  if (!queue.length) { alert("这个范围没有题目"); return; }
+  idx = 0; $("picker").hidden = true; $("quiz").hidden = false; renderQ();
+}
+function renderQ() {
+  const q = queue[idx]; selected = new Set(); revealed = false;
+  $("qMeta").textContent = `第 ${idx + 1} / ${queue.length} 题 · ${{single:"单选",multiple:"多选",judgement:"判断"}[q.type] || q.type}` +
+    (q.source ? " · " + q.source : "");
+  $("bar").style.width = ((idx + 1) / queue.length * 100) + "%";
+  $("qStem").textContent = (q.material ? q.material + "\n\n" : "") + q.stem;
+  $("qExplain").hidden = true; $("qErr").textContent = "";
+  $("submitBtn").textContent = "提交"; $("submitBtn").disabled = false;
+  $("prevBtn").disabled = idx === 0; $("nextBtn").disabled = idx === queue.length - 1;
+  $("qOpts").innerHTML = "";
+  for (const o of q.options) {
+    const b = document.createElement("button");
+    b.className = "opt"; b.textContent = o.key + ". " + (o.text || "");
+    b.onclick = () => {
+      if (revealed) return;
+      if (q.type === "multiple") { selected.has(o.key) ? selected.delete(o.key) : selected.add(o.key); }
+      else selected = new Set([o.key]);
+      [...$("qOpts").children].forEach((el, i) =>
+        el.classList.toggle("sel", selected.has(q.options[i].key)));
+    };
+    $("qOpts").appendChild(b);
+  }
+}
+function submitQ() {
+  const q = queue[idx];
+  if (!selected.size) { $("qErr").textContent = "先选一个选项"; return; }
+  revealed = true;
+  const right = new Set(q.answer.map(a => String(a).toUpperCase()));
+  const ok = selected.size === right.size && [...selected].every(k => right.has(k));
+  saveRecord(q, ok);
+  [...$("qOpts").children].forEach((el, i) => {
+    const k = q.options[i].key;
+    if (right.has(k)) el.classList.add("right");
+    else if (selected.has(k)) el.classList.add("wrong");
+  });
+  $("qExplain").hidden = false;
+  $("qExplain").textContent = (ok ? "答对了。\n" : "答错了，正确答案：" + [...right].join("、") + "\n") +
+    (q.explanation ? "解析：" + q.explanation : "暂无解析");
+  $("submitBtn").disabled = true;
+}
+
+// ---------- 事件 ----------
+$("subject").onchange = fillChapters;
+$("startBtn").onclick = startQuiz;
+$("submitBtn").onclick = submitQ;
+$("prevBtn").onclick = () => { if (idx > 0) { idx--; renderQ(); } };
+$("nextBtn").onclick = () => { if (idx < queue.length - 1) { idx++; renderQ(); } };
+$("backBtn").onclick = () => { $("quiz").hidden = true; $("picker").hidden = false; };
+$("clearBtn").onclick = async () => {
+  if (!confirm("清除本机缓存的题库？之后需重新登录同步或导入。")) return;
+  await cacheClear(); location.reload();
+};
+$("logoutBtn").onclick = async () => { if (auth) await auth.signOut(); location.reload(); };
+$("importBtn").onclick = () => $("importFile").click();
+$("importFile").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const env = JSON.parse(await f.text());
+    const norm = Array.isArray(env) ? {schemaVersion: 1, revision: 1, questions: env, mappings: []} : env;
+    const err = validateBank(norm);
+    if (err) throw new Error(err);
+    norm.sourceKind = "imported"; norm.sourceLabel = "本地导入题库";
+    await cacheSave(norm); showBank(norm, "本地导入，已存本机");
+  } catch (err) { $("loginErr").textContent = "导入失败：" + err.message; }
+};
+$("loginBtn").onclick = async () => {
+  const email = $("email").value.trim(), pw = $("pw").value;
+  $("loginErr").textContent = "";
+  if (!auth) { $("loginErr").textContent = "云端未配置（Firebase 配置未注入）"; return; }
+  if (email !== OWNER_EMAIL) { $("loginErr").textContent = "只允许本人账号同步私有题库"; return; }
+  $("loginBtn").disabled = true; $("loginBtn").textContent = "登录同步中…";
+  try {
+    await auth.signInWithEmailAndPassword(email, pw);
+    const env = await syncPrivate();
+    showBank(env, "已同步并存本机");
+  } catch (err) {
+    $("loginErr").textContent = "同步失败：" + (err.code === "permission-denied"
+      ? "quizPrivate 规则尚未合并为仅本人可读，或题库未灌入" : (err.message || err.code || err));
+  } finally { $("loginBtn").disabled = false; $("loginBtn").textContent = "登录并同步题库"; }
+};
+$("offlineBtn").onclick = async () => {
+  const env = await cacheLoad();
+  if (env && !validateBank(env)) showBank(env, "本机缓存，离线");
+};
+$("resyncBtn").onclick = () => { $("cacheBox").hidden = true; $("loginBox").hidden = false; };
+
+// ---------- 启动：先看本机缓存（离线优先），无缓存才要求登录 ----------
+(async () => {
+  try {
+    if (window.firebase && FIREBASE_CFG.apiKey && !FIREBASE_CFG.apiKey.startsWith("__")) {
+      firebase.initializeApp(FIREBASE_CFG);
+      auth = firebase.auth(); fdb = firebase.firestore();
+    }
+  } catch (e) { auth = null; fdb = null; }
+  try {
+    const env = await cacheLoad();
+    if (env && !validateBank(env)) {
+      $("loginBox").hidden = true; $("cacheBox").hidden = false;
+      $("cacheInfo").textContent = "本机已缓存题库：共 " + env.questions.length +
+        " 题 · revision " + (env.revision ?? "?") + "，可离线刷；同步更新需重新登录。";
+    }
+  } catch (e) { /* IndexedDB 不可用时走登录/导入 */ }
+})();
+</script>
+</body>
+</html>

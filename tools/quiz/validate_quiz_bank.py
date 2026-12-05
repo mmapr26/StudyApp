@@ -2,8 +2,13 @@
 """Validate a StudyApp quiz bank and optionally split it into Firestore chunks.
 
 Input is either:
-  {"schemaVersion": 1, "revision": 1, "questions": [...]}
+  {"schemaVersion": 1, "revision": 1, "questions": [...], "mappings": [...]}
 or a bare question array.
+
+The manifest carries chunkIndex (question id -> chunk id) so the app can
+download only the chunk containing an uncached question when jumping from
+a knowledge-point badge, plus mappingChunkIds for the question->knowledge
+mappings (autoFreq / badge jump), split by the same byte budget.
 
 The commercial question data itself must stay out of the public repository.
 Run this locally / in the private data pipeline, then upload the generated
@@ -30,16 +35,22 @@ TYPES = {
 MULTIPLE_TYPES = {"multiple", "multiple_choice", "multiple-choice", "多选", "多选题"}
 
 
-def load_bank(path: Path) -> tuple[int, int, list[dict[str, Any]]]:
+def load_bank(
+    path: Path,
+) -> tuple[int, int, list[dict[str, Any]], list[dict[str, Any]]]:
     data = json.loads(path.read_text(encoding="utf-8"))
     if isinstance(data, list):
-        return SUPPORTED_SCHEMA_VERSION, 1, data
+        return SUPPORTED_SCHEMA_VERSION, 1, data, []
     if not isinstance(data, dict) or not isinstance(data.get("questions"), list):
         raise ValueError("输入必须是题目数组，或含 questions 数组的对象")
+    mappings = data.get("mappings") or []
+    if not isinstance(mappings, list):
+        raise ValueError("mappings 必须是数组")
     return (
         int(data.get("schemaVersion", SUPPORTED_SCHEMA_VERSION)),
         int(data.get("revision", 1)),
         data["questions"],
+        mappings,
     )
 
 
@@ -135,27 +146,85 @@ def validate(schema_version: int, questions: list[dict[str, Any]]) -> list[str]:
     return errors
 
 
+def serialized_items(items: list[dict[str, Any]]) -> str:
+    return json.dumps(items, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+
+
 def serialized_questions(questions: list[dict[str, Any]]) -> str:
-    return json.dumps(questions, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    return serialized_items(questions)
 
 
-def split_chunks(questions: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
-    """Split by serialized UTF-8 bytes, not by question count."""
+def split_chunks(items: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    """Split by serialized UTF-8 bytes, not by item count."""
     chunks: list[list[dict[str, Any]]] = []
     current: list[dict[str, Any]] = []
-    for question in questions:
-        single = serialized_questions([question]).encode("utf-8")
+    for item in items:
+        single = serialized_items([item]).encode("utf-8")
         if len(single) > MAX_CHUNK_PAYLOAD_BYTES:
-            raise ValueError(f"{question.get('id')} 单题 payload 超过 {MAX_CHUNK_PAYLOAD_BYTES} 字节")
-        candidate = current + [question]
-        if current and len(serialized_questions(candidate).encode("utf-8")) > MAX_CHUNK_PAYLOAD_BYTES:
+            label = item.get("id") or item.get("questionId") or "?"
+            raise ValueError(f"{label} 单条 payload 超过 {MAX_CHUNK_PAYLOAD_BYTES} 字节")
+        candidate = current + [item]
+        if current and len(serialized_items(candidate).encode("utf-8")) > MAX_CHUNK_PAYLOAD_BYTES:
             chunks.append(current)
-            current = [question]
+            current = [item]
         else:
             current = candidate
     if current:
         chunks.append(current)
     return chunks
+
+
+def build_private_payloads(
+    schema_version: int,
+    revision: int,
+    questions: list[dict[str, Any]],
+    mappings: list[dict[str, Any]],
+) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+    """Build quizPrivate meta manifest + chunk docs (pure, testable).
+
+    manifest.chunkIndex maps every question id to its chunk so badge jump
+    can fetch only the containing chunk; mappings ride in their own
+    mapping-chunk docs listed in manifest.mappingChunkIds.
+    """
+    chunks = split_chunks(questions)
+    chunk_ids = [f"chunk-{index:04d}" for index in range(1, len(chunks) + 1)]
+    chunk_index: dict[str, str] = {}
+    docs: dict[str, dict[str, Any]] = {}
+    for chunk_id, chunk in zip(chunk_ids, chunks):
+        for question in chunk:
+            chunk_index[str(question["id"])] = chunk_id
+        payload = serialized_items(chunk)
+        docs[chunk_id] = {
+            "schemaVersion": schema_version,
+            "revision": revision,
+            "questionCount": len(chunk),
+            "byteCount": len(payload.encode("utf-8")),
+            "payloadJson": payload,
+        }
+    manifest: dict[str, Any] = {
+        "schemaVersion": schema_version,
+        "revision": revision,
+        "totalQuestions": len(questions),
+        "chunkIds": chunk_ids,
+        "chunkIndex": chunk_index,
+    }
+    if mappings:
+        mapping_chunks = split_chunks(mappings)
+        mapping_chunk_ids = [
+            f"mapping-chunk-{index:04d}"
+            for index in range(1, len(mapping_chunks) + 1)
+        ]
+        manifest["mappingChunkIds"] = mapping_chunk_ids
+        for chunk_id, chunk in zip(mapping_chunk_ids, mapping_chunks):
+            payload = serialized_items(chunk)
+            docs[chunk_id] = {
+                "schemaVersion": schema_version,
+                "revision": revision,
+                "questionCount": len(chunk),
+                "byteCount": len(payload.encode("utf-8")),
+                "payloadJson": payload,
+            }
+    return manifest, docs
 
 
 def main() -> int:
@@ -169,7 +238,7 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        schema_version, revision, questions = load_bank(args.input)
+        schema_version, revision, questions, mappings = load_bank(args.input)
     except Exception as exc:  # noqa: BLE001 - CLI should print a concise reason
         print(f"读取失败：{exc}", file=sys.stderr)
         return 2
@@ -183,37 +252,26 @@ def main() -> int:
             print(f"- 其余 {len(errors) - 50} 项已省略", file=sys.stderr)
         return 1
 
-    chunks = split_chunks(questions)
-    chunk_ids = [f"chunk-{index:04d}" for index in range(1, len(chunks) + 1)]
-    print(
-        f"校验通过：{len(questions)} 题，schemaVersion={schema_version}，"
-        f"revision={revision}，分片 {len(chunks)} 个（单片 ≤{MAX_CHUNK_PAYLOAD_BYTES} 字节）"
+    manifest, docs = build_private_payloads(
+        schema_version, revision, questions, mappings
     )
-    for chunk_id, chunk in zip(chunk_ids, chunks):
-        payload = serialized_questions(chunk)
-        print(f"- {chunk_id}: {len(chunk)} 题，payload {len(payload.encode('utf-8'))} 字节")
+    print(
+        f"校验通过：{len(questions)} 题、{len(mappings)} 条映射，"
+        f"schemaVersion={schema_version}，revision={revision}，"
+        f"题目分片 {len(manifest['chunkIds'])} 个、"
+        f"映射分片 {len(manifest.get('mappingChunkIds', []))} 个"
+        f"（单片 ≤{MAX_CHUNK_PAYLOAD_BYTES} 字节）"
+    )
+    for doc_id, doc in docs.items():
+        print(f"- {doc_id}: {doc['questionCount']} 条，payload {doc['byteCount']} 字节")
 
     if args.out_dir:
         args.out_dir.mkdir(parents=True, exist_ok=True)
-        manifest = {
-            "schemaVersion": schema_version,
-            "revision": revision,
-            "totalQuestions": len(questions),
-            "chunkIds": chunk_ids,
-        }
         (args.out_dir / "meta.json").write_text(
             json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
         )
-        for chunk_id, chunk in zip(chunk_ids, chunks):
-            payload = serialized_questions(chunk)
-            doc = {
-                "schemaVersion": schema_version,
-                "revision": revision,
-                "questionCount": len(chunk),
-                "byteCount": len(payload.encode("utf-8")),
-                "payloadJson": payload,
-            }
-            (args.out_dir / f"{chunk_id}.json").write_text(
+        for doc_id, doc in docs.items():
+            (args.out_dir / f"{doc_id}.json").write_text(
                 json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8"
             )
         print(f"已写出 manifest 与分片到 {args.out_dir}（私有数据，不要提交公开仓库）")

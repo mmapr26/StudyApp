@@ -9,7 +9,7 @@ struct StarBadge: View {
     var body: some View {
         if stars > 0 {
             Text(String(repeating: "★", count: min(3, max(1, stars))))
-                .appFont(11, .bold)
+                .appFont(12, .bold)
                 .foregroundColor(stars >= 3 ? .white : (stars == 2 ? .white : AppTheme.star1Text))
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
@@ -179,6 +179,9 @@ struct SearchHitGroupRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         StarBadge(stars: group.best.stars)
+                        AutoFreqKnowledgeBadge(knowledgeId: group.best.autoFreqKey,
+                                               accessibilityId: "autofreq.knowledge.\(group.best.cardId)",
+                                               jumpTitle: group.best.title)
                         Text(group.best.title)
                             .appFont(15, .semibold)
                     }

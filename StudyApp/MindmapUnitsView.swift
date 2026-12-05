@@ -222,7 +222,7 @@ struct MindmapTreeNodeRow: View {
                         expanded.toggle()
                     } label: {
                         Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                            .font(.system(size: 11, weight: .semibold))
+                            .appFont(12, .semibold)
                             .foregroundColor(AppTheme.secondaryText)
                             .frame(width: 16, height: 20)
                     }
@@ -236,7 +236,7 @@ struct MindmapTreeNodeRow: View {
                         HStack(spacing: 4) {
                             ForEach(Array(refs.enumerated()), id: \.offset) { _, ref in
                                 Text(ref)
-                                    .appFont(11, .medium)
+                                    .appFont(12, .medium)
                                     .foregroundColor(.orange)
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 1)

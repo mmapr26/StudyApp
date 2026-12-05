@@ -283,6 +283,7 @@ struct ChapterTreeEditorView: View {
                 }
             } else {
                 Text("这一章还没有导图树")
+                    .appFont(15, .medium)
                     .foregroundColor(AppTheme.secondaryText)
             }
         }

@@ -216,6 +216,40 @@ stemImageURL = try c.decodeIfPresent(String.self, forKey: .stemImageURL)
 }
 }
 
+/// 题目→知识点映射（数据侧全量映射产出，随私有题库一起进 App）。
+/// knowledgeId：教基为卡片 webKey，体育为卡 id；role 为 primary / secondary，
+/// autoFreq 聚合只算 primary 且 uncertain 为 false 的（见 AutoFreq.swift）。
+/// 映射只含 ID 与角色，不含题目原文；仍只走私有通道，不进公开仓库。
+struct QuizMapping: Codable, Hashable {
+let questionId: String
+let knowledgeId: String
+let role: String
+let uncertain: Bool
+let reason: String?
+
+init(questionId: String, knowledgeId: String, role: String,
+uncertain: Bool = false, reason: String? = nil) {
+self.questionId = questionId
+self.knowledgeId = knowledgeId
+self.role = role
+self.uncertain = uncertain
+self.reason = reason
+}
+
+private enum CodingKeys: String, CodingKey {
+case questionId, knowledgeId, role, uncertain, reason
+}
+
+init(from decoder: Decoder) throws {
+let c = try decoder.container(keyedBy: CodingKeys.self)
+questionId = try c.decode(String.self, forKey: .questionId)
+knowledgeId = try c.decode(String.self, forKey: .knowledgeId)
+role = try c.decode(String.self, forKey: .role)
+uncertain = try c.decodeIfPresent(Bool.self, forKey: .uncertain) ?? false
+reason = try c.decodeIfPresent(String.self, forKey: .reason)
+}
+}
+
 struct QuizBankEnvelope: Codable {
 var schemaVersion: Int
 var revision: Int
@@ -223,12 +257,48 @@ var sourceKind: String
 var sourceLabel: String
 var savedAt: Date
 var questions: [QuizQuestion]
+/// 题目→知识点映射；旧缓存 / 样例题没有此键，按空处理。
+/// Firestore 私有同步经 meta.mappingChunkIds 下发映射分片后填入。
+var mappings: [QuizMapping]
+/// 题目 id → 所在分片 id（quizPrivate/meta.chunkIndex），
+/// 跳转未缓存题时据此只下载所在分片；没有索引时按分片顺序扫描。
+var chunkIndex: [String: String]
+
+init(schemaVersion: Int, revision: Int, sourceKind: String, sourceLabel: String,
+savedAt: Date, questions: [QuizQuestion], mappings: [QuizMapping] = [],
+chunkIndex: [String: String] = [:]) {
+self.schemaVersion = schemaVersion
+self.revision = revision
+self.sourceKind = sourceKind
+self.sourceLabel = sourceLabel
+self.savedAt = savedAt
+self.questions = questions
+self.mappings = mappings
+self.chunkIndex = chunkIndex
+}
+
+private enum CodingKeys: String, CodingKey {
+case schemaVersion, revision, sourceKind, sourceLabel, savedAt, questions, mappings, chunkIndex
+}
+
+init(from decoder: Decoder) throws {
+let c = try decoder.container(keyedBy: CodingKeys.self)
+schemaVersion = try c.decode(Int.self, forKey: .schemaVersion)
+revision = try c.decode(Int.self, forKey: .revision)
+sourceKind = try c.decode(String.self, forKey: .sourceKind)
+sourceLabel = try c.decode(String.self, forKey: .sourceLabel)
+savedAt = try c.decode(Date.self, forKey: .savedAt)
+questions = try c.decode([QuizQuestion].self, forKey: .questions)
+mappings = try c.decodeIfPresent([QuizMapping].self, forKey: .mappings) ?? []
+chunkIndex = try c.decodeIfPresent([String: String].self, forKey: .chunkIndex) ?? [:]
+}
 }
 
 struct QuizImportEnvelope: Decodable {
 let schemaVersion: Int?
 let revision: Int?
 let questions: [QuizQuestion]
+let mappings: [QuizMapping]?
 }
 
 // MARK: - 校验器（导入 / 私有同步 / 样例共用）
@@ -443,6 +513,8 @@ static let shared = QuizStore()
 @Published private(set) var records: [String: QuizAttemptRecord] = [:]
 @Published private(set) var session: QuizSessionState?
 @Published private(set) var isSyncing = false
+/// 跳转按需下载分片中（QuizJumpView 加载态文案用）。
+@Published private(set) var isFetchingChunk = false
 @Published var message: String?
 
 let auth = FirebaseAuthStore.shared
@@ -491,6 +563,12 @@ let loaded = try? decoder.decode(QuizBankEnvelope.self, from: data),
 QuizBankValidator.validate(schemaVersion: loaded.schemaVersion, questions: loaded.questions).isEmpty {
 bank = loaded
 }
+// UI 测试跳转种子：合成自写题覆盖本机题库，保证结果确定、不落盘。
+if ProcessInfo.processInfo.arguments.contains(QuizJumpSeedArgs.cached) {
+bank = QuizJumpSeed.envelope(questions: QuizJumpSeed.cachedQuestions)
+} else if ProcessInfo.processInfo.arguments.contains(QuizJumpSeedArgs.download) {
+bank = QuizJumpSeed.envelope(questions: QuizJumpSeed.downloadQuestions)
+}
 if let data = try? Data(contentsOf: recordsURL),
 let loaded = try? decoder.decode([String: QuizAttemptRecord].self, from: data) {
 records = loaded
@@ -498,6 +576,12 @@ records = loaded
 if let data = try? Data(contentsOf: sessionURL),
 let loaded = try? decoder.decode(QuizSessionState.self, from: data) {
 session = loaded
+}
+// 跳转种子模式：会话与记录也清内存，保证刷题页从首题开始、结果确定
+// （只清内存不落盘，种子参数只在 UI 测试出现）。
+if QuizJumpSeedArgs.isActive {
+records = [:]
+session = nil
 }
 }
 
@@ -687,14 +771,18 @@ do {
 let questions: [QuizQuestion]
 let schemaVersion: Int
 let revision: Int
+let mappings: [QuizMapping]
 if let envelope = try? decoder.decode(QuizImportEnvelope.self, from: data) {
 questions = envelope.questions
 schemaVersion = envelope.schemaVersion ?? QuizBankValidator.supportedSchemaVersion
 revision = envelope.revision ?? 1
+// mappings 随题库一起保留（autoFreq 本机聚合用）；没带的按空处理。
+mappings = envelope.mappings ?? []
 } else {
 questions = try decoder.decode([QuizQuestion].self, from: data)
 schemaVersion = QuizBankValidator.supportedSchemaVersion
 revision = 1
+mappings = []
 }
 let errors = QuizBankValidator.validate(schemaVersion: schemaVersion, questions: questions)
 guard errors.isEmpty else {
@@ -707,7 +795,8 @@ revision: revision,
 sourceKind: "imported",
 sourceLabel: "本地导入题库",
 savedAt: Date(),
-questions: questions
+questions: questions,
+mappings: mappings
 )
 try saveActiveBank(imported)
 bank = imported
@@ -730,8 +819,10 @@ message = "已切回自写样例题。"
 // MARK: Firestore 私有同步
 
 /// 私有集合结构：
-/// - quizPrivate/meta：{schemaVersion, revision, totalQuestions, chunkIds[], updatedAt}
+/// - quizPrivate/meta：{schemaVersion, revision, totalQuestions, chunkIds[],
+///   chunkIndex{questionId: chunkId}?, mappingChunkIds[]?, updatedAt}
 /// - quizPrivate/{chunkId}：{schemaVersion, revision, questionCount, byteCount, payloadJson}
+/// - quizPrivate/{mappingChunkId}：同上，payloadJson 是 QuizMapping 数组
 /// payloadJson 是 QuizQuestion 数组的 JSON 字符串，按序列化字节拆片（≤700KB）。
 /// 图片不进 Firestore，只存 URL。规则必须只允许本人账号读取，并与现有
 /// beisong/tiyu 规则合并测试，不能覆盖现有规则。
@@ -759,6 +850,11 @@ guard !chunkIds.isEmpty, chunkIds.count == chunkValues.count else {
 message = "私有题库清单里没有有效分片。"
 return
 }
+// 可选：题目→分片索引（跳转按需下载用）与映射分片清单（autoFreq/跳转用）。
+let chunkIndex = (meta.fields["chunkIndex"]?.mapValue ?? [:])
+.compactMapValues(\.stringValue)
+let mappingChunkIds = (meta.fields["mappingChunkIds"]?.arrayValue ?? [])
+.compactMap(\.stringValue)
 
 var allQuestions: [QuizQuestion] = []
 for chunkId in chunkIds {
@@ -792,13 +888,32 @@ guard errors.isEmpty else {
 message = "私有题库校验未通过：\n" + errors.prefix(8).joined(separator: "\n")
 return
 }
+var allMappings: [QuizMapping] = []
+for mappingChunkId in mappingChunkIds {
+let chunk = try await FirestoreClient.shared.getDocument(
+collection: "quizPrivate", docId: mappingChunkId, idToken: token)
+guard chunk.fields["schemaVersion"]?.intValue == schemaVersion,
+chunk.fields["revision"]?.intValue == revision,
+let payload = chunk.fields["payloadJson"]?.stringValue else {
+message = "私有题库映射分片 \(mappingChunkId) 格式不对，暂未同步。"
+return
+}
+let chunkErrors = QuizBankValidator.validateChunkPayload(payload)
+guard chunkErrors.isEmpty else {
+message = chunkErrors.joined(separator: "\n")
+return
+}
+allMappings += try decoder.decode([QuizMapping].self, from: Data(payload.utf8))
+}
 let synced = QuizBankEnvelope(
 schemaVersion: schemaVersion,
 revision: revision,
 sourceKind: "private",
 sourceLabel: "私有题库",
 savedAt: Date(),
-questions: allQuestions
+questions: allQuestions,
+mappings: allMappings,
+chunkIndex: chunkIndex
 )
 try saveActiveBank(synced)
 bank = synced
@@ -820,6 +935,132 @@ message = error.userMessage
 message = "私有题库同步失败，请检查网络后重试。"
 }
 }
+
+
+// MARK: 跳转按需取题（缓存直达 / 未缓存下载所在分片）
+
+/// 按 id 取题，返回顺序与 ids 一致。全部在本机缓存时直接返回；
+/// 有未缓存题时经 quizPrivate 私有通道下载所在分片：
+/// meta.chunkIndex 有索引只下命中的分片，没有索引按 chunkIds 顺序
+/// 扫描、找到即停。下载到的题目合并进本机题库并落盘（离线优先，
+/// 下次直达）；已有题目不覆盖，mappings 不动。任何失败都抛错给
+/// 跳转页显式提示 + 重试，不静默失败。
+func ensureQuestions(ids: [String]) async throws -> [QuizQuestion] {
+let uniqueIds = Array(Set(ids))
+var byId = Dictionary(uniqueKeysWithValues: bank.questions.map { ($0.id, $0) })
+var missing = uniqueIds.filter { byId[$0] == nil }
+if missing.isEmpty {
+return ids.compactMap { byId[$0] }
+}
+// UI 测试下载种子：首次模拟分片下载失败、重试成功（合成题，不联网不落盘）。
+if ProcessInfo.processInfo.arguments.contains(QuizJumpSeedArgs.download),
+missing.contains(QuizJumpSeed.downloadedQuestion.id) {
+isFetchingChunk = true
+defer { isFetchingChunk = false }
+seedDownloadAttempts += 1
+if seedDownloadAttempts == 1 {
+try? await Task.sleep(nanoseconds: 2_500_000_000)
+throw QuizJumpFetchError.message("模拟分片下载失败（UI 测试种子），请重试。")
+}
+try? await Task.sleep(nanoseconds: 800_000_000)
+mergeDownloaded([QuizJumpSeed.downloadedQuestion], revision: nil, chunkIndex: nil)
+byId[QuizJumpSeed.downloadedQuestion.id] = QuizJumpSeed.downloadedQuestion
+return ids.compactMap { byId[$0] }
+}
+guard auth.isSignedIn else {
+throw QuizJumpFetchError.needsLogin
+}
+isFetchingChunk = true
+defer { isFetchingChunk = false }
+do {
+let token = try await auth.validIdToken()
+let meta = try await FirestoreClient.shared.getDocument(
+collection: "quizPrivate", docId: "meta", idToken: token)
+guard let schemaVersion = meta.fields["schemaVersion"]?.intValue,
+let revision = meta.fields["revision"]?.intValue,
+let chunkValues = meta.fields["chunkIds"]?.arrayValue else {
+throw QuizJumpFetchError.message("私有题库清单格式不对，题目暂时下不了，请稍后重试。")
+}
+let chunkIds = chunkValues.compactMap(\.stringValue)
+guard !chunkIds.isEmpty, chunkIds.count == chunkValues.count else {
+throw QuizJumpFetchError.message("私有题库清单里没有有效分片，题目暂时下不了。")
+}
+let chunkIndex = (meta.fields["chunkIndex"]?.mapValue ?? [:])
+.compactMapValues(\.stringValue)
+// 有索引：只下缺题所在分片（按清单顺序）；无索引：顺序扫描找到即停。
+let indexedChunkIds = chunkIds.filter { chunkId in
+missing.contains { chunkIndex[$0] == chunkId }
+}
+let candidateChunkIds = indexedChunkIds.isEmpty && chunkIndex.isEmpty
+? chunkIds : indexedChunkIds
+for chunkId in candidateChunkIds where !missing.isEmpty {
+let chunk = try await FirestoreClient.shared.getDocument(
+collection: "quizPrivate", docId: chunkId, idToken: token)
+guard chunk.fields["schemaVersion"]?.intValue == schemaVersion,
+chunk.fields["revision"]?.intValue == revision,
+let payload = chunk.fields["payloadJson"]?.stringValue else {
+throw QuizJumpFetchError.message("私有题库分片 \(chunkId) 格式不对，题目暂时下不了，请稍后重试。")
+}
+let chunkErrors = QuizBankValidator.validateChunkPayload(payload)
+guard chunkErrors.isEmpty else {
+throw QuizJumpFetchError.message(chunkErrors.joined(separator: "\n"))
+}
+let decoded = try decoder.decode([QuizQuestion].self, from: Data(payload.utf8))
+let fresh = decoded.filter { byId[$0.id] == nil }
+if !fresh.isEmpty {
+mergeDownloaded(fresh, revision: revision, chunkIndex: chunkIndex)
+for question in fresh { byId[question.id] = question }
+missing = uniqueIds.filter { byId[$0] == nil }
+}
+}
+guard missing.isEmpty else {
+throw QuizJumpFetchError.notFound(missing)
+}
+return ids.compactMap { byId[$0] }
+} catch let error as QuizJumpFetchError {
+throw error
+} catch let error as FirestoreError {
+switch error {
+case .notFound:
+throw QuizJumpFetchError.message("私有题库还没有灌入，未缓存的题目下不了；请先同步私有题库或导入题库后重试。")
+case .permissionDenied:
+throw QuizJumpFetchError.message("私有题库暂时读不到：请确认已用本人账号登录、quizPrivate 规则已合并为仅本人可读。")
+default:
+throw QuizJumpFetchError.message(error.userMessage)
+}
+} catch let error as AuthError {
+throw QuizJumpFetchError.message(error.userMessage)
+} catch {
+throw QuizJumpFetchError.message("题目下载失败，请检查网络后重试。")
+}
+}
+
+/// 把按需下载到的题目合并进本机题库：已有题不覆盖、mappings 不动；
+/// 样例题库合并后转为私有题库口径。落盘失败不打断本次打开
+/// （内存里已有，下次同步会补齐），种子模式不落盘。
+private func mergeDownloaded(_ fresh: [QuizQuestion], revision: Int?,
+chunkIndex: [String: String]?) {
+var merged = bank
+var seenIds = Set(merged.questions.map(\.id))
+merged.questions += fresh.filter { seenIds.insert($0.id).inserted }
+if merged.sourceKind == "sample" {
+merged.sourceKind = "private"
+merged.sourceLabel = "私有题库"
+}
+if let revision {
+merged.revision = max(merged.revision, revision)
+}
+if let chunkIndex, !chunkIndex.isEmpty {
+merged.chunkIndex = chunkIndex
+}
+merged.savedAt = Date()
+bank = merged
+if !QuizJumpSeedArgs.isActive {
+try? saveActiveBank(merged)
+}
+}
+
+private var seedDownloadAttempts = 0
 
 // MARK: 落盘
 
@@ -994,4 +1235,73 @@ explanation: "起跑后加速阶段要连续加速，身体姿势逐渐抬起并
 knowledgeTags: ["短跑"], qualityFlags: ["sample"]
 ),
 ]
+}
+
+// MARK: - 跳转 UI 测试种子（合成自写题，只在种子启动参数下用）
+//
+// cached：q1/q2/q3 主考点 + q4 关联考点 + q5 uncertain（不挂跳转），
+// q1/q2 另对第 2 卡为关联考点（一题多处标记）；映射见
+// AutoFreqStore.seedMappings；download：本机只有 q1/q2，
+// q3 未缓存，首次下载模拟失败、重试由 ensureQuestions 补入。
+
+enum QuizJumpSeed {
+static func envelope(questions: [QuizQuestion]) -> QuizBankEnvelope {
+QuizBankEnvelope(
+schemaVersion: 1,
+revision: 1,
+sourceKind: "sample",
+sourceLabel: "跳转种子题（自写）",
+savedAt: Date(timeIntervalSince1970: 0),
+questions: questions
+)
+}
+
+private static func question(id: String, order: Int, stem: String) -> QuizQuestion {
+QuizQuestion(
+id: id, subject: .beisong, partId: "edu",
+chapterId: "ch-edu-1", chapterTitle: "第1章 教育与教育学", order: order,
+source: "跳转种子题（自写）", type: .single,
+stem: stem,
+options: [
+QuizOption(key: "A", text: "种子选项甲"),
+QuizOption(key: "B", text: "种子选项乙"),
+QuizOption(key: "C", text: "种子选项丙"),
+QuizOption(key: "D", text: "种子选项丁"),
+],
+answer: ["A"],
+explanation: "种子题解析：正确答案是 A。",
+qualityFlags: ["sample"]
+)
+}
+
+static let cachedQuestions: [QuizQuestion] = [
+question(id: "uitest-jump-q1", order: 1, stem: "跳转种子题一：下列哪一项正确？"),
+question(id: "uitest-jump-q2", order: 2, stem: "跳转种子题二：下列哪一项正确？"),
+question(id: "uitest-jump-q3", order: 3, stem: "跳转种子题三：下列哪一项正确？"),
+question(id: "uitest-jump-q4", order: 4, stem: "跳转种子题四（关联考点）：下列哪一项正确？"),
+question(id: "uitest-jump-q5", order: 5, stem: "跳转种子题五（不确定映射）：下列哪一项正确？"),
+]
+
+static let downloadQuestions: [QuizQuestion] = Array(cachedQuestions.prefix(2))
+
+static let downloadedQuestion: QuizQuestion =
+question(id: "uitest-jump-q3", order: 3, stem: "跳转种子题三（分片下载）：下列哪一项正确？")
+}
+
+/// 跳转取题失败：跳转页据此显式报错并给重试，绝不静默失败。
+enum QuizJumpFetchError: Error {
+case needsLogin
+case notFound([String])
+case message(String)
+
+var userMessage: String {
+switch self {
+case .needsLogin:
+return "这道题不在本机缓存里，需要登录后下载所在分片。登录后点重试。"
+case .notFound:
+return "私有题库分片里没有这道题，题库可能已更新；请先同步私有题库或重新导入带 mappings 的题库后重试。"
+case .message(let text):
+return text
+}
+}
 }

@@ -168,7 +168,7 @@ struct FiguresDirectoryView: View {
                         } label: {
                             HStack(spacing: 6) {
                                 Text(group.category.name)
-                                    .appFont(14, isCurrent ? .semibold : .regular)
+                                    .appFont(14, isCurrent ? .semibold : .medium)
                                     .foregroundColor(isCurrent ? AppTheme.blue : .primary)
                                 Spacer()
                                 Text("\(group.count) 人")
@@ -624,14 +624,14 @@ struct FigureCard: View {
                     .lineLimit(2)
                 if !figure.keywords.isEmpty {
                     Text(figure.keywords.prefix(4).joined(separator: " · "))
-                        .appFont(11, .medium)
+                        .appFont(12, .medium)
                         .foregroundColor(AppTheme.blue)
                         .lineLimit(1)
                 }
                 // 多流派人物：主归属在详情页，行内只标“亦见流派”
                 if let alsoSchool = figure.alsoSchool, !alsoSchool.isEmpty {
                     Text("亦见流派：" + alsoSchool.joined(separator: "、"))
-                        .appFont(11, .medium)
+                        .appFont(12, .medium)
                         .foregroundColor(AppTheme.blue)
                         .lineLimit(1)
                 }
@@ -670,14 +670,14 @@ struct FigureRow: View {
                     .lineLimit(2)
                 if !figure.keywords.isEmpty {
                     Text(figure.keywords.prefix(4).joined(separator: " · "))
-                        .appFont(11, .medium)
+                        .appFont(12, .medium)
                         .foregroundColor(AppTheme.blue)
                         .lineLimit(1)
                 }
                 // 多流派人物：主归属在详情页，行内只标“亦见流派”
                 if let alsoSchool = figure.alsoSchool, !alsoSchool.isEmpty {
                     Text("亦见流派：" + alsoSchool.joined(separator: "、"))
-                        .appFont(11, .medium)
+                        .appFont(12, .medium)
                         .foregroundColor(AppTheme.blue)
                         .lineLimit(1)
                 }

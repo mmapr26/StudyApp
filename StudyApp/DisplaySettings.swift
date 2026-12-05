@@ -94,8 +94,8 @@ final class DisplaySettings: ObservableObject {
         }
     }
 
-    /// 字号下限：标准档以上不低于 12pt（小档允许 11pt）。
-    var minFontSize: CGFloat { fontScale >= 1.0 ? 12 : 11 }
+    /// 字号下限（字体全量审计定版）：任何档位不低于 12pt；详情正文（宋体）不低于 14pt。
+    var minFontSize: CGFloat { 12 }
 
     var colorScheme: ColorScheme? {
         switch appearance {
@@ -164,7 +164,7 @@ enum DeviceInfo {
 // MARK: - 字号体系（v2.1.0）
 ///
 /// 替代全 App 写死的 .system(size:)：跟随「显示与布局」字号设置；iPad 再放大 7%；
-/// 标准档以上不低于 12pt。用 .appFont(n) 替换 .font(.system(size: n)) 即可。
+/// 任何档位不低于 12pt（详情宋体正文不低于 14pt）。用 .appFont(n) 替换 .font(.system(size: n)) 即可。
 struct AppFontModifier: ViewModifier {
     @EnvironmentObject var display: DisplaySettings
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -188,12 +188,13 @@ struct AppFontModifier: ViewModifier {
     private var scaledSize: CGFloat {
         let scaled = base * display.fontScale * (sizeClass == .regular ? 1.07 : 1.0)
         // v2.2.0：字号取整（16.05pt 这类非整数磅值会让字形落在半像素上发虚，取整后和系统原生 App 同样锐利）
-        return max(display.minFontSize, scaled.rounded())
+        return max(serif ? 14 : display.minFontSize, scaled.rounded())
     }
 }
 
 extension View {
-    func appFont(_ base: CGFloat, _ weight: Font.Weight = .regular) -> some View {
+    /// 默认字重 medium（正文 400→500 定版）：未显式给字重的文字不再用 regular。
+    func appFont(_ base: CGFloat, _ weight: Font.Weight = .medium) -> some View {
         modifier(AppFontModifier(base: base, weight: weight, serif: false))
     }
 

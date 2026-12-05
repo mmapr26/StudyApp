@@ -151,6 +151,7 @@ struct BeisongCardPagerView: View {
     var body: some View {
         if cards.isEmpty {
             Text("本章没有卡片")
+                .appFont(15, .medium)
                 .foregroundColor(AppTheme.secondaryText)
                 .navigationTitle(chapter.title)
                 .navigationBarTitleDisplayMode(.inline)
@@ -331,12 +332,15 @@ struct BeisongCardPagerView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 StarBadge(stars: card.level)
+                AutoFreqKnowledgeBadge(knowledgeId: card.webKey,
+                                       accessibilityId: "autofreq.knowledge.\(card.id)",
+                                       jumpTitle: card.title)
                 Text(card.exam)
                     .appFont(12, .medium)
                     .foregroundColor(AppTheme.secondaryText)
                 if overrides.hasTextOverride(card.id) {
                     Button("已编辑") { showOriginalSheet = true }
-                        .appFont(11, .semibold)
+                        .appFont(12, .semibold)
                         .foregroundColor(.white)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
@@ -583,6 +587,7 @@ struct TiyuCardPagerView: View {
     var body: some View {
         if cards.isEmpty {
             Text("本小节没有卡片")
+                .appFont(15, .medium)
                 .foregroundColor(AppTheme.secondaryText)
                 .navigationTitle("学科体育")
                 .navigationBarTitleDisplayMode(.inline)
@@ -763,6 +768,9 @@ struct TiyuCardPagerView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 StarBadge(stars: card.stars)
+                AutoFreqKnowledgeBadge(knowledgeId: card.id,
+                                       accessibilityId: "autofreq.knowledge.\(card.id)",
+                                       jumpTitle: card.displayTitle)
                 Text(card.type)
                     .appFont(12, .medium)
                     .foregroundColor(AppTheme.secondaryText)
@@ -773,7 +781,7 @@ struct TiyuCardPagerView: View {
                 }
                 if overrides.hasTextOverride(card.id) {
                     Button("已编辑") { showOriginalSheet = true }
-                        .appFont(11, .semibold)
+                        .appFont(12, .semibold)
                         .foregroundColor(.white)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
@@ -1006,6 +1014,7 @@ struct FigureDetailPagerView: View {
     var body: some View {
         if figures.isEmpty {
             Text("没有人物")
+                .appFont(15, .medium)
                 .foregroundColor(AppTheme.secondaryText)
                 .navigationTitle("人物总表")
                 .navigationBarTitleDisplayMode(.inline)

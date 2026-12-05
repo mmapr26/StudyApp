@@ -27,6 +27,7 @@ struct ProfileView: View {
     /// 只读 contentStore.cloudSync 不会触发视图更新）。
     @ObservedObject private var auth = FirebaseAuthStore.shared
     @ObservedObject private var cloudSync = CloudSyncStore.shared
+    @ObservedObject private var autoFreq = AutoFreqStore.shared
 
     private var isPad: Bool { sizeClass == .regular }
     private var contentMaxWidth: CGFloat { isPad ? 680 : .infinity }
@@ -248,6 +249,23 @@ struct ProfileView: View {
 
     // MARK: - 显示与布局（v2.1.0 新增；本机保存，改完即时生效）
 
+    /// autoFreq 状态说明：频次是本机题库 primary 映射题次，不是真题考频。
+    private var autoFreqStatusText: String {
+        if autoFreq.hasMappings {
+            return "按本机题库映射题次统计：高频章取前 \(AutoFreqConfig.chapterTopN) 章，"
+                + "知识点主考点题次 ≥ \(AutoFreqConfig.knowledgeMinFrequency) 挂橙色「高频」徽标，"
+                + "作为关联考点的知识点挂蓝色虚线「关联」徽标（不计考频）；"
+                + "当前高频知识点 \(autoFreq.index.highFreqKnowledge.count) 个、"
+                + "高频章 \(autoFreq.index.highFreqChapters.count) 章、"
+                + "关联标记知识点 \(autoFreq.index.secondaryFrequency.count) 个。"
+                + "点徽标可跳到映射题目，题目详情可点主/次考点跳回卡片。"
+                + "人工星级不受影响，关掉开关只藏标识层徽标与考点区。"
+        }
+        return "当前题库没有知识点映射数据，暂不显示。导入含 mappings 的题库 JSON、"
+            + "同步私有题库（需带映射分片）或使用私人包内置题库后自动统计；"
+            + "人工星级不受影响。"
+    }
+
     private var displaySettingsCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("显示与布局")
@@ -314,6 +332,19 @@ struct ProfileView: View {
                     }
                 }
                 .pickerStyle(.segmented)
+            }
+
+            Divider().background(AppTheme.divider)
+
+            // autoFreq 自动高频标识层：与人工星级分层，关掉只藏标识层徽标与考点区，
+            // 人工 ★★★/★★/★ 完整保留、不重排。
+            VStack(alignment: .leading, spacing: 6) {
+                Toggle("自动高频标识", isOn: $autoFreq.enabled)
+                    .appFont(15)
+                    .accessibilityIdentifier("autofreq.toggle")
+                Text(autoFreqStatusText)
+                    .appFont(12, .medium)
+                    .foregroundColor(AppTheme.secondaryText)
             }
 
             Button("恢复默认设置") {
