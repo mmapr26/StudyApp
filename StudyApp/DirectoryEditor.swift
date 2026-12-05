@@ -96,6 +96,7 @@ extension View {
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
                                 Button("取消") { prompt.isPresented = false }
+                                    .accessibilityIdentifier("directoryPrompt.cancel")
                             }
                             ToolbarItem(placement: .confirmationAction) {
                                 Button("保存") {
@@ -104,6 +105,7 @@ extension View {
                                     prompt.isPresented = false
                                     runner.run { try await action(name) }
                                 }
+                                .accessibilityIdentifier("directoryPrompt.save")
                             }
                         }
                     }

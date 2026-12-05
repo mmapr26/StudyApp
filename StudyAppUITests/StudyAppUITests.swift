@@ -480,7 +480,7 @@ final class StudyAppUITests: XCTestCase {
         // 命名输入是 sheet（不用 alert TextField，多 alert 叠加时输入框会丢）
         XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 10), "改名弹窗里没有输入框")
         add(XCTAttachment(screenshot: app.screenshot()))
-        app.buttons["取消"].firstMatch.tap()
+        app.descendants(matching: .any)["directoryPrompt.cancel"].firstMatch.tap()
     }
 
     // ⑳ v2.7.0：体育目录编辑——学科编辑器能打开，能进子章节编辑器。
