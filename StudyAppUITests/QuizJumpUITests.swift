@@ -75,7 +75,12 @@ final class QuizJumpUITests: XCTestCase {
         let chapter1 = element("beisong.chapter.ch-edu-1")
         XCTAssertTrue(chapter1.waitForExistence(timeout: 15), "教基章列表没出现")
         XCTAssertTrue(scrollUntilHittable(chapter1, dragX: 0.14), "第 1 章行不可点")
-        chapter1.tap()
+        // 不能点行中心：跳转种子下第 1 章行内有「高频章」徽标，
+        // 行中心正落在徽标上，点中徽标会打开跳转 sheet 而不是进
+        // 章详情，首卡徽标自然找不到（CI 四轮实测；AutoFreq 种子下
+        // 第 1 章无章徽标，点中心能进、首卡徽标能找到，可对照）。
+        // 点行左侧标题区进章。
+        chapter1.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5)).tap()
 
         let badge = element("autofreq.knowledge.bs-ch-edu-1-001")
         // 先滚详情再断言：首卡可能在 overview/导图大纲行下方未渲染，
@@ -233,7 +238,9 @@ final class QuizJumpUITests: XCTestCase {
         let category = app.buttons["quiz.category.ch-edu-1"].firstMatch
         _ = scrollUntilHittable(category)
         XCTAssertTrue(category.waitForExistence(timeout: 10), "刷题页没有教基第一章分类")
-        category.tap()
+        // 同章行：分类行内有「高频章」徽标，点行中心会点中徽标打开
+        // 跳转 sheet（题干在、quiz.option.A 不在），点左侧标题区进答题页。
+        category.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5)).tap()
 
         XCTAssertTrue(staticText(containing: "跳转种子题一").waitForExistence(timeout: 10),
                       "刷题页首题应是种子题一")
