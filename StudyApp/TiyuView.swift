@@ -594,29 +594,20 @@ struct TiyuSubchapterCardsView: View {
     private func section(_ title: String, cards: [TiyuCard]) -> some View {
         Section(title) {
             ForEach(cards) { card in
-                // 不用 Button 包整行：嵌套 Button + .onDrag 合并无障碍
-                // 子元素，行内高频徽标 identifier 被吞（教基 CI 实测）。
+                // 徽标/勾选/导航/拖拽把手并列独立（见 TiyuCardRow）；
+                // 整行容器 + 整行 .onDrag 会吞徽标 identifier（CI 实测）。
                 HStack(spacing: 8) {
-                    TiyuCardRow(card: card)
+                    TiyuCardRow(card: card, dragState: dragState) {
+                        navCardId = card.id
+                        showNavCard = true
+                    }
                     Spacer()
                     Image(systemName: "chevron.right")
                         .appFont(12, .semibold)
                         .foregroundColor(AppTheme.secondaryText)
                         .accessibilityHidden(true)
                 }
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    navCardId = card.id
-                    showNavCard = true
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("tiyu.card.\(card.id)")
                 .listRowBackground(dragState.dropTargetCardId == card.id ? AppTheme.blue.opacity(0.20) : (currentCardId == card.id ? AppTheme.blue.opacity(0.10) : Color.clear))
-                .onDrag {
-                    dragState.draggedCardId = card.id
-                    CardDrag.haptic()
-                    return CardDrag.itemProvider(cardId: card.id)
-                }
                 .onDrop(of: [.text], delegate: CardDropDelegate(targetId: card.id, dragState: dragState) { dragged, target in
                     commitTiyuMove(draggedId: dragged, targetId: target, subject: subject.name, subchapter: subchapterName, cards: self.cards, cloudSync: contentStore.cloudSync, dragState: dragState)
                 })
@@ -631,8 +622,11 @@ struct TiyuSubchapterCardsView: View {
                 .foregroundColor(AppTheme.secondaryText)
             LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: width, spacing: 12), spacing: 12) {
                 ForEach(cards) { card in
-                    // 同列表行：容器手势 + children:.contain，徽标可达。
-                    TiyuCardRow(card: card)
+                    // 同列表行：徽标/导航/把手并列独立，徽标可达。
+                    TiyuCardRow(card: card, dragState: dragState) {
+                        navCardId = card.id
+                        showNavCard = true
+                    }
                             .padding(display.density == .compact ? 10 : 14)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .studyCard()
@@ -640,23 +634,11 @@ struct TiyuSubchapterCardsView: View {
                                 RoundedRectangle(cornerRadius: 16)
                                     .stroke(AppTheme.blue, lineWidth: currentCardId == card.id ? 2 : 0)
                             )
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        navCardId = card.id
-                        showNavCard = true
-                    }
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("tiyu.card.\(card.id)")
                     .id(card.id)
                     .overlay(
                         RoundedRectangle(cornerRadius: 16)
                             .stroke(AppTheme.blue, lineWidth: dragState.dropTargetCardId == card.id ? 2 : 0)
                     )
-                    .onDrag {
-                        dragState.draggedCardId = card.id
-                        CardDrag.haptic()
-                        return CardDrag.itemProvider(cardId: card.id)
-                    }
                     .onDrop(of: [.text], delegate: CardDropDelegate(targetId: card.id, dragState: dragState) { dragged, target in
                         commitTiyuMove(draggedId: dragged, targetId: target, subject: subject.name, subchapter: subchapterName, cards: self.cards, cloudSync: contentStore.cloudSync, dragState: dragState)
                     })
@@ -747,8 +729,12 @@ struct TiyuCardRow: View {
     @EnvironmentObject var progressStore: ProgressStore
     @EnvironmentObject var overrides: CardOverridesStore
     let card: TiyuCard
+    @ObservedObject var dragState: CardDragState
+    let onSelect: () -> Void
 
     var body: some View {
+        // 徽标/勾选/导航/拖拽把手并列独立：整行容器 + 整行 .onDrag
+        // 会吞徽标 identifier（教基 CI 三轮实测，体育同款结构）。
         HStack(spacing: 10) {
             CheckButton(checked: progressStore.isChecked(card.id)) {
                 progressStore.toggle(card.id)
@@ -768,30 +754,43 @@ struct TiyuCardRow: View {
                             .background(AppTheme.blue)
                             .cornerRadius(6)
                     }
-                    Text(card.displayTitle)
-                        .appFont(15, .semibold)
                     if overrides.hasAnnotation(card.id) {
                         Image(systemName: "pencil.circle.fill")
                             .appFont(13)
                             .foregroundColor(AppTheme.blue)
                             .accessibilityLabel("已标注")
                     }
+                    Spacer()
                 }
-                Text(overrides.effectivePreviewText(card))
-                    .appFont(13, .medium)
-                    .foregroundColor(AppTheme.secondaryText)
-                    .lineLimit(2)
-                HStack(spacing: 8) {
-                    Text(card.type)
-                        .appFont(12, .medium)
-                    if !card.freq.isEmpty {
-                        Text(card.freq)
-                            .appFont(12, .medium)
-                            .foregroundColor(card.freq == "高频" ? .red : AppTheme.secondaryText)
+                Button(action: onSelect) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(card.displayTitle)
+                            .appFont(15, .semibold)
+                            .foregroundColor(.primary)
+                            .multilineTextAlignment(.leading)
+                        Text(overrides.effectivePreviewText(card))
+                            .appFont(13, .medium)
+                            .foregroundColor(AppTheme.secondaryText)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                        HStack(spacing: 8) {
+                            Text(card.type)
+                                .appFont(12, .medium)
+                            if !card.freq.isEmpty {
+                                Text(card.freq)
+                                    .appFont(12, .medium)
+                                    .foregroundColor(card.freq == "高频" ? .red : AppTheme.secondaryText)
+                            }
+                        }
+                        .foregroundColor(AppTheme.secondaryText)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                .foregroundColor(AppTheme.secondaryText)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("tiyu.card.\(card.id)")
             }
+            CardDragHandle(cardId: card.id, dragState: dragState)
         }
         .padding(.vertical, 2)
     }

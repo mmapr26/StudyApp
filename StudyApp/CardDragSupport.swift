@@ -72,6 +72,29 @@ enum CardDrag {
     }
 }
 
+/// 专用拖拽把手：.onDrag 只挂把手，不挂整行。整行 .onDrag +
+/// 容器无障碍合并会吞掉行内高频徽标 / 勾选按钮的 identifier
+/// （v2.8.3 CI 三轮实测：卡行本身找得到、徽标找不到），
+/// 把手独立后行内按钮各自暴露，长按把手拖动排序。
+struct CardDragHandle: View {
+    let cardId: String
+    @ObservedObject var dragState: CardDragState
+
+    var body: some View {
+        Image(systemName: "line.3.horizontal")
+            .appFont(14, .semibold)
+            .foregroundColor(AppTheme.secondaryText)
+            .frame(width: 28, height: 36)
+            .contentShape(Rectangle())
+            .accessibilityLabel("拖动排序")
+            .onDrag {
+                dragState.draggedCardId = cardId
+                CardDrag.haptic()
+                return CardDrag.itemProvider(cardId: cardId)
+            }
+    }
+}
+
 // MARK: - 松手提交（教基）
 //
 // 从 chapter.sections 里找两张卡所在的节（必须同一节），

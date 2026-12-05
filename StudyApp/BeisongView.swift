@@ -160,6 +160,7 @@ struct BeisongView: View {
                 }
             }
             .pageListStyle()
+            .accessibilityIdentifier("beisong.chapterList")
         }
         .frame(width: 340)
         .navigationTitle("教基")
@@ -241,6 +242,7 @@ struct BeisongView: View {
                 }
             }
             .pageListStyle()
+            .accessibilityIdentifier("beisong.chapterList")
         }
         .navigationDestination(isPresented: $showSearchCard) {
             if let dest = selectedSearchCard,
@@ -576,7 +578,7 @@ struct BeisongChapterCardsView: View {
                                     BeisongSectionHeader(title: section.title, count: section.cards.count)
                                     LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: geo.size.width, spacing: 12), spacing: 12) {
                                         ForEach(section.cards) { card in
-                                            BeisongCardCell(card: card, highlighted: currentCardId == card.id) {
+                                            BeisongCardCell(card: card, highlighted: currentCardId == card.id, dragState: dragState) {
                                                 navCardId = card.id
                                                 showNavCard = true
                                             }
@@ -585,11 +587,6 @@ struct BeisongChapterCardsView: View {
                                                     RoundedRectangle(cornerRadius: 16)
                                                         .stroke(AppTheme.blue, lineWidth: dragState.dropTargetCardId == card.id ? 2 : 0)
                                                 )
-                                                .onDrag {
-                                                    dragState.draggedCardId = card.id
-                                                    CardDrag.haptic()
-                                                    return CardDrag.itemProvider(cardId: card.id)
-                                                }
                                                 .onDrop(of: [.text], delegate: CardDropDelegate(targetId: card.id, dragState: dragState) { dragged, target in
                                                     commitBeisongMove(draggedId: dragged, targetId: target, chapter: chapter, cloudSync: contentStore.cloudSync, dragState: dragState)
                                                 })
@@ -634,58 +631,60 @@ struct BeisongChapterCardsView: View {
                         ForEach(sections) { section in
                             Section(header: BeisongSectionHeader(title: section.title, count: section.cards.count)) {
                                 ForEach(section.cards) { card in
-                                    // 不用 Button 包整行：嵌套 Button + .onDrag 时
-                                    // 内层徽标/勾选的无障碍元素被合并吞掉（CI 实测
-                                    // 徽标 identifier 不存在）；容器手势 +
-                                    // children:.contain 让内层按钮各自暴露。
+                                    // 徽标/勾选/导航/拖拽把手并列为独立兄弟元素：
+                                    // 整行容器（Button/NavigationLink/onTap+contain/
+                                    // 整行 .onDrag）会吞掉徽标 identifier（CI 三轮实测）。
                                     HStack(spacing: 10) {
-                                            CheckButton(checked: progressStore.isChecked(card.id)) {
-                                                progressStore.toggle(card.id)
+                                        CheckButton(checked: progressStore.isChecked(card.id)) {
+                                            progressStore.toggle(card.id)
+                                        }
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            HStack(spacing: 6) {
+                                                StarBadge(stars: card.level)
+                                                AutoFreqKnowledgeBadge(knowledgeId: card.webKey,
+                                                                       accessibilityId: "autofreq.knowledge.\(card.id)",
+                                                                       jumpTitle: card.title)
+                                                if overrides.hasAnnotation(card.id) {
+                                                    Image(systemName: "pencil.circle.fill")
+                                                        .appFont(13)
+                                                        .foregroundColor(AppTheme.blue)
+                                                        .accessibilityLabel("已标注")
+                                                }
+                                                Spacer()
                                             }
-                                            VStack(alignment: .leading, spacing: 4) {
-                                                HStack(spacing: 6) {
-                                                    StarBadge(stars: card.level)
-                                                    AutoFreqKnowledgeBadge(knowledgeId: card.webKey,
-                                                                           accessibilityId: "autofreq.knowledge.\(card.id)",
-                                                                           jumpTitle: card.title)
+                                            Button {
+                                                navCardId = card.id
+                                                showNavCard = true
+                                            } label: {
+                                                VStack(alignment: .leading, spacing: 4) {
                                                     Text(card.title)
                                                         .appFont(15, .semibold)
-                                                    if overrides.hasAnnotation(card.id) {
-                                                        Image(systemName: "pencil.circle.fill")
-                                                            .appFont(13)
-                                                            .foregroundColor(AppTheme.blue)
-                                                            .accessibilityLabel("已标注")
-                                                    }
+                                                        .foregroundColor(.primary)
+                                                        .multilineTextAlignment(.leading)
+                                                    Text(overrides.effectiveBody(card))
+                                                        .appFont(13, .medium)
+                                                        .foregroundColor(AppTheme.secondaryText)
+                                                        .lineLimit(2)
+                                                        .multilineTextAlignment(.leading)
+                                                    Text(card.exam)
+                                                        .appFont(12, .medium)
+                                                        .foregroundColor(AppTheme.secondaryText)
                                                 }
-                                                Text(overrides.effectiveBody(card))
-                                                    .appFont(13, .medium)
-                                                    .foregroundColor(AppTheme.secondaryText)
-                                                    .lineLimit(2)
-                                                Text(card.exam)
-                                                    .appFont(12, .medium)
-                                                    .foregroundColor(AppTheme.secondaryText)
+                                                .frame(maxWidth: .infinity, alignment: .leading)
+                                                .contentShape(Rectangle())
                                             }
-                                            Spacer()
-                                            Image(systemName: "chevron.right")
-                                                .appFont(12, .semibold)
-                                                .foregroundColor(AppTheme.secondaryText)
-                                                .accessibilityHidden(true)
+                                            .buttonStyle(.plain)
+                                            .accessibilityIdentifier("beisong.card.\(card.id)")
                                         }
-                                    .padding(.vertical, 2)
-                                    .contentShape(Rectangle())
-                                    .onTapGesture {
-                                        navCardId = card.id
-                                        showNavCard = true
+                                        Image(systemName: "chevron.right")
+                                            .appFont(12, .semibold)
+                                            .foregroundColor(AppTheme.secondaryText)
+                                            .accessibilityHidden(true)
+                                        CardDragHandle(cardId: card.id, dragState: dragState)
                                     }
-                                    .accessibilityElement(children: .contain)
-                                    .accessibilityIdentifier("beisong.card.\(card.id)")
+                                    .padding(.vertical, 2)
                                     .id(card.id)
                                     .listRowBackground(dragState.dropTargetCardId == card.id ? AppTheme.blue.opacity(0.20) : (currentCardId == card.id ? AppTheme.blue.opacity(0.10) : Color.clear))
-                                    .onDrag {
-                                        dragState.draggedCardId = card.id
-                                        CardDrag.haptic()
-                                        return CardDrag.itemProvider(cardId: card.id)
-                                    }
                                     .onDrop(of: [.text], delegate: CardDropDelegate(targetId: card.id, dragState: dragState) { dragged, target in
                                         commitBeisongMove(draggedId: dragged, targetId: target, chapter: chapter, cloudSync: contentStore.cloudSync, dragState: dragState)
                                     })
@@ -788,51 +787,60 @@ struct BeisongCardCell: View {
     @EnvironmentObject var overrides: CardOverridesStore
     let card: BeisongCard
     var highlighted = false
+    @ObservedObject var dragState: CardDragState
     /// 点单元格进详情（编程式导航，理由见 BeisongChapterCardsView.navCardId）。
     let onSelect: () -> Void
 
     var body: some View {
-        // 同列表行：不用 Button 包整格（嵌套 Button + .onDrag 合并
-        // 无障碍子元素，徽标/勾选 identifier 被吞，CI 实测）。
+        // 同列表行：徽标/勾选/导航/拖拽把手并列独立，整格容器
+        // 手势 + contain + 整格 .onDrag 会吞徽标 identifier（CI 实测）。
         VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    StarBadge(stars: card.level)
-                    AutoFreqKnowledgeBadge(knowledgeId: card.webKey,
-                                           accessibilityId: "autofreq.knowledge.\(card.id)",
-                                           jumpTitle: card.title)
+            HStack(spacing: 6) {
+                StarBadge(stars: card.level)
+                AutoFreqKnowledgeBadge(knowledgeId: card.webKey,
+                                       accessibilityId: "autofreq.knowledge.\(card.id)",
+                                       jumpTitle: card.title)
+                if overrides.hasAnnotation(card.id) {
+                    Image(systemName: "pencil.circle.fill")
+                        .appFont(13)
+                        .foregroundColor(AppTheme.blue)
+                        .accessibilityLabel("已标注")
+                }
+                Spacer()
+                CheckButton(checked: progressStore.isChecked(card.id)) {
+                    progressStore.toggle(card.id)
+                }
+                CardDragHandle(cardId: card.id, dragState: dragState)
+            }
+            Button(action: onSelect) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text(card.title)
                         .appFont(15, .semibold)
+                        .foregroundColor(.primary)
                         .lineLimit(2)
-                    if overrides.hasAnnotation(card.id) {
-                        Image(systemName: "pencil.circle.fill")
-                            .appFont(13)
-                            .foregroundColor(AppTheme.blue)
-                            .accessibilityLabel("已标注")
-                    }
-                    Spacer()
-                    CheckButton(checked: progressStore.isChecked(card.id)) {
-                        progressStore.toggle(card.id)
-                    }
+                        .multilineTextAlignment(.leading)
+                    Text(overrides.effectiveBody(card))
+                        .appFont(13, .medium)
+                        .foregroundColor(AppTheme.secondaryText)
+                        .lineLimit(display.density == .compact ? 1 : 2)
+                        .multilineTextAlignment(.leading)
+                    Text(card.exam)
+                        .appFont(12, .medium)
+                        .foregroundColor(AppTheme.secondaryText)
                 }
-                Text(overrides.effectiveBody(card))
-                    .appFont(13, .medium)
-                    .foregroundColor(AppTheme.secondaryText)
-                    .lineLimit(display.density == .compact ? 1 : 2)
-                Text(card.exam)
-                    .appFont(12, .medium)
-                    .foregroundColor(AppTheme.secondaryText)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .padding(display.density == .compact ? 10 : 14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .studyCard()
-            .overlay(
-                RoundedRectangle(cornerRadius: 16)
-                    .stroke(AppTheme.blue, lineWidth: highlighted ? 2 : 0)
-            )
-        .contentShape(Rectangle())
-        .onTapGesture { onSelect() }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("beisong.card.\(card.id)")
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("beisong.card.\(card.id)")
+        }
+        .padding(display.density == .compact ? 10 : 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .studyCard()
+        .overlay(
+            RoundedRectangle(cornerRadius: 16)
+                .stroke(AppTheme.blue, lineWidth: highlighted ? 2 : 0)
+        )
     }
 }
 

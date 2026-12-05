@@ -54,11 +54,12 @@ final class AutoFreqUITests: XCTestCase {
 
     private func drag(dragX: CGFloat, up: Bool) {
         let start = app.coordinate(withNormalizedOffset:
-            CGVector(dx: dragX, dy: up ? 0.65 : 0.35))
+            CGVector(dx: dragX, dy: up ? 0.70 : 0.30))
         let end = app.coordinate(withNormalizedOffset:
-            CGVector(dx: dragX, dy: up ? 0.45 : 0.55))
-        start.press(forDuration: 0.05, thenDragTo: end,
-                    withVelocity: .slow, thenHoldForDuration: 0.05)
+            CGVector(dx: dragX, dy: up ? 0.40 : 0.60))
+        start.press(forDuration: 0.01, thenDragTo: end,
+                    withVelocity: XCUIGestureVelocity(rawValue: 600),
+                    thenHoldForDuration: 0.01)
     }
 
     func testAutoFreqBadgesThresholdsAndToggleKeepsManualStars() {
@@ -72,13 +73,20 @@ final class AutoFreqUITests: XCTestCase {
 
         // 目录：第 6 章压线进 Top 5，出高频章徽标（可能要滚一下侧栏/列表）。
         let chapter6Badge = element("autofreq.chapter.ch-edu-6")
-        XCTAssertTrue(scrollUntilExists(chapter6Badge, dragX: 0.14),
+        let chapterList = element("beisong.chapterList")
+        for _ in 0..<10 where !chapter6Badge.exists {
+            chapterList.swipeUp()
+            _ = chapter6Badge.waitForExistence(timeout: 2)
+        }
+        XCTAssertTrue(chapter6Badge.exists,
                       "第 6 章压线进 Top 5，应有高频章徽标")
 
         // 进第 1 章：题次 3 的卡出高频徽标，题次 2 的卡不出；人工 ★★★ 在。
         // 滚过头时第 1 章可能已不在屏上，先滚回顶部再点。
+        // 对目录 List 本身 swipeDown 滚回顶部：坐标 press-drag 起手
+        // 落在章行按钮上会被行选择吃掉，十次也滚不回（CI 实测）。
         for _ in 0..<10 where !chapter1.isHittable {
-            drag(dragX: 0.14, up: false)
+            chapterList.swipeDown()
             _ = chapter1.waitForExistence(timeout: 1)
         }
         XCTAssertTrue(chapter1.isHittable, "第 1 章行滚回后仍不可点")

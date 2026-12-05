@@ -58,11 +58,12 @@ final class QuizJumpUITests: XCTestCase {
             let scrollUp = !element.exists || element.frame.height == 0
                 || element.frame.midY >= window.midY
             let start = app.coordinate(withNormalizedOffset:
-                CGVector(dx: dragX, dy: scrollUp ? 0.65 : 0.35))
+                CGVector(dx: dragX, dy: scrollUp ? 0.70 : 0.30))
             let end = app.coordinate(withNormalizedOffset:
-                CGVector(dx: dragX, dy: scrollUp ? 0.45 : 0.55))
-            start.press(forDuration: 0.05, thenDragTo: end,
-                        withVelocity: .slow, thenHoldForDuration: 0.05)
+                CGVector(dx: dragX, dy: scrollUp ? 0.40 : 0.60))
+            start.press(forDuration: 0.01, thenDragTo: end,
+                        withVelocity: XCUIGestureVelocity(rawValue: 600),
+                        thenHoldForDuration: 0.01)
             _ = element.waitForExistence(timeout: 1)
         }
         return element.exists && element.isHittable
@@ -77,8 +78,9 @@ final class QuizJumpUITests: XCTestCase {
         chapter1.tap()
 
         let badge = element("autofreq.knowledge.bs-ch-edu-1-001")
-        XCTAssertTrue(badge.waitForExistence(timeout: 10), "首卡没有自动高频徽标")
-        XCTAssertTrue(scrollUntilHittable(badge, dragX: 0.65), "首卡高频徽标不可点")
+        // 先滚详情再断言：首卡可能在 overview/导图大纲行下方未渲染，
+        // 只 waitForExistence 永远等不到（CI 三轮实测）。
+        XCTAssertTrue(scrollUntilHittable(badge, dragX: 0.65), "首卡没有自动高频徽标")
         return badge
     }
 
@@ -178,7 +180,7 @@ final class QuizJumpUITests: XCTestCase {
 
         // 点第 2 卡关联徽标：只跳关联题组（q1/q2 共 2 题），
         // 首题标关联考点，题干是 q1。
-        XCTAssertTrue(scrollUntilHittable(secondaryBadge2), "第 2 卡关联徽标不可点")
+        XCTAssertTrue(scrollUntilHittable(secondaryBadge2, dragX: 0.65), "第 2 卡关联徽标不可点")
         secondaryBadge2.tap()
         XCTAssertTrue(staticText(containing: "第 1 / 2 题").waitForExistence(timeout: 10),
                       "关联徽标应只跳关联题组（2 题）")

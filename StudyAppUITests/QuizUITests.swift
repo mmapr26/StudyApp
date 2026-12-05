@@ -35,29 +35,6 @@ final class QuizUITests: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
-    /// 小步拖拽滚到元素可点：app.swipeUp() 全屏一滑会把选项滚过头
-    /// （iPhone CI 实测 6 滑后选项仍不可点），且滚错容器（iPad 侧栏）。
-    /// 按元素位置决定方向、每次只拖约 1/5 屏，dragX 指定拖拽横坐标
-    /// （iPad 侧栏约 0.14、详情区约 0.65、全宽页 0.5）。
-    private func scrollUntilHittable(_ element: XCUIElement,
-                                     dragX: CGFloat = 0.5) -> Bool {
-        for _ in 0..<10 {
-            if element.exists && element.isHittable { return true }
-            let window = app.windows.firstMatch.frame
-            // 元素在屏下方/未渲染 → 内容上滚；已滚过头（在屏上方）→ 下滚。
-            let scrollUp = !element.exists || element.frame.height == 0
-                || element.frame.midY >= window.midY
-            let start = app.coordinate(withNormalizedOffset:
-                CGVector(dx: dragX, dy: scrollUp ? 0.65 : 0.35))
-            let end = app.coordinate(withNormalizedOffset:
-                CGVector(dx: dragX, dy: scrollUp ? 0.45 : 0.55))
-            start.press(forDuration: 0.05, thenDragTo: end,
-                        withVelocity: .slow, thenHoldForDuration: 0.05)
-            _ = element.waitForExistence(timeout: 1)
-        }
-        return element.exists && element.isHittable
-    }
-
     private func openQuizFirstChapter() {
         let quizTab = app.buttons["刷题"].firstMatch
         XCTAssertTrue(quizTab.waitForExistence(timeout: 15), "没有「刷题」入口")
@@ -65,7 +42,11 @@ final class QuizUITests: XCTestCase {
 
         let category = app.buttons["quiz.category.ch-edu-1"].firstMatch
         // iPhone 上头部卡片较长，第一章可能在首屏下方，List 未渲染时不在无障碍树里。
-        _ = scrollUntilHittable(category)
+        // 第一轮 CI 实测 app.swipeUp 可过；小步 press-drag 反而把选项滚到不可点。
+        for _ in 0..<5 where !category.exists {
+            app.swipeUp()
+            _ = category.waitForExistence(timeout: 1)
+        }
         XCTAssertTrue(category.waitForExistence(timeout: 10), "刷题页没有教基第一章分类")
         category.tap()
 
@@ -78,7 +59,7 @@ final class QuizUITests: XCTestCase {
         openQuizFirstChapter()
 
         let optionB = app.buttons["quiz.option.B"].firstMatch
-        XCTAssertTrue(scrollUntilHittable(optionB), "没有 B 选项")
+        XCTAssertTrue(optionB.waitForExistence(timeout: 5), "没有 B 选项")
         optionB.tap()
 
         let confirm = app.buttons["quiz.confirm"].firstMatch
@@ -112,7 +93,7 @@ final class QuizUITests: XCTestCase {
         examMode.tap()
 
         let optionA = app.buttons["quiz.option.A"].firstMatch
-        XCTAssertTrue(scrollUntilHittable(optionA), "提交模式没有 A 选项")
+        XCTAssertTrue(optionA.waitForExistence(timeout: 5), "提交模式没有 A 选项")
         optionA.tap()
 
         let submit = app.buttons["quiz.submit"].firstMatch

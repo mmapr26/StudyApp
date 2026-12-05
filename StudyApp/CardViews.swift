@@ -175,17 +175,21 @@ struct SearchHitGroupRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            // 不用 Button 包整行：行内高频徽标是内层按钮，嵌套 Button
-            // 会合并无障碍子元素、徽标 identifier 被吞（教基 CI 实测）。
-            VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        StarBadge(stars: group.best.stars)
-                        AutoFreqKnowledgeBadge(knowledgeId: group.best.autoFreqKey,
-                                               accessibilityId: "autofreq.knowledge.\(group.best.cardId)",
-                                               jumpTitle: group.best.title)
-                        Text(group.best.title)
-                            .appFont(15, .semibold)
-                    }
+            // 徽标与导航按钮并列独立：整行容器会吞徽标 identifier
+            // （教基 CI 三轮实测）。
+            HStack(spacing: 6) {
+                StarBadge(stars: group.best.stars)
+                AutoFreqKnowledgeBadge(knowledgeId: group.best.autoFreqKey,
+                                       accessibilityId: "autofreq.knowledge.\(group.best.cardId)",
+                                       jumpTitle: group.best.title)
+                Spacer()
+            }
+            Button { onSelect(group.best) } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(group.best.title)
+                        .appFont(15, .semibold)
+                        .foregroundColor(.primary)
+                        .multilineTextAlignment(.leading)
                     Text(group.best.subtitle)
                         .appFont(12, .medium)
                         .foregroundColor(AppTheme.secondaryText)
@@ -194,12 +198,13 @@ struct SearchHitGroupRow: View {
                             .appFont(13, .medium)
                             .foregroundColor(AppTheme.secondaryText)
                             .lineLimit(2)
+                            .multilineTextAlignment(.leading)
                     }
                 }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            .onTapGesture { onSelect(group.best) }
-            .accessibilityElement(children: .contain)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
             if group.occurrences.count > 1 {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
