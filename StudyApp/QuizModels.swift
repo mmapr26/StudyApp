@@ -15,17 +15,17 @@ case tiyu
 
 var title: String {
 switch self {
-case.beisong: return "教基"
-case.tiyu: return "学科体育"
+case .beisong: return "教基"
+case .tiyu: return "学科体育"
 }
 }
 
 init?(normalizing raw: String) {
-switch raw.trimmingCharacters(in:.whitespacesAndNewlines).lowercased() {
+switch raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
 case "beisong", "教基", "教育基础", "教育理论基础":
-self =.beisong
+self = .beisong
 case "tiyu", "体育", "学科体育":
-self =.tiyu
+self = .tiyu
 default:
 return nil
 }
@@ -39,20 +39,20 @@ case judgement
 
 var title: String {
 switch self {
-case.single: return "单选"
-case.multiple: return "多选"
-case.judgement: return "判断"
+case .single: return "单选"
+case .multiple: return "多选"
+case .judgement: return "判断"
 }
 }
 
 init?(normalizing raw: String) {
-switch raw.trimmingCharacters(in:.whitespacesAndNewlines).lowercased() {
+switch raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
 case "single", "single_choice", "single-choice", "单选", "单选题":
-self =.single
+self = .single
 case "multiple", "multiple_choice", "multiple-choice", "多选", "多选题":
-self =.multiple
+self = .multiple
 case "judgement", "judgment", "true_false", "true-false", "判断", "判断题":
-self =.judgement
+self = .judgement
 default:
 return nil
 }
@@ -78,7 +78,7 @@ case key, text, imageURL
 init(from decoder: Decoder) throws {
 let c = try decoder.container(keyedBy: CodingKeys.self)
 key = try c.decode(String.self, forKey:.key).uppercased()
-text = try c.decodeIfPresent(String.self, forKey:.text)?? ""
+text = try c.decodeIfPresent(String.self, forKey:.text) ?? ""
 imageURL = try c.decodeIfPresent(String.self, forKey:.imageURL)
 }
 }
@@ -191,7 +191,7 @@ chapterId = try c.decode(String.self, forKey:.chapterId)
 chapterTitle = try c.decodeIfPresent(String.self, forKey:.chapterTitle)
 subchapterId = try c.decodeIfPresent(String.self, forKey:.subchapterId)
 subchapterTitle = try c.decodeIfPresent(String.self, forKey:.subchapterTitle)
-order = try c.decodeIfPresent(Int.self, forKey:.order)?? 0
+order = try c.decodeIfPresent(Int.self, forKey:.order) ?? 0
 originalChapter = try c.decodeIfPresent(String.self, forKey:.originalChapter)
 originalPage = try c.decodeIfPresent(Int.self, forKey:.originalPage)
 cardKey = try c.decodeIfPresent(String.self, forKey:.cardKey)
@@ -206,10 +206,10 @@ type = parsedType
 stem = try c.decode(String.self, forKey:.stem)
 options = try c.decode([QuizOption].self, forKey:.options)
 answer = try c.decode([String].self, forKey:.answer).map { $0.uppercased()}
-explanation = try c.decodeIfPresent(String.self, forKey:.explanation)?? ""
-knowledgeTags = try c.decodeIfPresent([String].self, forKey:.knowledgeTags)?? []
-tags = try c.decodeIfPresent([String].self, forKey:.tags)?? []
-qualityFlags = try c.decodeIfPresent([String].self, forKey:.qualityFlags)?? []
+explanation = try c.decodeIfPresent(String.self, forKey:.explanation) ?? ""
+knowledgeTags = try c.decodeIfPresent([String].self, forKey:.knowledgeTags) ?? []
+tags = try c.decodeIfPresent([String].self, forKey:.tags) ?? []
+qualityFlags = try c.decodeIfPresent([String].self, forKey:.qualityFlags) ?? []
 groupId = try c.decodeIfPresent(String.self, forKey:.groupId)
 material = try c.decodeIfPresent(String.self, forKey:.material)
 stemImageURL = try c.decodeIfPresent(String.self, forKey:.stemImageURL)
@@ -241,7 +241,7 @@ static let maxChunkPayloadBytes = 700_000
 
 static func validate(schemaVersion: Int, questions: [QuizQuestion]) -> [String] {
 var errors: [String] = []
-if schemaVersion!= supportedSchemaVersion {
+if schemaVersion != supportedSchemaVersion {
 errors.append("schemaVersion=\(schemaVersion) 不受支持（当前只支持 \(supportedSchemaVersion)）")
 }
 if questions.isEmpty {
@@ -251,29 +251,29 @@ errors.append("题库为空")
 var seenIds = Set<String>()
 for (index, q) in questions.enumerated() {
 let label = q.id.isEmpty? "第 \(index + 1) 题": q.id
-if q.id.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
+if q.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
 errors.append("\(label)：id 为空")
 } else if q.id.contains(where: { $0.isWhitespace}) {
 errors.append("\(label)：id 不能含空白")
-} else if!seenIds.insert(q.id).inserted {
+} else if !seenIds.insert(q.id).inserted {
 errors.append("\(label)：id 重复")
 }
 
-if q.chapterId.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
+if q.chapterId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
 errors.append("\(label)：chapterId 为空")
 }
-if q.subject ==.beisong,
-(q.partId?? "").trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
+if q.subject == .beisong,
+(q.partId ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
 errors.append("\(label)：教基题缺 partId")
 }
-if q.subject ==.tiyu,
-(q.subchapterId?? "").trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
+if q.subject == .tiyu,
+(q.subchapterId ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
 errors.append("\(label)：体育题缺 subchapterId")
 }
 if q.order < 0 {
 errors.append("\(label)：order 不能为负数")
 }
-if q.stem.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
+if q.stem.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
 errors.append("\(label)：题干为空")
 }
 if q.options.count < 2 {
@@ -283,14 +283,14 @@ errors.append("\(label)：选项少于 2 个")
 var optionKeys = Set<String>()
 for option in q.options {
 let key = option.key.uppercased()
-if key.isEmpty || key.count!= 1 ||!"ABCDEFGH".contains(key) {
+if key.isEmpty || key.count != 1 || !"ABCDEFGH".contains(key) {
 errors.append("\(label)：选项 key 不合法（\(option.key)）")
-} else if!optionKeys.insert(key).inserted {
+} else if !optionKeys.insert(key).inserted {
 errors.append("\(label)：选项 key 重复（\(key)）")
 }
-let hasText =!option.text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
-let hasImage =!(option.imageURL?? "").isEmpty
-if!hasText &&!hasImage {
+let hasText = !option.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+let hasImage = !(option.imageURL ?? "").isEmpty
+if !hasText && !hasImage {
 errors.append("\(label)：选项 \(key) 既无文字也无图片")
 }
 }
@@ -299,15 +299,15 @@ let answerSet = Set(q.answer.map { $0.uppercased()})
 if answerSet.isEmpty {
 errors.append("\(label)：answer 为空")
 }
-if!answerSet.isSubset(of: optionKeys) {
+if !answerSet.isSubset(of: optionKeys) {
 errors.append("\(label)：answer 含不存在的选项")
 }
 switch q.type {
-case.single,.judgement:
-if answerSet.count!= 1 {
+case .single,.judgement:
+if answerSet.count != 1 {
 errors.append("\(label)：\(q.type.title)题 answer 必须恰好 1 个")
 }
-case.multiple:
+case .multiple:
 if answerSet.count < 2 {
 errors.append("\(label)：多选题 answer 至少 2 个")
 }
@@ -369,8 +369,8 @@ case exam
 
 var title: String {
 switch self {
-case.practice: return "练习"
-case.exam: return "提交"
+case .practice: return "练习"
+case .exam: return "提交"
 }
 }
 }
@@ -382,9 +382,9 @@ case unanswered
 
 var title: String {
 switch self {
-case.all: return "全部"
-case.wrong: return "错题"
-case.unanswered: return "未答"
+case .all: return "全部"
+case .wrong: return "错题"
+case .unanswered: return "未答"
 }
 }
 }
@@ -423,13 +423,13 @@ let subchapterTitle: String?
 func contains(_ question: QuizQuestion) -> Bool {
 guard question.subject == subject else { return false}
 let chapterMatches = question.chapterId == chapterId
-|| (chapterTitle!= nil && question.chapterId == chapterTitle)
-|| (question.chapterTitle!= nil && question.chapterTitle == chapterTitle)
+|| (chapterTitle != nil && question.chapterId == chapterTitle)
+|| (question.chapterTitle != nil && question.chapterTitle == chapterTitle)
 guard chapterMatches else { return false}
 guard let subchapterId else { return true}
 return question.subchapterId == subchapterId
-|| (subchapterTitle!= nil && question.subchapterId == subchapterTitle)
-|| (question.subchapterTitle!= nil && question.subchapterTitle == subchapterTitle)
+|| (subchapterTitle != nil && question.subchapterId == subchapterTitle)
+|| (question.subchapterTitle != nil && question.subchapterTitle == subchapterTitle)
 }
 }
 
@@ -449,18 +449,18 @@ let auth = FirebaseAuthStore.shared
 private let fileManager = FileManager.default
 private let encoder: JSONEncoder = {
 let e = JSONEncoder()
-e.dateEncodingStrategy =.iso8601
+e.dateEncodingStrategy = .iso8601
 e.outputFormatting = [.sortedKeys]
 return e
 }()
 private let decoder: JSONDecoder = {
 let d = JSONDecoder()
-d.dateDecodingStrategy =.iso8601
+d.dateDecodingStrategy = .iso8601
 return d
 }()
 
 private var quizDirectory: URL {
-let docs = fileManager.urls(for:.documentDirectory, in:.userDomainMask)[0]
+let docs = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
 return docs.appendingPathComponent("quiz", isDirectory: true)
 }
 private var activeBankURL: URL { quizDirectory.appendingPathComponent("active-bank.json")}
@@ -494,12 +494,12 @@ session = loaded
 
 var questions: [QuizQuestion] {
 bank.questions.sorted {
-if $0.subject!= $1.subject { return $0.subject.rawValue < $1.subject.rawValue}
-if $0.chapterId!= $1.chapterId { return $0.chapterId < $1.chapterId}
-if ($0.subchapterId?? "")!= ($1.subchapterId?? "") {
-return ($0.subchapterId?? "") < ($1.subchapterId?? "")
+if $0.subject != $1.subject { return $0.subject.rawValue < $1.subject.rawValue}
+if $0.chapterId != $1.chapterId { return $0.chapterId < $1.chapterId}
+if ($0.subchapterId ?? "") != ($1.subchapterId ?? "") {
+return ($0.subchapterId ?? "") < ($1.subchapterId ?? "")
 }
-if $0.order!= $1.order { return $0.order < $1.order}
+if $0.order != $1.order { return $0.order < $1.order}
 return $0.id < $1.id
 }
 }
@@ -512,13 +512,13 @@ func questions(in category: QuizCategory, filter: QuizFilter) -> [QuizQuestion] 
 questions.filter { q in
 guard category.contains(q) else { return false}
 switch filter {
-case.all:
+case .all:
 return true
-case.wrong:
+case .wrong:
 guard let record = records[q.id] else { return false}
-return record.wrongCount > 0 &&!record.mastered
-case.unanswered:
-return (records[q.id]?.attempts?? 0) == 0
+return record.wrongCount > 0 && !record.mastered
+case .unanswered:
+return (records[q.id]?.attempts ?? 0) == 0
 }
 }
 }
@@ -534,7 +534,7 @@ guard let record = records[q.id], record.attempts > 0 else { continue}
 attempted += 1
 if record.firstCorrect == true { firstCorrect += 1}
 if record.lastCorrect == true { currentCorrect += 1}
-if record.wrongCount > 0 &&!record.mastered { wrong += 1}
+if record.wrongCount > 0 && !record.mastered { wrong += 1}
 if record.mastered || (record.wrongCount == 0 && record.lastCorrect == true) {
 mastered += 1
 }
@@ -557,7 +557,7 @@ existing.categoryId == category.id,
 existing.mode == mode,
 existing.filter == filter,
 !existing.questionIds.isEmpty,
-existing.questionIds.allSatisfy({ question(id: $0)!= nil}) {
+existing.questionIds.allSatisfy({ question(id: $0) != nil}) {
 return existing
 }
 return makeSession(category: category, mode: mode, filter: filter)
@@ -570,7 +570,7 @@ makeSession(category: category, mode: mode, filter: filter)
 private func makeSession(category: QuizCategory, mode: QuizMode, filter: QuizFilter) -> QuizSessionState {
 let list = questions(in: category, filter: filter)
 var optionOrders: [String: [String]] = [:]
-if filter ==.wrong {
+if filter == .wrong {
 for q in list {
 optionOrders[q.id] = shuffledOptionKeys(for: q)
 }
@@ -603,7 +603,7 @@ return newSession
 func updateSession(_ updated: QuizSessionState) {
 var copy = updated
 copy.updatedAt = Date()
-if!copy.questionIds.isEmpty {
+if !copy.questionIds.isEmpty {
 copy.index = min(max(copy.index, 0), copy.questionIds.count - 1)
 } else {
 copy.index = 0
@@ -617,7 +617,7 @@ private func shuffledOptionKeys(for question: QuizQuestion) -> [String] {
 var keys = question.options.map(\.key)
 guard keys.count > 2 else { return keys}
 var seed = UInt64(question.id.utf8.reduce(0) { ($0 &* 131) &+ UInt64($1)})
-seed &+= UInt64((records[question.id]?.attempts?? 0) + 1) &* 2_654_435_761
+seed &+= UInt64((records[question.id]?.attempts ?? 0) + 1) &* 2_654_435_761
 func nextRandom() -> UInt64 {
 seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
 return seed >> 33
@@ -636,7 +636,7 @@ return keys
 
 func recordAnswer(question: QuizQuestion, selected: [String], shuffledRetry: Bool) {
 let correct = question.isCorrect(selected: selected)
-var record = records[question.id]?? QuizAttemptRecord()
+var record = records[question.id] ?? QuizAttemptRecord()
 let now = Date()
 if record.attempts == 0 {
 record.firstSelected = selected
@@ -680,8 +680,8 @@ let schemaVersion: Int
 let revision: Int
 if let envelope = try? decoder.decode(QuizImportEnvelope.self, from: data) {
 questions = envelope.questions
-schemaVersion = envelope.schemaVersion?? QuizBankValidator.supportedSchemaVersion
-revision = envelope.revision?? 1
+schemaVersion = envelope.schemaVersion ?? QuizBankValidator.supportedSchemaVersion
+revision = envelope.revision ?? 1
 } else {
 questions = try decoder.decode([QuizQuestion].self, from: data)
 schemaVersion = QuizBankValidator.supportedSchemaVersion
@@ -768,7 +768,7 @@ return
 }
 let decoded = try decoder.decode([QuizQuestion].self, from: Data(payload.utf8))
 if let expected = chunk.fields["questionCount"]?.intValue,
-expected!= decoded.count {
+expected != decoded.count {
 message = "私有题库分片 \(chunkId) 题量对不上，暂未同步。"
 return
 }
@@ -798,9 +798,9 @@ saveSession()
 message = "私有题库同步成功：共 \(allQuestions.count) 题（revision \(revision)）。"
 } catch let error as FirestoreError {
 switch error {
-case.notFound:
+case .notFound:
 message = "私有题库还没有灌入，当前继续使用本机题库。"
-case.permissionDenied:
+case .permissionDenied:
 message = "私有题库暂时读不到：请确认 quizPrivate 规则已合并为仅本人账号可读。"
 default:
 message = error.userMessage
@@ -865,9 +865,9 @@ questions: questions
 
 static let questions: [QuizQuestion] = [
 QuizQuestion(
-id: "sample-beisong-001", subject:.beisong, partId: "edu",
+id: "sample-beisong-001", subject: .beisong, partId: "edu",
 chapterId: "ch-edu-1", chapterTitle: "第1章 教育与教育学", order: 1,
-source: "样例题（自写）", type:.single,
+source: "样例题（自写）", type: .single,
 stem: "下列哪一项最能体现教育的目的性？",
 options: [
 QuizOption(key: "A", text: "有计划地促进受教育者身心发展"),
@@ -880,9 +880,9 @@ explanation: "教育是有目的、有计划地培养人的活动；偶然影响
 knowledgeTags: ["教育的本质"], qualityFlags: ["sample"]
 ),
 QuizQuestion(
-id: "sample-beisong-002", subject:.beisong, partId: "edu",
+id: "sample-beisong-002", subject: .beisong, partId: "edu",
 chapterId: "ch-edu-1", chapterTitle: "第1章 教育与教育学", order: 2,
-source: "样例题（自写）", type:.multiple,
+source: "样例题（自写）", type: .multiple,
 stem: "下列属于教育基本要素的有（　）。",
 options: [
 QuizOption(key: "A", text: "教育者"),
@@ -895,9 +895,9 @@ explanation: "教育的基本要素通常包括教育者、受教育者和教育
 knowledgeTags: ["教育要素"], qualityFlags: ["sample"]
 ),
 QuizQuestion(
-id: "sample-beisong-003", subject:.beisong, partId: "psy",
+id: "sample-beisong-003", subject: .beisong, partId: "psy",
 chapterId: "ch-psy-2", chapterTitle: "第2章 认知过程（一）：感觉、知觉、注意", order: 1,
-source: "样例题（自写）", type:.judgement,
+source: "样例题（自写）", type: .judgement,
 stem: "注意的分配是指在同一时间内把注意指向不同对象。",
 options: [
 QuizOption(key: "A", text: "正确"),
@@ -908,9 +908,9 @@ explanation: "注意分配强调同一时间内注意指向两种或两种以上
 knowledgeTags: ["注意"], qualityFlags: ["sample"]
 ),
 QuizQuestion(
-id: "sample-beisong-004", subject:.beisong, partId: "edpsy",
+id: "sample-beisong-004", subject: .beisong, partId: "edpsy",
 chapterId: "ch-edpsy-1", order: 1,
-source: "样例题（自写）", type:.single,
+source: "样例题（自写）", type: .single,
 stem: "学生通过观察榜样行为而学习，属于哪类学习？",
 options: [
 QuizOption(key: "A", text: "观察学习"),
@@ -923,10 +923,10 @@ explanation: "观察榜样并习得行为，是班杜拉所说的观察学习。
 knowledgeTags: ["观察学习"], qualityFlags: ["sample"]
 ),
 QuizQuestion(
-id: "sample-tiyu-001", subject:.tiyu, partId: nil,
+id: "sample-tiyu-001", subject: .tiyu, partId: nil,
 chapterId: "运动解剖学", chapterTitle: "运动解剖学",
 subchapterId: "人体基本结构", subchapterTitle: "人体基本结构", order: 1,
-source: "样例题（自写）", type:.single,
+source: "样例题（自写）", type: .single,
 stem: "人体运动系统的组成不包括下列哪一项？",
 options: [
 QuizOption(key: "A", text: "骨"),
@@ -939,10 +939,10 @@ explanation: "运动系统由骨、骨连结和骨骼肌组成；神经系统负
 knowledgeTags: ["运动系统"], qualityFlags: ["sample"]
 ),
 QuizQuestion(
-id: "sample-tiyu-002", subject:.tiyu, partId: nil,
+id: "sample-tiyu-002", subject: .tiyu, partId: nil,
 chapterId: "运动生理学", chapterTitle: "运动生理学",
 subchapterId: "血液与心血管", subchapterTitle: "血液与心血管", order: 1,
-source: "样例题（自写）", type:.multiple,
+source: "样例题（自写）", type: .multiple,
 stem: "下列哪些属于心血管系统的主要功能？",
 options: [
 QuizOption(key: "A", text: "运输氧和营养物质"),
@@ -955,10 +955,10 @@ explanation: "心血管系统主要承担运输和调节功能；肌丝滑行发
 knowledgeTags: ["心血管系统"], qualityFlags: ["sample"]
 ),
 QuizQuestion(
-id: "sample-tiyu-003", subject:.tiyu, partId: nil,
+id: "sample-tiyu-003", subject: .tiyu, partId: nil,
 chapterId: "篮球运动", chapterTitle: "篮球运动",
 subchapterId: "移动与传接球技术", subchapterTitle: "移动与传接球技术", order: 1,
-source: "样例题（自写）", type:.judgement,
+source: "样例题（自写）", type: .judgement,
 stem: "篮球传球时，传球手应尽量使球的飞行路线与接球人的移动方向相配合。",
 options: [
 QuizOption(key: "A", text: "正确"),
@@ -969,10 +969,10 @@ explanation: "传球要考虑接球人的位置和移动方向，提前量有助
 knowledgeTags: ["篮球传球"], qualityFlags: ["sample"]
 ),
 QuizQuestion(
-id: "sample-tiyu-004", subject:.tiyu, partId: nil,
+id: "sample-tiyu-004", subject: .tiyu, partId: nil,
 chapterId: "田径运动", chapterTitle: "田径运动",
 subchapterId: "短跑与起跑", subchapterTitle: "短跑与起跑", order: 1,
-source: "样例题（自写）", type:.single,
+source: "样例题（自写）", type: .single,
 stem: "短跑起跑后加速阶段的主要任务是（　）。",
 options: [
 QuizOption(key: "A", text: "逐步提高步频和步长并过渡到途中跑"),
