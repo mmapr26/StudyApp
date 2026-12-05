@@ -277,9 +277,11 @@ final class QuizJumpUITests: XCTestCase {
         XCTAssertTrue(staticText(containing: "跳转种子题一").waitForExistence(timeout: 10),
                       "刷题页首题应是种子题一")
         let optionA = app.buttons["quiz.option.A"].firstMatch
-        // iPhone 横屏高度小，选项在 ScrollView 折叠线以下时不在无障碍树里，
-        // 先滚到可点再断言（选项按钮本身无嵌套合并问题）。
-        XCTAssertTrue(scrollUntilHittable(optionA), "刷题页没有 A 选项")
+        // 与 QuizUITests 竖屏同款：等选项出现后直接点。不能用
+        // scrollUntilHittable——A 选项本就在首屏，helper 首查不可点
+        // （转场未稳）就上滚，把选项滚出屏后 frame 为零、误判方向
+        // 连滚 10 次仍不可点（CI 第七轮实测：选项全程 exists）。
+        XCTAssertTrue(optionA.waitForExistence(timeout: 5), "刷题页没有 A 选项")
         optionA.tap()
         let confirm = app.buttons["quiz.confirm"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "刷题页没有确认按钮")
