@@ -111,6 +111,7 @@ extension View {
                     }
                     .padding(20)
                     .presentationDetents([.medium])
+                }
             }
             .alert("操作失败", isPresented: Binding(
                 get: { runner.errorMessage != nil },
