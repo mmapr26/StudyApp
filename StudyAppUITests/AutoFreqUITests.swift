@@ -38,13 +38,27 @@ final class AutoFreqUITests: XCTestCase {
         app.descendants(matching: .any)[identifier].firstMatch
     }
 
-    /// 在当前列表里向下滚，直到元素出现（最多滚 6 次）。
-    private func scrollUntilExists(_ element: XCUIElement, timeout: TimeInterval = 2) -> Bool {
-        for _ in 0..<6 where !element.exists {
-            app.swipeUp()
+    /// 在指定横坐标处小步拖拽，直到元素出现。app.swipeUp/Down 从
+    /// 屏幕中心滑，iPad 上滚的是详情区不是侧栏（CI 实测章行滚不回）；
+    /// 侧栏拖拽点取 x=0.14（侧栏 340pt / 横屏宽约 1180pt），
+    /// 详情区取 0.65，全宽页取 0.5。
+    private func scrollUntilExists(_ element: XCUIElement,
+                                   dragX: CGFloat = 0.5,
+                                   timeout: TimeInterval = 2) -> Bool {
+        for _ in 0..<10 where !element.exists {
+            drag(dragX: dragX, up: true)
             _ = element.waitForExistence(timeout: timeout)
         }
         return element.exists
+    }
+
+    private func drag(dragX: CGFloat, up: Bool) {
+        let start = app.coordinate(withNormalizedOffset:
+            CGVector(dx: dragX, dy: up ? 0.65 : 0.35))
+        let end = app.coordinate(withNormalizedOffset:
+            CGVector(dx: dragX, dy: up ? 0.45 : 0.55))
+        start.press(forDuration: 0.05, thenDragTo: end,
+                    withVelocity: .slow, thenHoldForDuration: 0.05)
     }
 
     func testAutoFreqBadgesThresholdsAndToggleKeepsManualStars() {
@@ -58,20 +72,20 @@ final class AutoFreqUITests: XCTestCase {
 
         // 目录：第 6 章压线进 Top 5，出高频章徽标（可能要滚一下侧栏/列表）。
         let chapter6Badge = element("autofreq.chapter.ch-edu-6")
-        XCTAssertTrue(scrollUntilExists(chapter6Badge),
+        XCTAssertTrue(scrollUntilExists(chapter6Badge, dragX: 0.14),
                       "第 6 章压线进 Top 5，应有高频章徽标")
 
         // 进第 1 章：题次 3 的卡出高频徽标，题次 2 的卡不出；人工 ★★★ 在。
         // 滚过头时第 1 章可能已不在屏上，先滚回顶部再点。
-        for _ in 0..<6 where !chapter1.isHittable {
-            app.swipeDown()
+        for _ in 0..<10 where !chapter1.isHittable {
+            drag(dragX: 0.14, up: false)
             _ = chapter1.waitForExistence(timeout: 1)
         }
         XCTAssertTrue(chapter1.isHittable, "第 1 章行滚回后仍不可点")
         chapter1.tap()
 
         let knowledgeBadge = element("autofreq.knowledge.bs-ch-edu-1-001")
-        XCTAssertTrue(scrollUntilExists(knowledgeBadge),
+        XCTAssertTrue(scrollUntilExists(knowledgeBadge, dragX: 0.65),
                       "题次 3 达阈值，应有自动高频徽标")
         XCTAssertFalse(element("autofreq.knowledge.bs-ch-edu-1-002").exists,
                        "题次 2 未达阈值，不应有自动高频徽标")

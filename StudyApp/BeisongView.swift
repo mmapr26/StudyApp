@@ -634,11 +634,11 @@ struct BeisongChapterCardsView: View {
                         ForEach(sections) { section in
                             Section(header: BeisongSectionHeader(title: section.title, count: section.cards.count)) {
                                 ForEach(section.cards) { card in
-                                    Button {
-                                        navCardId = card.id
-                                        showNavCard = true
-                                    } label: {
-                                        HStack(spacing: 10) {
+                                    // 不用 Button 包整行：嵌套 Button + .onDrag 时
+                                    // 内层徽标/勾选的无障碍元素被合并吞掉（CI 实测
+                                    // 徽标 identifier 不存在）；容器手势 +
+                                    // children:.contain 让内层按钮各自暴露。
+                                    HStack(spacing: 10) {
                                             CheckButton(checked: progressStore.isChecked(card.id)) {
                                                 progressStore.toggle(card.id)
                                             }
@@ -671,10 +671,13 @@ struct BeisongChapterCardsView: View {
                                                 .foregroundColor(AppTheme.secondaryText)
                                                 .accessibilityHidden(true)
                                         }
-                                        .padding(.vertical, 2)
-                                        .contentShape(Rectangle())
+                                    .padding(.vertical, 2)
+                                    .contentShape(Rectangle())
+                                    .onTapGesture {
+                                        navCardId = card.id
+                                        showNavCard = true
                                     }
-                                    .buttonStyle(.plain)
+                                    .accessibilityElement(children: .contain)
                                     .accessibilityIdentifier("beisong.card.\(card.id)")
                                     .id(card.id)
                                     .listRowBackground(dragState.dropTargetCardId == card.id ? AppTheme.blue.opacity(0.20) : (currentCardId == card.id ? AppTheme.blue.opacity(0.10) : Color.clear))
@@ -789,8 +792,9 @@ struct BeisongCardCell: View {
     let onSelect: () -> Void
 
     var body: some View {
-        Button(action: onSelect) {
-            VStack(alignment: .leading, spacing: 6) {
+        // 同列表行：不用 Button 包整格（嵌套 Button + .onDrag 合并
+        // 无障碍子元素，徽标/勾选 identifier 被吞，CI 实测）。
+        VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     StarBadge(stars: card.level)
                     AutoFreqKnowledgeBadge(knowledgeId: card.webKey,
@@ -825,9 +829,9 @@ struct BeisongCardCell: View {
                 RoundedRectangle(cornerRadius: 16)
                     .stroke(AppTheme.blue, lineWidth: highlighted ? 2 : 0)
             )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+        .contentShape(Rectangle())
+        .onTapGesture { onSelect() }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("beisong.card.\(card.id)")
     }
 }

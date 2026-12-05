@@ -45,13 +45,27 @@ final class QuizJumpUITests: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
-    /// 向下滚直到元素可点（最多 6 次）；已可点直接返回。
-    private func scrollUntilHittable(_ element: XCUIElement) -> Bool {
-        for _ in 0..<6 where !element.isHittable {
-            app.swipeUp()
+    /// 小步拖拽滚到元素可点：app.swipeUp() 全屏一滑会把选项滚过头
+    /// （iPhone CI 实测 6 滑后选项仍不可点），且滚错容器（iPad 侧栏）。
+    /// 按元素位置决定方向、每次只拖约 1/5 屏，dragX 指定拖拽横坐标
+    /// （iPad 侧栏约 0.14、详情区约 0.65、全宽页 0.5）。
+    private func scrollUntilHittable(_ element: XCUIElement,
+                                     dragX: CGFloat = 0.5) -> Bool {
+        for _ in 0..<10 {
+            if element.exists && element.isHittable { return true }
+            let window = app.windows.firstMatch.frame
+            // 元素在屏下方/未渲染 → 内容上滚；已滚过头（在屏上方）→ 下滚。
+            let scrollUp = !element.exists || element.frame.height == 0
+                || element.frame.midY >= window.midY
+            let start = app.coordinate(withNormalizedOffset:
+                CGVector(dx: dragX, dy: scrollUp ? 0.65 : 0.35))
+            let end = app.coordinate(withNormalizedOffset:
+                CGVector(dx: dragX, dy: scrollUp ? 0.45 : 0.55))
+            start.press(forDuration: 0.05, thenDragTo: end,
+                        withVelocity: .slow, thenHoldForDuration: 0.05)
             _ = element.waitForExistence(timeout: 1)
         }
-        return element.isHittable
+        return element.exists && element.isHittable
     }
 
     /// 进教基第 1 章卡片列表，返回首卡的高频徽标（跳转入口）。
@@ -59,12 +73,12 @@ final class QuizJumpUITests: XCTestCase {
         // 稳定 identifier：List(selection:) 行元素类型会在 Button / Other 间漂移。
         let chapter1 = element("beisong.chapter.ch-edu-1")
         XCTAssertTrue(chapter1.waitForExistence(timeout: 15), "教基章列表没出现")
-        XCTAssertTrue(scrollUntilHittable(chapter1), "第 1 章行不可点")
+        XCTAssertTrue(scrollUntilHittable(chapter1, dragX: 0.14), "第 1 章行不可点")
         chapter1.tap()
 
         let badge = element("autofreq.knowledge.bs-ch-edu-1-001")
         XCTAssertTrue(badge.waitForExistence(timeout: 10), "首卡没有自动高频徽标")
-        XCTAssertTrue(scrollUntilHittable(badge), "首卡高频徽标不可点")
+        XCTAssertTrue(scrollUntilHittable(badge, dragX: 0.65), "首卡高频徽标不可点")
         return badge
     }
 
@@ -125,7 +139,7 @@ final class QuizJumpUITests: XCTestCase {
 
         let chapterBadge = element("autofreq.chapter.ch-edu-1")
         XCTAssertTrue(chapterBadge.waitForExistence(timeout: 15), "第 1 章没有高频章徽标")
-        XCTAssertTrue(scrollUntilHittable(chapterBadge), "高频章徽标不可点")
+        XCTAssertTrue(scrollUntilHittable(chapterBadge, dragX: 0.14), "高频章徽标不可点")
         chapterBadge.tap()
 
         // 章节徽标定位到该章映射题组首题，不是跳章节开头。
@@ -215,10 +229,7 @@ final class QuizJumpUITests: XCTestCase {
         quizTab.tap()
 
         let category = app.buttons["quiz.category.ch-edu-1"].firstMatch
-        for _ in 0..<5 where !category.exists {
-            app.swipeUp()
-            _ = category.waitForExistence(timeout: 1)
-        }
+        _ = scrollUntilHittable(category)
         XCTAssertTrue(category.waitForExistence(timeout: 10), "刷题页没有教基第一章分类")
         category.tap()
 

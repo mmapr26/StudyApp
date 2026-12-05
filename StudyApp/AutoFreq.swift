@@ -406,10 +406,11 @@ final class AutoFreqStore: ObservableObject {
 /// （有关联题才显示）。点高频跳该知识点映射题（主考点 + 关联考点），
 /// 点关联只跳关联题组（题数与徽标 N 一致），uncertain 都不挂
 /// （见 QuizJump.swift）。徽标多嵌在行按钮标签里，用 plain 样式的
-/// 内层按钮承接点按，不触发外层行跳转。注意：外层行只能用普通
-/// Button + 编程式导航，不能用 NavigationLink 包整行——List 行会把
+/// 内层按钮承接点按，不触发外层行跳转。注意：外层行不能用
+/// NavigationLink 或 Button 包整行——嵌套按钮（叠加 .onDrag）会把
 /// 子元素合并成一个无障碍元素，徽标 identifier 不暴露、辅助技术
-/// 点不到（v2.8.3 CI 实测）；普通 Button 包行则内层按钮各自暴露。
+/// 点不到（v2.8.3 CI 两轮实测）；行容器改 onTapGesture +
+/// accessibilityElement(children: .contain)，内层按钮各自暴露。
 struct AutoFreqKnowledgeBadge: View {
     /// 教基传卡 webKey，体育传卡 id。
     let knowledgeId: String

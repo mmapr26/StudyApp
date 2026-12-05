@@ -594,21 +594,22 @@ struct TiyuSubchapterCardsView: View {
     private func section(_ title: String, cards: [TiyuCard]) -> some View {
         Section(title) {
             ForEach(cards) { card in
-                Button {
+                // 不用 Button 包整行：嵌套 Button + .onDrag 合并无障碍
+                // 子元素，行内高频徽标 identifier 被吞（教基 CI 实测）。
+                HStack(spacing: 8) {
+                    TiyuCardRow(card: card)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .appFont(12, .semibold)
+                        .foregroundColor(AppTheme.secondaryText)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+                .onTapGesture {
                     navCardId = card.id
                     showNavCard = true
-                } label: {
-                    HStack(spacing: 8) {
-                        TiyuCardRow(card: card)
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .appFont(12, .semibold)
-                            .foregroundColor(AppTheme.secondaryText)
-                            .accessibilityHidden(true)
-                    }
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("tiyu.card.\(card.id)")
                 .listRowBackground(dragState.dropTargetCardId == card.id ? AppTheme.blue.opacity(0.20) : (currentCardId == card.id ? AppTheme.blue.opacity(0.10) : Color.clear))
                 .onDrag {
@@ -630,11 +631,8 @@ struct TiyuSubchapterCardsView: View {
                 .foregroundColor(AppTheme.secondaryText)
             LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: width, spacing: 12), spacing: 12) {
                 ForEach(cards) { card in
-                    Button {
-                        navCardId = card.id
-                        showNavCard = true
-                    } label: {
-                        TiyuCardRow(card: card)
+                    // 同列表行：容器手势 + children:.contain，徽标可达。
+                    TiyuCardRow(card: card)
                             .padding(display.density == .compact ? 10 : 14)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .studyCard()
@@ -642,9 +640,12 @@ struct TiyuSubchapterCardsView: View {
                                 RoundedRectangle(cornerRadius: 16)
                                     .stroke(AppTheme.blue, lineWidth: currentCardId == card.id ? 2 : 0)
                             )
-                        .contentShape(Rectangle())
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        navCardId = card.id
+                        showNavCard = true
                     }
-                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("tiyu.card.\(card.id)")
                     .id(card.id)
                     .overlay(
