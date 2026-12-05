@@ -83,34 +83,34 @@ extension View {
                 case .login:
                     LoginView(auth: CloudSyncStore.shared.auth)
                 case .prompt:
-                    NavigationStack {
-                        Form {
-                            TextField("名称", text: Binding(
-                                get: { prompt.text },
-                                set: { prompt.text = $0 }
-                            ))
-                            .autocorrectionDisabled()
-                        }
-                        .navigationTitle(prompt.title)
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button("取消") { prompt.isPresented = false }
-                                    .accessibilityIdentifier("directoryPrompt.cancel")
+                    // 不用 NavigationStack 工具栏：嵌套 sheet 里 iPad 上工具栏按钮
+                    // 不进无障碍树（云端自测实测），标题与按钮直接放正文里。
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text(prompt.title)
+                            .appFont(17, .semibold)
+                        TextField("名称", text: Binding(
+                            get: { prompt.text },
+                            set: { prompt.text = $0 }
+                        ))
+                        .textFieldStyle(.roundedBorder)
+                        .autocorrectionDisabled()
+                        HStack {
+                            Button("取消") { prompt.isPresented = false }
+                                .accessibilityIdentifier("directoryPrompt.cancel")
+                            Spacer()
+                            Button("保存") {
+                                let name = prompt.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                                guard !name.isEmpty, let action = prompt.action else { return }
+                                prompt.isPresented = false
+                                runner.run { try await action(name) }
                             }
-                            ToolbarItem(placement: .confirmationAction) {
-                                Button("保存") {
-                                    let name = prompt.text.trimmingCharacters(in: .whitespacesAndNewlines)
-                                    guard !name.isEmpty, let action = prompt.action else { return }
-                                    prompt.isPresented = false
-                                    runner.run { try await action(name) }
-                                }
-                                .accessibilityIdentifier("directoryPrompt.save")
-                            }
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("directoryPrompt.save")
                         }
+                        Spacer()
                     }
+                    .padding(20)
                     .presentationDetents([.medium])
-                }
             }
             .alert("操作失败", isPresented: Binding(
                 get: { runner.errorMessage != nil },
