@@ -69,6 +69,24 @@ final class QuizJumpUITests: XCTestCase {
         return element.exists && element.isHittable
     }
 
+    /// 向下滚回上方元素：元素在折叠线上方未渲染时 scrollUntilHittable
+    /// 会误判方向一直上滚，关 sheet 回列表找首卡徽标用这个。
+    private func scrollBackUntilHittable(_ element: XCUIElement,
+                                         dragX: CGFloat = 0.5) -> Bool {
+        for _ in 0..<10 {
+            if element.exists && element.isHittable { return true }
+            let start = app.coordinate(withNormalizedOffset:
+                CGVector(dx: dragX, dy: 0.30))
+            let end = app.coordinate(withNormalizedOffset:
+                CGVector(dx: dragX, dy: 0.60))
+            start.press(forDuration: 0.01, thenDragTo: end,
+                        withVelocity: XCUIGestureVelocity(rawValue: 600),
+                        thenHoldForDuration: 0.01)
+            _ = element.waitForExistence(timeout: 1)
+        }
+        return element.exists && element.isHittable
+    }
+
     /// 进教基第 1 章卡片列表，返回首卡的高频徽标（跳转入口）。
     private func openChapter1KnowledgeBadge() -> XCUIElement {
         // 稳定 identifier：List(selection:) 行元素类型会在 Button / Other 间漂移。
@@ -178,7 +196,10 @@ final class QuizJumpUITests: XCTestCase {
         // 不是独立 staticText，读徽标元素 label 断言题次。
         XCTAssertTrue(secondaryBadge1.label.contains("映射 1 题次"),
                       "第 1 卡关联徽标应显示关联 1")
-        XCTAssertTrue(secondaryBadge2.waitForExistence(timeout: 5),
+        // iPhone 横屏高度小，第 2 卡在折叠线下未渲染时不在无障碍树里，
+        // 先滚到可点再断言（CI 第六轮实测；滚一小步首卡仍在附近，
+        // 关 sheet 后再滚回找首卡徽标）。
+        XCTAssertTrue(scrollUntilHittable(secondaryBadge2, dragX: 0.65),
                       "第 2 卡应有关联徽标")
         XCTAssertTrue(secondaryBadge2.label.contains("映射 2 题次"),
                       "第 2 卡关联徽标应显示关联 2")
@@ -187,7 +208,6 @@ final class QuizJumpUITests: XCTestCase {
 
         // 点第 2 卡关联徽标：只跳关联题组（q1/q2 共 2 题），
         // 首题标关联考点，题干是 q1。
-        XCTAssertTrue(scrollUntilHittable(secondaryBadge2, dragX: 0.65), "第 2 卡关联徽标不可点")
         secondaryBadge2.tap()
         XCTAssertTrue(staticText(containing: "第 1 / 2 题").waitForExistence(timeout: 10),
                       "关联徽标应只跳关联题组（2 题）")
@@ -224,7 +244,7 @@ final class QuizJumpUITests: XCTestCase {
         XCTAssertTrue(staticText(containing: "第 1 / 2 题").waitForExistence(timeout: 10),
                       "关卡片后没有回到题目")
         app.buttons["quizjump.close"].firstMatch.tap()
-        XCTAssertTrue(primaryBadge.waitForExistence(timeout: 10),
+        XCTAssertTrue(scrollBackUntilHittable(primaryBadge, dragX: 0.65),
                       "关闭跳转页后没有回到原章节卡片位置")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
@@ -241,11 +261,18 @@ final class QuizJumpUITests: XCTestCase {
         quizTab.tap()
 
         let category = app.buttons["quiz.category.ch-edu-1"].firstMatch
-        _ = scrollUntilHittable(category)
+        // 与 QuizUITests 同款找分类：iPhone 上头部卡片较长，第一章可能
+        // 在首屏下方未渲染，app.swipeUp 找（小步 press-drag 实测不稳）。
+        for _ in 0..<5 where !category.exists {
+            app.swipeUp()
+            _ = category.waitForExistence(timeout: 1)
+        }
         XCTAssertTrue(category.waitForExistence(timeout: 10), "刷题页没有教基第一章分类")
+        XCTAssertTrue(scrollUntilHittable(category), "教基第一章分类不可点")
         // 同章行：分类行内有「高频章」徽标，点行中心会点中徽标打开
-        // 跳转 sheet（题干在、quiz.option.A 不在），点左侧标题区进答题页。
-        category.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5)).tap()
+        // 跳转 sheet（题干在、quiz.option.A 不在）；竖屏点左侧标题区
+        // 没进答题页（CI 第六轮实测），点右侧统计区进答题页。
+        category.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
 
         XCTAssertTrue(staticText(containing: "跳转种子题一").waitForExistence(timeout: 10),
                       "刷题页首题应是种子题一")
