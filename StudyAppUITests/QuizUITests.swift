@@ -31,18 +31,27 @@ final class QuizUITests: XCTestCase {
         app.descendants(matching: .any)[identifier].firstMatch
     }
 
+    private func staticText(containing text: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
     private func openQuizFirstChapter() {
         let quizTab = app.buttons["刷题"].firstMatch
         XCTAssertTrue(quizTab.waitForExistence(timeout: 15), "没有「刷题」入口")
         quizTab.tap()
 
         let category = app.buttons["quiz.category.ch-edu-1"].firstMatch
+        // iPhone 上头部卡片较长，第一章可能在首屏下方，List 未渲染时不在无障碍树里。
+        for _ in 0..<5 where !category.exists {
+            app.swipeUp()
+            _ = category.waitForExistence(timeout: 1)
+        }
         XCTAssertTrue(category.waitForExistence(timeout: 10), "刷题页没有教基第一章分类")
         category.tap()
 
         let stem = element("quiz.stem")
         XCTAssertTrue(stem.waitForExistence(timeout: 10), "答题页没有题干")
-        XCTAssertTrue(stem.label.contains("样例"), "样例题没有显示出来")
+        XCTAssertTrue(staticText(containing: "样例").waitForExistence(timeout: 5), "样例题没有显示出来")
     }
 
     func testQuizPracticeWrongAnswerShowsExplanationAndAnswerCard() {
@@ -57,9 +66,8 @@ final class QuizUITests: XCTestCase {
         XCTAssertTrue(confirm.isEnabled, "选了选项后确认按钮仍不可用")
         confirm.tap()
 
-        let result = element("quiz.result")
-        XCTAssertTrue(result.waitForExistence(timeout: 5), "确认后没有判题结果")
-        XCTAssertTrue(result.label.contains("回答错误"), "选错后没有显示回答错误")
+        XCTAssertTrue(element("quiz.result").waitForExistence(timeout: 5), "确认后没有判题结果")
+        XCTAssertTrue(staticText(containing: "回答错误").waitForExistence(timeout: 5), "选错后没有显示回答错误")
 
         let explanation = element("quiz.explanation")
         XCTAssertTrue(explanation.waitForExistence(timeout: 5), "确认后没有解析")
@@ -72,8 +80,7 @@ final class QuizUITests: XCTestCase {
         XCTAssertTrue(second.waitForExistence(timeout: 5), "答题卡没有第 2 题")
         second.tap()
 
-        let stem = element("quiz.stem")
-        XCTAssertTrue(stem.waitForExistence(timeout: 5), "答题卡跳题后没有题干")
+        XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 5), "答题卡跳题后没有题干")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
@@ -98,8 +105,7 @@ final class QuizUITests: XCTestCase {
             stillSubmit.tap()
         }
 
-        let result = element("quiz.result")
-        XCTAssertTrue(result.waitForExistence(timeout: 5), "提交后没有判题结果")
-        XCTAssertTrue(result.label.contains("回答正确"), "提交后第一题应显示回答正确")
+        XCTAssertTrue(element("quiz.result").waitForExistence(timeout: 5), "提交后没有判题结果")
+        XCTAssertTrue(staticText(containing: "回答正确").waitForExistence(timeout: 5), "提交后第一题应显示回答正确")
     }
 }
