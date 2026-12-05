@@ -157,6 +157,7 @@ struct BeisongView: View {
         }
         .frame(width: 340)
         .navigationTitle("教基")
+        .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $searchText, prompt: "搜卡片标题或正文")
         .navigationDestination(isPresented: $showSearchCard) {
             if let dest = selectedSearchCard,
@@ -251,16 +252,15 @@ struct BeisongView: View {
 
     /// 顶部筛选 chips（普通按钮，不放在 List 行里，点按不再被 List 吃掉）。
     private var partChips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                partChip(label: "全部", id: "全部")
-                ForEach(parts) { part in
-                    partChip(label: part.name, id: part.id)
-                }
+        // 侧栏只有 340pt，横滑会把最后一个 chip 切一半；改换行排布，全部露全
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 64), spacing: 8)], alignment: .leading, spacing: 8) {
+            partChip(label: "全部", id: "全部")
+            ForEach(parts) { part in
+                partChip(label: part.name, id: part.id)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
         .background(AppTheme.cardBackground)
     }
 

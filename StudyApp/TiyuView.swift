@@ -151,6 +151,7 @@ struct TiyuView: View {
         }
         .pageListStyle()
         .navigationTitle("学科体育")
+        .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $searchText, prompt: "搜卡片标题或正文")
         .navigationDestination(isPresented: $showSearchCard) {
             if let dest = selectedSearchCard,
