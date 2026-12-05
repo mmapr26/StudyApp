@@ -41,6 +41,12 @@ struct BeisongView: View {
         contentStore.content?.beisong.parts ?? []
     }
 
+    /// 选了某个部分时侧栏/列表只显示该部分；选「全部」才显示四部分
+    private var visibleParts: [BeisongPart] {
+        if selectedPart == "全部" { return parts }
+        return parts.filter { $0.id == selectedPart }
+    }
+
     private var chapters: [BeisongChapter] {
         let all = contentStore.content?.beisong.chapters ?? []
         if selectedPart == "全部" { return all }
@@ -122,7 +128,7 @@ struct BeisongView: View {
                 if searching {
                     searchResults
                 } else {
-                    ForEach(parts) { part in
+                    ForEach(visibleParts) { part in
                         Section(header: partHeader(part)) {
                             if !collapsedParts.contains(part.id) {
                                 ForEach(chapters.filter { $0.part == part.id }) { chapter in
@@ -218,7 +224,7 @@ struct BeisongView: View {
                 if searching {
                     searchResults
                 } else {
-                    ForEach(parts) { part in
+                    ForEach(visibleParts) { part in
                         Section(header: partHeader(part)) {
                             if !collapsedParts.contains(part.id) {
                                 ForEach(chapters.filter { $0.part == part.id }) { chapter in
