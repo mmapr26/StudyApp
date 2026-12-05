@@ -77,9 +77,9 @@ case key, text, imageURL
 
 init(from decoder: Decoder) throws {
 let c = try decoder.container(keyedBy: CodingKeys.self)
-key = try c.decode(String.self, forKey:.key).uppercased()
-text = try c.decodeIfPresent(String.self, forKey:.text) ?? ""
-imageURL = try c.decodeIfPresent(String.self, forKey:.imageURL)
+key = try c.decode(String.self, forKey: .key).uppercased()
+text = try c.decodeIfPresent(String.self, forKey: .text) ?? ""
+imageURL = try c.decodeIfPresent(String.self, forKey: .imageURL)
 }
 }
 
@@ -179,40 +179,40 @@ self.stemImageURL = stemImageURL
 
 init(from decoder: Decoder) throws {
 let c = try decoder.container(keyedBy: CodingKeys.self)
-id = try c.decode(String.self, forKey:.id)
-let subjectRaw = try c.decode(String.self, forKey:.subject)
+id = try c.decode(String.self, forKey: .id)
+let subjectRaw = try c.decode(String.self, forKey: .subject)
 guard let parsedSubject = QuizSubject(normalizing: subjectRaw) else {
 throw DecodingError.dataCorruptedError(
-forKey:.subject, in: c, debugDescription: "未知 subject：\(subjectRaw)")
+forKey: .subject, in: c, debugDescription: "未知 subject：\(subjectRaw)")
 }
 subject = parsedSubject
-partId = try c.decodeIfPresent(String.self, forKey:.partId)
-chapterId = try c.decode(String.self, forKey:.chapterId)
-chapterTitle = try c.decodeIfPresent(String.self, forKey:.chapterTitle)
-subchapterId = try c.decodeIfPresent(String.self, forKey:.subchapterId)
-subchapterTitle = try c.decodeIfPresent(String.self, forKey:.subchapterTitle)
-order = try c.decodeIfPresent(Int.self, forKey:.order) ?? 0
-originalChapter = try c.decodeIfPresent(String.self, forKey:.originalChapter)
-originalPage = try c.decodeIfPresent(Int.self, forKey:.originalPage)
-cardKey = try c.decodeIfPresent(String.self, forKey:.cardKey)
-source = try c.decodeIfPresent(String.self, forKey:.source)
-year = try c.decodeIfPresent(Int.self, forKey:.year)
-let typeRaw = try c.decode(String.self, forKey:.type)
+partId = try c.decodeIfPresent(String.self, forKey: .partId)
+chapterId = try c.decode(String.self, forKey: .chapterId)
+chapterTitle = try c.decodeIfPresent(String.self, forKey: .chapterTitle)
+subchapterId = try c.decodeIfPresent(String.self, forKey: .subchapterId)
+subchapterTitle = try c.decodeIfPresent(String.self, forKey: .subchapterTitle)
+order = try c.decodeIfPresent(Int.self, forKey: .order) ?? 0
+originalChapter = try c.decodeIfPresent(String.self, forKey: .originalChapter)
+originalPage = try c.decodeIfPresent(Int.self, forKey: .originalPage)
+cardKey = try c.decodeIfPresent(String.self, forKey: .cardKey)
+source = try c.decodeIfPresent(String.self, forKey: .source)
+year = try c.decodeIfPresent(Int.self, forKey: .year)
+let typeRaw = try c.decode(String.self, forKey: .type)
 guard let parsedType = QuizQuestionType(normalizing: typeRaw) else {
 throw DecodingError.dataCorruptedError(
-forKey:.type, in: c, debugDescription: "未知 type：\(typeRaw)")
+forKey: .type, in: c, debugDescription: "未知 type：\(typeRaw)")
 }
 type = parsedType
-stem = try c.decode(String.self, forKey:.stem)
-options = try c.decode([QuizOption].self, forKey:.options)
-answer = try c.decode([String].self, forKey:.answer).map { $0.uppercased()}
-explanation = try c.decodeIfPresent(String.self, forKey:.explanation) ?? ""
-knowledgeTags = try c.decodeIfPresent([String].self, forKey:.knowledgeTags) ?? []
-tags = try c.decodeIfPresent([String].self, forKey:.tags) ?? []
-qualityFlags = try c.decodeIfPresent([String].self, forKey:.qualityFlags) ?? []
-groupId = try c.decodeIfPresent(String.self, forKey:.groupId)
-material = try c.decodeIfPresent(String.self, forKey:.material)
-stemImageURL = try c.decodeIfPresent(String.self, forKey:.stemImageURL)
+stem = try c.decode(String.self, forKey: .stem)
+options = try c.decode([QuizOption].self, forKey: .options)
+answer = try c.decode([String].self, forKey: .answer).map { $0.uppercased()}
+explanation = try c.decodeIfPresent(String.self, forKey: .explanation) ?? ""
+knowledgeTags = try c.decodeIfPresent([String].self, forKey: .knowledgeTags) ?? []
+tags = try c.decodeIfPresent([String].self, forKey: .tags) ?? []
+qualityFlags = try c.decodeIfPresent([String].self, forKey: .qualityFlags) ?? []
+groupId = try c.decodeIfPresent(String.self, forKey: .groupId)
+material = try c.decodeIfPresent(String.self, forKey: .material)
+stemImageURL = try c.decodeIfPresent(String.self, forKey: .stemImageURL)
 }
 }
 
@@ -250,7 +250,7 @@ errors.append("题库为空")
 
 var seenIds = Set<String>()
 for (index, q) in questions.enumerated() {
-let label = q.id.isEmpty? "第 \(index + 1) 题": q.id
+let label = q.id.isEmpty ? "第 \(index + 1) 题" : q.id
 if q.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
 errors.append("\(label)：id 为空")
 } else if q.id.contains(where: { $0.isWhitespace}) {
@@ -356,10 +356,10 @@ let wrong: Int
 let mastered: Int
 
 var firstAccuracy: Double? {
-attempted > 0? Double(firstCorrect) / Double(attempted): nil
+attempted > 0 ? Double(firstCorrect) / Double(attempted) : nil
 }
 var currentAccuracy: Double? {
-attempted > 0? Double(currentCorrect) / Double(attempted): nil
+attempted > 0 ? Double(currentCorrect) / Double(attempted) : nil
 }
 }
 
@@ -727,7 +727,7 @@ message = "已切回自写样例题。"
 /// 图片不进 Firestore，只存 URL。规则必须只允许本人账号读取，并与现有
 /// beisong/tiyu 规则合并测试，不能覆盖现有规则。
 func syncPrivateBank() async {
-guard!isSyncing else { return}
+guard !isSyncing else { return}
 guard auth.isSignedIn else {
 message = "请先登录，再同步私有题库。"
 return
@@ -746,7 +746,7 @@ message = "私有题库清单格式不对，暂未同步。"
 return
 }
 let chunkIds = chunkValues.compactMap(\.stringValue)
-guard!chunkIds.isEmpty, chunkIds.count == chunkValues.count else {
+guard !chunkIds.isEmpty, chunkIds.count == chunkValues.count else {
 message = "私有题库清单里没有有效分片。"
 return
 }
