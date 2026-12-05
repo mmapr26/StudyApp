@@ -35,6 +35,15 @@ final class QuizUITests: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
+    /// 向下滚直到元素可点（选项在 ScrollView 折叠线以下时不在无障碍树里）。
+    private func scrollUntilHittable(_ element: XCUIElement) -> Bool {
+        for _ in 0..<6 where !element.isHittable {
+            app.swipeUp()
+            _ = element.waitForExistence(timeout: 1)
+        }
+        return element.isHittable
+    }
+
     private func openQuizFirstChapter() {
         let quizTab = app.buttons["刷题"].firstMatch
         XCTAssertTrue(quizTab.waitForExistence(timeout: 15), "没有「刷题」入口")
@@ -58,7 +67,7 @@ final class QuizUITests: XCTestCase {
         openQuizFirstChapter()
 
         let optionB = app.buttons["quiz.option.B"].firstMatch
-        XCTAssertTrue(optionB.waitForExistence(timeout: 5), "没有 B 选项")
+        XCTAssertTrue(scrollUntilHittable(optionB), "没有 B 选项")
         optionB.tap()
 
         let confirm = app.buttons["quiz.confirm"].firstMatch
@@ -92,7 +101,7 @@ final class QuizUITests: XCTestCase {
         examMode.tap()
 
         let optionA = app.buttons["quiz.option.A"].firstMatch
-        XCTAssertTrue(optionA.waitForExistence(timeout: 5), "提交模式没有 A 选项")
+        XCTAssertTrue(scrollUntilHittable(optionA), "提交模式没有 A 选项")
         optionA.tap()
 
         let submit = app.buttons["quiz.submit"].firstMatch

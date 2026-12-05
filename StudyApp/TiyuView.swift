@@ -302,6 +302,7 @@ struct TiyuView: View {
                     subjectRow(subject)
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("tiyu.subject.\(subject.name)")
             }
             if expanded {
                 ForEach(subs) { sub in
@@ -577,6 +578,11 @@ struct TiyuSubchapterCardsView: View {
         var id: Self { self }
     }
     @State private var activeSheet: ActiveSheet?
+    /// 编程式导航进卡片详情：行里有高频徽标 / 勾选等内层按钮，
+    /// 不能用 NavigationLink 包整行（List 行合并无障碍子元素，
+    /// 内层按钮 identifier 不暴露；普通 Button 包行则各自暴露）。
+    @State private var navCardId: String?
+    @State private var showNavCard = false
 
     private var cards: [TiyuCard] {
         contentStore.content?.tiyu.cards.filter { $0.subject == subject.name && $0.subchapter == subchapterName } ?? []
@@ -588,9 +594,22 @@ struct TiyuSubchapterCardsView: View {
     private func section(_ title: String, cards: [TiyuCard]) -> some View {
         Section(title) {
             ForEach(cards) { card in
-                NavigationLink(destination: TiyuCardPagerView.pager(for: card, contentStore: contentStore, currentCardId: $currentCardId)) {
-                    TiyuCardRow(card: card)
+                Button {
+                    navCardId = card.id
+                    showNavCard = true
+                } label: {
+                    HStack(spacing: 8) {
+                        TiyuCardRow(card: card)
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .appFont(12, .semibold)
+                            .foregroundColor(AppTheme.secondaryText)
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("tiyu.card.\(card.id)")
                 .listRowBackground(dragState.dropTargetCardId == card.id ? AppTheme.blue.opacity(0.20) : (currentCardId == card.id ? AppTheme.blue.opacity(0.10) : Color.clear))
                 .onDrag {
                     dragState.draggedCardId = card.id
@@ -611,7 +630,10 @@ struct TiyuSubchapterCardsView: View {
                 .foregroundColor(AppTheme.secondaryText)
             LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: width, spacing: 12), spacing: 12) {
                 ForEach(cards) { card in
-                    NavigationLink(destination: TiyuCardPagerView.pager(for: card, contentStore: contentStore, currentCardId: $currentCardId)) {
+                    Button {
+                        navCardId = card.id
+                        showNavCard = true
+                    } label: {
                         TiyuCardRow(card: card)
                             .padding(display.density == .compact ? 10 : 14)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -620,8 +642,10 @@ struct TiyuSubchapterCardsView: View {
                                 RoundedRectangle(cornerRadius: 16)
                                     .stroke(AppTheme.blue, lineWidth: currentCardId == card.id ? 2 : 0)
                             )
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("tiyu.card.\(card.id)")
                     .id(card.id)
                     .overlay(
                         RoundedRectangle(cornerRadius: 16)
@@ -678,6 +702,11 @@ struct TiyuSubchapterCardsView: View {
         }
         .navigationTitle(subchapterName)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $showNavCard) {
+            if let navCardId, let card = cards.first(where: { $0.id == navCardId }) {
+                TiyuCardPagerView.pager(for: card, contentStore: contentStore, currentCardId: $currentCardId)
+            }
+        }
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button {

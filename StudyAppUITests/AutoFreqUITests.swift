@@ -49,9 +49,9 @@ final class AutoFreqUITests: XCTestCase {
 
     func testAutoFreqBadgesThresholdsAndToggleKeepsManualStars() {
         // 目录：第 1 章是第 6 名，不出高频章徽标；先确认章列表已加载。
-        let chapter1 = app.buttons
-            .matching(NSPredicate(format: "label CONTAINS %@", "第1章 教育与教育学"))
-            .firstMatch
+        // 用稳定 identifier 找章行：List(selection:) 行的无障碍元素类型
+        // 会在 Button / Other 间漂移，按类型 + label 查滚动后会失配。
+        let chapter1 = element("beisong.chapter.ch-edu-1")
         XCTAssertTrue(chapter1.waitForExistence(timeout: 15), "教基章列表没出现")
         XCTAssertFalse(element("autofreq.chapter.ch-edu-1").exists,
                        "第 1 章频次第 6 名，不应有高频章徽标")
@@ -65,7 +65,9 @@ final class AutoFreqUITests: XCTestCase {
         // 滚过头时第 1 章可能已不在屏上，先滚回顶部再点。
         for _ in 0..<6 where !chapter1.isHittable {
             app.swipeDown()
+            _ = chapter1.waitForExistence(timeout: 1)
         }
+        XCTAssertTrue(chapter1.isHittable, "第 1 章行滚回后仍不可点")
         chapter1.tap()
 
         let knowledgeBadge = element("autofreq.knowledge.bs-ch-edu-1-001")

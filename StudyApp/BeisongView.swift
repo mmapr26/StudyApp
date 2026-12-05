@@ -367,6 +367,7 @@ struct BeisongView: View {
                     chapterRow(chapter)
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("beisong.chapter.\(chapter.id)")
             }
             if expanded {
                 ForEach(sections) { section in
@@ -531,6 +532,13 @@ struct BeisongChapterCardsView: View {
     var jumpToken: Int = 0
     /// 当前在看的卡（详情页切卡后回列表时高亮 + 定位到这一行）
     @State private var currentCardId: String?
+    /// 编程式导航进卡片详情：行里有高频徽标 / 勾选等内层按钮，
+    /// 不能用 NavigationLink 包整行——List 行会把子元素合并成一个
+    /// 无障碍元素，内层按钮的 identifier 不暴露、辅助技术也点不到
+    /// （v2.8.3 CI 实测）。普通 Button 包行则内层按钮各自暴露
+    /// （目录章行同款，已验）。
+    @State private var navCardId: String?
+    @State private var showNavCard = false
 
     /// iPad 卡片网格（设置里选了列表才回单列）；iPhone 永远单列列表。
     private var useGrid: Bool { DeviceInfo.isPad && display.padLayout != .list }
@@ -568,7 +576,10 @@ struct BeisongChapterCardsView: View {
                                     BeisongSectionHeader(title: section.title, count: section.cards.count)
                                     LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: geo.size.width, spacing: 12), spacing: 12) {
                                         ForEach(section.cards) { card in
-                                            BeisongCardCell(chapter: chapter, card: card, highlighted: currentCardId == card.id, currentCardId: $currentCardId)
+                                            BeisongCardCell(card: card, highlighted: currentCardId == card.id) {
+                                                navCardId = card.id
+                                                showNavCard = true
+                                            }
                                                 .id(card.id)
                                                 .overlay(
                                                     RoundedRectangle(cornerRadius: 16)
@@ -623,7 +634,10 @@ struct BeisongChapterCardsView: View {
                         ForEach(sections) { section in
                             Section(header: BeisongSectionHeader(title: section.title, count: section.cards.count)) {
                                 ForEach(section.cards) { card in
-                                    NavigationLink(destination: BeisongCardPagerView(chapter: chapter, initialCardId: card.id, currentCardId: $currentCardId)) {
+                                    Button {
+                                        navCardId = card.id
+                                        showNavCard = true
+                                    } label: {
                                         HStack(spacing: 10) {
                                             CheckButton(checked: progressStore.isChecked(card.id)) {
                                                 progressStore.toggle(card.id)
@@ -651,9 +665,17 @@ struct BeisongChapterCardsView: View {
                                                     .appFont(12, .medium)
                                                     .foregroundColor(AppTheme.secondaryText)
                                             }
+                                            Spacer()
+                                            Image(systemName: "chevron.right")
+                                                .appFont(12, .semibold)
+                                                .foregroundColor(AppTheme.secondaryText)
+                                                .accessibilityHidden(true)
                                         }
                                         .padding(.vertical, 2)
+                                        .contentShape(Rectangle())
                                     }
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("beisong.card.\(card.id)")
                                     .id(card.id)
                                     .listRowBackground(dragState.dropTargetCardId == card.id ? AppTheme.blue.opacity(0.20) : (currentCardId == card.id ? AppTheme.blue.opacity(0.10) : Color.clear))
                                     .onDrag {
@@ -686,6 +708,11 @@ struct BeisongChapterCardsView: View {
         }
         .navigationTitle(chapter.title)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $showNavCard) {
+            if let navCardId {
+                BeisongCardPagerView(chapter: chapter, initialCardId: navCardId, currentCardId: $currentCardId)
+            }
+        }
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button {
@@ -756,13 +783,13 @@ struct BeisongCardCell: View {
     @EnvironmentObject var progressStore: ProgressStore
     @EnvironmentObject var display: DisplaySettings
     @EnvironmentObject var overrides: CardOverridesStore
-    let chapter: BeisongChapter
     let card: BeisongCard
     var highlighted = false
-    @Binding var currentCardId: String?
+    /// 点单元格进详情（编程式导航，理由见 BeisongChapterCardsView.navCardId）。
+    let onSelect: () -> Void
 
     var body: some View {
-        NavigationLink(destination: BeisongCardPagerView(chapter: chapter, initialCardId: card.id, currentCardId: $currentCardId)) {
+        Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     StarBadge(stars: card.level)
@@ -798,8 +825,10 @@ struct BeisongCardCell: View {
                 RoundedRectangle(cornerRadius: 16)
                     .stroke(AppTheme.blue, lineWidth: highlighted ? 2 : 0)
             )
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("beisong.card.\(card.id)")
     }
 }
 

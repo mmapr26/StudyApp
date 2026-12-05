@@ -52,7 +52,8 @@ final class StudyAppUITests: XCTestCase {
 
     /// 等教基章列表加载出来（横屏侧栏里的第一章）。这是“App 已启动、教基页已加载”的信号。
     private func waitForChapterList(timeout: TimeInterval = 15) -> XCUIElement {
-        let chapter = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "第1章 教育与教育学")).firstMatch
+        // 稳定 identifier：List(selection:) 行元素类型会在 Button / Other 间漂移。
+        let chapter = app.descendants(matching: .any)["beisong.chapter.ch-edu-1"].firstMatch
         XCTAssertTrue(chapter.waitForExistence(timeout: timeout), "教基章列表没出现（第一章没加载出来）")
         return chapter
     }
@@ -60,7 +61,7 @@ final class StudyAppUITests: XCTestCase {
     /// 进第一章、点第一张卡（教育的本质与属性），等详情页出来。
     private func openFirstBeisongCard() {
         waitForChapterList().tap()
-        let firstCard = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "教育的本质与属性")).firstMatch
+        let firstCard = app.descendants(matching: .any)["beisong.card.bs-ch-edu-1-001"].firstMatch
         XCTAssertTrue(firstCard.waitForExistence(timeout: 10), "第一张卡没出现")
         firstCard.tap()
     }

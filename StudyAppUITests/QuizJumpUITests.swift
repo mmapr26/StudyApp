@@ -56,9 +56,8 @@ final class QuizJumpUITests: XCTestCase {
 
     /// 进教基第 1 章卡片列表，返回首卡的高频徽标（跳转入口）。
     private func openChapter1KnowledgeBadge() -> XCUIElement {
-        let chapter1 = app.buttons
-            .matching(NSPredicate(format: "label CONTAINS %@", "第1章 教育与教育学"))
-            .firstMatch
+        // 稳定 identifier：List(selection:) 行元素类型会在 Button / Other 间漂移。
+        let chapter1 = element("beisong.chapter.ch-edu-1")
         XCTAssertTrue(chapter1.waitForExistence(timeout: 15), "教基章列表没出现")
         XCTAssertTrue(scrollUntilHittable(chapter1), "第 1 章行不可点")
         chapter1.tap()
@@ -85,7 +84,7 @@ final class QuizJumpUITests: XCTestCase {
 
         // 在跳转页作答：选 A 确认，判对并出解析。
         let optionA = app.buttons["quizjump.option.uitest-jump-q1.A"].firstMatch
-        XCTAssertTrue(optionA.waitForExistence(timeout: 5), "跳转页没有 A 选项")
+        XCTAssertTrue(scrollUntilHittable(optionA), "跳转页没有 A 选项")
         optionA.tap()
         let confirm = app.buttons["quizjump.confirm.uitest-jump-q1"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "跳转页没有确认答案按钮")
@@ -226,7 +225,9 @@ final class QuizJumpUITests: XCTestCase {
         XCTAssertTrue(staticText(containing: "跳转种子题一").waitForExistence(timeout: 10),
                       "刷题页首题应是种子题一")
         let optionA = app.buttons["quiz.option.A"].firstMatch
-        XCTAssertTrue(optionA.waitForExistence(timeout: 5), "刷题页没有 A 选项")
+        // iPhone 横屏高度小，选项在 ScrollView 折叠线以下时不在无障碍树里，
+        // 先滚到可点再断言（选项按钮本身无嵌套合并问题）。
+        XCTAssertTrue(scrollUntilHittable(optionA), "刷题页没有 A 选项")
         optionA.tap()
         let confirm = app.buttons["quiz.confirm"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "刷题页没有确认按钮")

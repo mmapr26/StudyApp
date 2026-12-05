@@ -16,6 +16,13 @@ struct QuizView: View {
     @State private var subject: QuizSubject = .beisong
     @State private var showImporter = false
     @State private var showLogin = false
+    /// 编程式导航：分类行里有高频章徽标内层按钮，不能用
+    /// NavigationLink 包整行（List 行合并无障碍子元素，徽标
+    /// identifier 不暴露）；普通 Button 包行则各自暴露。
+    @State private var navCategory: QuizCategory?
+    @State private var showNavCategory = false
+    @State private var navSubjectName: String?
+    @State private var showNavSubject = false
 
     var body: some View {
         NavigationStack {
@@ -47,6 +54,17 @@ struct QuizView: View {
             .pageListStyle()
             .navigationTitle("刷题")
             .accessibilityIdentifier("quiz.home")
+            .navigationDestination(isPresented: $showNavCategory) {
+                if let navCategory {
+                    QuizSessionView(category: navCategory)
+                }
+            }
+            .navigationDestination(isPresented: $showNavSubject) {
+                if let navSubjectName {
+                    QuizTiyuSubjectView(subjectName: navSubjectName,
+                                        categories: tiyuCategories(subjectName: navSubjectName))
+                }
+            }
             .fileImporter(
                 isPresented: $showImporter,
                 allowedContentTypes: [.json],
@@ -214,8 +232,9 @@ struct QuizView: View {
                     }
                     let questions = categories.flatMap { store.questions(in: $0, filter: .all) }
                     let stats = store.stats(for: questions)
-                    NavigationLink {
-                        QuizTiyuSubjectView(subjectName: subjectItem.name, categories: categories)
+                    Button {
+                        navSubjectName = subjectItem.name
+                        showNavSubject = true
                     } label: {
                         categoryLabel(
                             title: subjectItem.name,
@@ -223,7 +242,9 @@ struct QuizView: View {
                             stats: stats,
                             chapterId: subjectItem.name
                         )
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("quiz.subject.\(subjectItem.name)")
                 }
             }
@@ -313,14 +334,24 @@ struct QuizView: View {
 
     private func categoryRow(_ category: QuizCategory) -> some View {
         let stats = store.stats(for: store.questions(in: category, filter: .all))
-        return NavigationLink {
-            QuizSessionView(category: category)
+        return Button {
+            navCategory = category
+            showNavCategory = true
         } label: {
             // 章节级分类（无子章节）挂 autoFreq 高频章徽标；子章节行不挂。
             categoryLabel(title: category.title, subtitle: category.subtitle, stats: stats,
                           chapterId: category.subchapterId == nil ? category.chapterId : nil)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .accessibilityIdentifier("quiz.category.\(category.id)")
+    }
+
+    /// 体育学科页的子章节分类（编程式导航时按学科名重算，与行内一致）。
+    private func tiyuCategories(subjectName: String) -> [QuizCategory] {
+        guard let subjectItem = contentStore.content?.tiyu.subjects
+            .first(where: { $0.name == subjectName }) else { return [] }
+        return subjectItem.subchapters.map { category(subject: subjectItem, subchapter: $0) }
     }
 
     private func categoryLabel(title: String, subtitle: String, stats: QuizStats,
@@ -351,6 +382,10 @@ struct QuizView: View {
                     .appFont(13, .medium)
                     .foregroundColor(AppTheme.deepSecondaryText)
             }
+            Image(systemName: "chevron.right")
+                .appFont(12, .semibold)
+                .foregroundColor(AppTheme.secondaryText)
+                .accessibilityHidden(true)
         }
         .padding(.vertical, 4)
     }
