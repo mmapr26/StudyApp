@@ -8,3 +8,6 @@ DerivedData/
 !version.json
 # 兄弟任务（人物肖像）的工作目录，不属于本 App 工程
 portraits/
+
+# 私人包内置题库（商业题库，绝不进公开仓库）
+StudyApp/Resources/quiz-bank.json

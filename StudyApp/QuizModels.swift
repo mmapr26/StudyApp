@@ -482,6 +482,15 @@ let loaded = try? decoder.decode(QuizBankEnvelope.self, from: data),
 QuizBankValidator.validate(schemaVersion: loaded.schemaVersion, questions: loaded.questions).isEmpty {
 bank = loaded
 }
+// 私人包内置题库：quiz-bank.json 只在给用户本人的包里注入，不进公开仓库；
+// 有它时装上就能离线刷，不依赖账号登录与网络。同步/导入的题库优先于内置。
+if bank.sourceKind == "sample",
+let url = Bundle.main.url(forResource: "quiz-bank", withExtension: "json"),
+let data = try? Data(contentsOf: url),
+let loaded = try? decoder.decode(QuizBankEnvelope.self, from: data),
+QuizBankValidator.validate(schemaVersion: loaded.schemaVersion, questions: loaded.questions).isEmpty {
+bank = loaded
+}
 if let data = try? Data(contentsOf: recordsURL),
 let loaded = try? decoder.decode([String: QuizAttemptRecord].self, from: data) {
 records = loaded
