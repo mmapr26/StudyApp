@@ -32,7 +32,7 @@ final class DirectoryEditRunner: ObservableObject {
     }
 }
 
-/// 命名输入弹窗状态（改名/新增共用一个 sheet + TextField）。
+/// 命名输入弹窗状态（改名/新增共用一个覆盖层卡片 + TextField）。
 @MainActor
 final class NamePromptState: ObservableObject {
     @Published var isPresented = false
@@ -49,78 +49,64 @@ final class NamePromptState: ObservableObject {
     }
 }
 
-private enum DirectoryEditorSheet: Identifiable {
-    case login
-    case prompt
-    var id: String {
-        switch self {
-        case .login: return "login"
-        case .prompt: return "prompt"
-        }
-    }
-}
-
 extension View {
-    /// 目录编辑共用挂件：登录/命名共用一个 sheet + 错误 alert。
-    /// 命名输入不用 alert TextField：同一视图叠多个 alert 时，iPad 上会出现
-    /// 弹窗已出但输入框不进无障碍树、甚至不显示的竞态（云端自测连挂两轮）。
+    /// 目录编辑共用挂件：登录 sheet + 错误 alert + 命名输入覆盖层。
+    /// 命名输入不用 alert TextField（多 alert 叠加时输入框丢失，云端自测连挂），
+    /// 也不用嵌套 sheet（编辑器本身已是 sheet，第二层 sheet 的按钮不进无障碍树）；
+    /// 改成同视图 ZStack 覆盖卡片，呈现与按钮都确定。
     func directoryEditorChrome(runner: DirectoryEditRunner, prompt: NamePromptState) -> some View {
-        self
-            .sheet(item: Binding<DirectoryEditorSheet?>(
-                get: {
-                    if prompt.isPresented { return .prompt }
-                    if runner.showLogin { return .login }
-                    return nil
-                },
-                set: { newValue in
-                    if newValue == nil {
-                        prompt.isPresented = false
-                        runner.showLogin = false
-                    }
-                }
-            )) { sheet in
-                switch sheet {
-                case .login:
+        ZStack {
+            self
+                .sheet(isPresented: Binding(
+                    get: { runner.showLogin },
+                    set: { runner.showLogin = $0 }
+                )) {
                     LoginView(auth: CloudSyncStore.shared.auth)
-                case .prompt:
-                    // 不用 NavigationStack 工具栏：嵌套 sheet 里 iPad 上工具栏按钮
-                    // 不进无障碍树（云端自测实测），标题与按钮直接放正文里。
-                    VStack(alignment: .leading, spacing: 16) {
-                        Text(prompt.title)
-                            .appFont(17, .semibold)
-                        TextField("名称", text: Binding(
-                            get: { prompt.text },
-                            set: { prompt.text = $0 }
-                        ))
-                        .textFieldStyle(.roundedBorder)
-                        .autocorrectionDisabled()
-                        HStack {
-                            Button("取消") { prompt.isPresented = false }
-                                .accessibilityIdentifier("directoryPrompt.cancel")
-                            Spacer()
-                            Button("保存") {
-                                let name = prompt.text.trimmingCharacters(in: .whitespacesAndNewlines)
-                                guard !name.isEmpty, let action = prompt.action else { return }
-                                prompt.isPresented = false
-                                runner.run { try await action(name) }
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .accessibilityIdentifier("directoryPrompt.save")
-                        }
-                        Spacer()
-                    }
-                    .padding(20)
-                    .presentationDetents([.medium])
                 }
+                .alert("操作失败", isPresented: Binding(
+                    get: { runner.errorMessage != nil },
+                    set: { if !$0 { runner.errorMessage = nil } }
+                )) {
+                    Button("好", role: .cancel) {}
+                } message: {
+                    Text(runner.errorMessage ?? "")
+                }
+
+            if prompt.isPresented {
+                Color.black.opacity(0.35)
+                    .ignoresSafeArea()
+                    .onTapGesture { prompt.isPresented = false }
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(prompt.title)
+                        .appFont(17, .semibold)
+                    TextField("名称", text: Binding(
+                        get: { prompt.text },
+                        set: { prompt.text = $0 }
+                    ))
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    HStack {
+                        Button("取消") { prompt.isPresented = false }
+                            .accessibilityIdentifier("directoryPrompt.cancel")
+                        Spacer()
+                        Button("保存") {
+                            let name = prompt.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                            guard !name.isEmpty, let action = prompt.action else { return }
+                            prompt.isPresented = false
+                            runner.run { try await action(name) }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("directoryPrompt.save")
+                    }
+                }
+                .padding(20)
+                .frame(maxWidth: 420)
+                .background(AppTheme.cardBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .shadow(radius: 18)
+                .padding(24)
             }
-            .alert("操作失败", isPresented: Binding(
-                get: { runner.errorMessage != nil },
-                set: { if !$0 { runner.errorMessage = nil } }
-            )) {
-                Button("好", role: .cancel) {}
-            } message: {
-                Text(runner.errorMessage ?? "")
-            }
+        }
     }
 }
 
