@@ -290,7 +290,12 @@ final class QuizJumpUITests: XCTestCase {
                       "确认后没有判题结果")
 
         let secondaryRef = app.buttons["quiz.knowledge.secondary.bs-ch-edu-1-002"].firstMatch
-        XCTAssertTrue(scrollUntilHittable(secondaryRef),
+        // 不能用 scrollUntilHittable：次考点行在解析卡下方、全程 exists
+        // 但不可点，helper 连拖 10 次上滚（0.70→0.40）仍带不进可点区
+        // （CI 第八轮实测）。等存在后直接 tap——XCTest 点按自带
+        // scroll-to-visible（本测试 A 选项日志实证），点中后下方
+        // 「跳回第 2 卡」断言兜底语义。
+        XCTAssertTrue(secondaryRef.waitForExistence(timeout: 5),
                       "刷题解析区没有次考点行")
         XCTAssertTrue(app.buttons["quiz.knowledge.primary.bs-ch-edu-1-001"].firstMatch.exists,
                       "刷题解析区没有主考点行")
