@@ -283,7 +283,7 @@ errors.append("\(label)：选项少于 2 个")
 var optionKeys = Set<String>()
 for option in q.options {
 let key = option.key.uppercased()
-if key.isEmpty || key.count != 1 || !"ABCDEFGH".contains(key) {
+if key.isEmpty || key.count != 1 || !"ABCDEFGHTF".contains(key) {
 errors.append("\(label)：选项 key 不合法（\(option.key)）")
 } else if !optionKeys.insert(key).inserted {
 errors.append("\(label)：选项 key 重复（\(key)）")

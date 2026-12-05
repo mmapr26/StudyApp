@@ -99,7 +99,7 @@ def validate(schema_version: int, questions: list[dict[str, Any]]) -> list[str]:
                 errors.append(f"{label}：选项不是对象")
                 continue
             key = str(option.get("key", "")).strip().upper()
-            if len(key) != 1 or key not in "ABCDEFGH":
+            if len(key) != 1 or key not in "ABCDEFGHTF":
                 errors.append(f"{label}：选项 key 不合法（{key!r}）")
             elif key in option_keys:
                 errors.append(f"{label}：选项 key 重复（{key}）")
