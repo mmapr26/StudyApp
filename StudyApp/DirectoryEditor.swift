@@ -32,7 +32,7 @@ final class DirectoryEditRunner: ObservableObject {
     }
 }
 
-/// 命名输入弹窗状态（改名/新增共用一个 alert + TextField）。
+/// 命名输入弹窗状态（改名/新增共用一个 sheet + TextField）。
 @MainActor
 final class NamePromptState: ObservableObject {
     @Published var isPresented = false
@@ -49,15 +49,66 @@ final class NamePromptState: ObservableObject {
     }
 }
 
+private enum DirectoryEditorSheet: Identifiable {
+    case login
+    case prompt
+    var id: String {
+        switch self {
+        case .login: return "login"
+        case .prompt: return "prompt"
+        }
+    }
+}
+
 extension View {
-    /// 目录编辑共用挂件：登录 sheet + 错误 alert + 命名弹窗。
+    /// 目录编辑共用挂件：登录/命名共用一个 sheet + 错误 alert。
+    /// 命名输入不用 alert TextField：同一视图叠多个 alert 时，iPad 上会出现
+    /// 弹窗已出但输入框不进无障碍树、甚至不显示的竞态（云端自测连挂两轮）。
     func directoryEditorChrome(runner: DirectoryEditRunner, prompt: NamePromptState) -> some View {
         self
-            .sheet(isPresented: Binding(
-                get: { runner.showLogin },
-                set: { runner.showLogin = $0 }
-            )) {
-                LoginView(auth: CloudSyncStore.shared.auth)
+            .sheet(item: Binding<DirectoryEditorSheet?>(
+                get: {
+                    if prompt.isPresented { return .prompt }
+                    if runner.showLogin { return .login }
+                    return nil
+                },
+                set: { newValue in
+                    if newValue == nil {
+                        prompt.isPresented = false
+                        runner.showLogin = false
+                    }
+                }
+            )) { sheet in
+                switch sheet {
+                case .login:
+                    LoginView(auth: CloudSyncStore.shared.auth)
+                case .prompt:
+                    NavigationStack {
+                        Form {
+                            TextField("名称", text: Binding(
+                                get: { prompt.text },
+                                set: { prompt.text = $0 }
+                            ))
+                            .autocorrectionDisabled()
+                        }
+                        .navigationTitle(prompt.title)
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("取消") { prompt.isPresented = false }
+                            }
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("保存") {
+                                    let name = prompt.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                                    guard !name.isEmpty, let action = prompt.action else { return }
+                                    prompt.isPresented = false
+                                    runner.run { try await action(name) }
+                                }
+                            }
+                        }
+                    }
+                    .presentationDetents([.medium])
+                }
             }
             .alert("操作失败", isPresented: Binding(
                 get: { runner.errorMessage != nil },
@@ -66,21 +117,6 @@ extension View {
                 Button("好", role: .cancel) {}
             } message: {
                 Text(runner.errorMessage ?? "")
-            }
-            .alert(prompt.title, isPresented: Binding(
-                get: { prompt.isPresented },
-                set: { prompt.isPresented = $0 }
-            )) {
-                TextField("名称", text: Binding(
-                    get: { prompt.text },
-                    set: { prompt.text = $0 }
-                ))
-                Button("取消", role: .cancel) {}
-                Button("保存") {
-                    let name = prompt.text.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !name.isEmpty, let action = prompt.action else { return }
-                    runner.run { try await action(name) }
-                }
             }
     }
 }

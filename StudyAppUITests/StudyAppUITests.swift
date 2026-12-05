@@ -477,12 +477,10 @@ final class StudyAppUITests: XCTestCase {
         let rename = app.buttons["改名"].firstMatch
         XCTAssertTrue(rename.waitForExistence(timeout: 5), "板块行没有「改名」按钮")
         rename.tap()
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 5), "点改名没弹出输入框")
-        // 弹窗刚出现时输入框可能还没进无障碍树（慢机器上竞态，连挂过两轮）——等它出现，不改断言本身
+        // 命名输入是 sheet（不用 alert TextField，多 alert 叠加时输入框会丢）
         XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 10), "改名弹窗里没有输入框")
         add(XCTAttachment(screenshot: app.screenshot()))
-        alert.buttons["取消"].tap()
+        app.buttons["取消"].firstMatch.tap()
     }
 
     // ⑳ v2.7.0：体育目录编辑——学科编辑器能打开，能进子章节编辑器。
