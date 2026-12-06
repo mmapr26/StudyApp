@@ -111,26 +111,28 @@ final class QuizUITests: XCTestCase {
     }
 
     /// v2.8.4：答题页横滑切题——左滑下一题、右滑上一题（样例第一章共 2 题）。
+    /// 用元素级 swipeLeft/swipeRight（与 QuizJump 分页测试同款已验证手法）；
+    /// 坐标 press-drag 在 iPhone 上拖幅刚好卡在分页阈值边上、会弹回不切题
+    /// （第三轮 CI 实测），不用。
     func testQuizSwipeSwitchesQuestion() {
         openQuizFirstChapter()
         XCTAssertTrue(staticText(containing: "第 1 / 2 题").waitForExistence(timeout: 5), "答题页不在第 1 题")
 
+        let pager = element("quiz.questionArea")
+        XCTAssertTrue(pager.waitForExistence(timeout: 5), "答题页没有分页区")
+
         // 左滑 → 第 2 题
-        let leftStart = app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.42))
-        let leftEnd = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.42))
-        leftStart.press(forDuration: 0.1, thenDragTo: leftEnd)
+        pager.swipeLeft()
         XCTAssertTrue(staticText(containing: "第 2 / 2 题").waitForExistence(timeout: 5), "左滑后没有切到第 2 题")
         XCTAssertTrue(element("quiz.stem").exists, "切题后没有题干")
 
         // 最后一题继续左滑不能越界：仍停在第 2 题
-        leftStart.press(forDuration: 0.1, thenDragTo: leftEnd)
+        pager.swipeLeft()
         Thread.sleep(forTimeInterval: 0.6)
         XCTAssertTrue(staticText(containing: "第 2 / 2 题").exists, "最后一题左滑越界了")
 
         // 右滑 → 回到第 1 题
-        let rightStart = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.42))
-        let rightEnd = app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.42))
-        rightStart.press(forDuration: 0.1, thenDragTo: rightEnd)
+        pager.swipeRight()
         XCTAssertTrue(staticText(containing: "第 1 / 2 题").waitForExistence(timeout: 5), "右滑后没有回到第 1 题")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
