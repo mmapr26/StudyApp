@@ -472,9 +472,6 @@ struct QuizSessionView: View {
     @State private var session: QuizSessionState?
     @State private var showAnswerCard = false
     @State private var showSubmitConfirm = false
-    /// v2.8.4：横滑切题（与卡片翻页器同款口径）——跟手偏移与入场方向
-    @State private var dragOffset: CGFloat = 0
-    @State private var slideEdge: Edge = .trailing
 
     var body: some View {
         Group {
@@ -528,29 +525,33 @@ struct QuizSessionView: View {
             if current.questionIds.isEmpty {
                 emptyState(current)
             } else if let question = currentQuestion(current) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        progressHeader(current)
-                        if current.finished || current.submitted {
-                            summaryCard(current)
-                        }
-                        questionCard(current, question: question)
-                        if isRevealed(current, question: question) {
-                            explanationCard(current, question: question)
+                // v2.8.4 横滑切题：用 TabView 分页样式（与题目跳转页 QuizJump 同款，
+                // 系统原生分页：跟手翻页、边界自然停住、页内纵向滚动互不干扰）。
+                // 第一版曾用自绘 DragGesture 挂在 ScrollView 上，CI 实测合成横滑
+                // 被滚动视图的平移手势吃掉、切不动题，故改原生分页。
+                TabView(selection: pageSelection(current)) {
+                    ForEach(Array(current.questionIds.enumerated()), id: \.element) { pageIndex, qid in
+                        if let pageQuestion = store.question(id: qid) {
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: 16) {
+                                    progressHeader(current, pageIndex: pageIndex)
+                                    if current.finished || current.submitted {
+                                        summaryCard(current)
+                                    }
+                                    questionCard(current, question: pageQuestion)
+                                    if isRevealed(current, question: pageQuestion) {
+                                        explanationCard(current, question: pageQuestion)
+                                    }
+                                }
+                                .padding(16)
+                                .frame(maxWidth: 860)
+                                .frame(maxWidth: .infinity)
+                            }
+                            .tag(pageIndex)
                         }
                     }
-                    .padding(16)
-                    .frame(maxWidth: 860)
-                    .frame(maxWidth: .infinity)
                 }
-                // v2.8.4 横滑切题：按题目 id 换身份，切换时新题从滑动方向滑入、
-                // 且滚动位置回到题首（与卡片翻页器同款）；拖动时整页跟手偏移。
-                .id(question.id)
-                .transition(.asymmetric(
-                    insertion: .move(edge: slideEdge).combined(with: .opacity),
-                    removal: .move(edge: slideEdge == .trailing ? .leading : .trailing).combined(with: .opacity)))
-                .offset(x: dragOffset)
-                .simultaneousGesture(swipeGesture(current))
+                .tabViewStyle(.page(indexDisplayMode: .never))
                 .accessibilityIdentifier("quiz.questionArea")
                 bottomBar(current, question: question)
             } else {
@@ -629,11 +630,11 @@ struct QuizSessionView: View {
         }
     }
 
-    private func progressHeader(_ current: QuizSessionState) -> some View {
+    private func progressHeader(_ current: QuizSessionState, pageIndex: Int) -> some View {
         let answered = current.questionIds.filter { !(current.selections[$0] ?? []).isEmpty }.count
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("第 \(current.index + 1) / \(current.questionIds.count) 题")
+                Text("第 \(pageIndex + 1) / \(current.questionIds.count) 题")
                     .appFont(15, .bold)
                     .foregroundColor(.primary)
                 Spacer()
@@ -642,11 +643,16 @@ struct QuizSessionView: View {
                     .foregroundColor(AppTheme.deepSecondaryText)
             }
             ProgressView(
-                value: Double(current.index + 1),
+                value: Double(pageIndex + 1),
                 total: Double(max(current.questionIds.count, 1))
             )
             .tint(AppTheme.blue)
         }
+    }
+
+    /// 分页选择绑定：读当前题号，滑动/点按落到哪题就 move 到哪题。
+    private func pageSelection(_ current: QuizSessionState) -> Binding<Int> {
+        Binding(get: { current.index }, set: { move(to: $0) })
     }
 
     private func summaryCard(_ current: QuizSessionState) -> some View {
@@ -1140,51 +1146,6 @@ struct QuizSessionView: View {
         }
     }
 
-    // MARK: 横滑切题（v2.8.4，与卡片翻页器同款口径）
-    //
-    // - 横向意图明确才接：|dx| > |dy| 才跟手，纵向拖动仍归 ScrollView 滚动；
-    // - 阈值与翻卡一致：拖过 100pt 或预测终点过 220pt 才切题；
-    // - 左缘 30pt 内不接，给系统返回手势让路；
-    // - 边界橡皮筋：第一题继续右滑 / 最后一题继续左滑时偏移打 35 折，
-    //   松手弹回，不越界、不切题。
-    private func swipeGesture(_ current: QuizSessionState) -> some Gesture {
-        DragGesture(minimumDistance: 20, coordinateSpace: .local)
-            .onChanged { value in
-                guard value.startLocation.x > 30 else { return }
-                let dx = value.translation.width
-                guard abs(dx) > abs(value.translation.height) else { return }
-                let atStart = current.index <= 0
-                let atEnd = current.index >= current.questionIds.count - 1
-                if (dx > 0 && atStart) || (dx < 0 && atEnd) {
-                    dragOffset = dx * 0.35
-                } else {
-                    dragOffset = dx
-                }
-            }
-            .onEnded { value in
-                guard value.startLocation.x > 30 else {
-                    withAnimation(.easeOut(duration: 0.2)) { dragOffset = 0 }
-                    return
-                }
-                let dx = value.translation.width
-                let predicted = value.predictedEndTranslation.width
-                if (dx < -100 || predicted < -220) && current.index < current.questionIds.count - 1 {
-                    slideEdge = .trailing
-                    withAnimation(.easeOut(duration: 0.22)) {
-                        move(to: current.index + 1)
-                        dragOffset = 0
-                    }
-                } else if (dx > 100 || predicted > 220) && current.index > 0 {
-                    slideEdge = .leading
-                    withAnimation(.easeOut(duration: 0.22)) {
-                        move(to: current.index - 1)
-                        dragOffset = 0
-                    }
-                } else {
-                    withAnimation(.easeOut(duration: 0.2)) { dragOffset = 0 }
-                }
-            }
-    }
 
     private func mutateSession(_ change: (inout QuizSessionState) -> Void) {
         guard var state = session else { return }
