@@ -472,6 +472,9 @@ struct QuizSessionView: View {
     @State private var session: QuizSessionState?
     @State private var showAnswerCard = false
     @State private var showSubmitConfirm = false
+    /// v2.8.4：横滑切题（与卡片翻页器同款口径）——跟手偏移与入场方向
+    @State private var dragOffset: CGFloat = 0
+    @State private var slideEdge: Edge = .trailing
 
     var body: some View {
         Group {
@@ -540,6 +543,15 @@ struct QuizSessionView: View {
                     .frame(maxWidth: 860)
                     .frame(maxWidth: .infinity)
                 }
+                // v2.8.4 横滑切题：按题目 id 换身份，切换时新题从滑动方向滑入、
+                // 且滚动位置回到题首（与卡片翻页器同款）；拖动时整页跟手偏移。
+                .id(question.id)
+                .transition(.asymmetric(
+                    insertion: .move(edge: slideEdge).combined(with: .opacity),
+                    removal: .move(edge: slideEdge == .trailing ? .leading : .trailing).combined(with: .opacity)))
+                .offset(x: dragOffset)
+                .simultaneousGesture(swipeGesture(current))
+                .accessibilityIdentifier("quiz.questionArea")
                 bottomBar(current, question: question)
             } else {
                 emptyState(current)
@@ -1126,6 +1138,52 @@ struct QuizSessionView: View {
             guard !state.questionIds.isEmpty else { return }
             state.index = min(max(index, 0), state.questionIds.count - 1)
         }
+    }
+
+    // MARK: 横滑切题（v2.8.4，与卡片翻页器同款口径）
+    //
+    // - 横向意图明确才接：|dx| > |dy| 才跟手，纵向拖动仍归 ScrollView 滚动；
+    // - 阈值与翻卡一致：拖过 100pt 或预测终点过 220pt 才切题；
+    // - 左缘 30pt 内不接，给系统返回手势让路；
+    // - 边界橡皮筋：第一题继续右滑 / 最后一题继续左滑时偏移打 35 折，
+    //   松手弹回，不越界、不切题。
+    private func swipeGesture(_ current: QuizSessionState) -> some Gesture {
+        DragGesture(minimumDistance: 20, coordinateSpace: .local)
+            .onChanged { value in
+                guard value.startLocation.x > 30 else { return }
+                let dx = value.translation.width
+                guard abs(dx) > abs(value.translation.height) else { return }
+                let atStart = current.index <= 0
+                let atEnd = current.index >= current.questionIds.count - 1
+                if (dx > 0 && atStart) || (dx < 0 && atEnd) {
+                    dragOffset = dx * 0.35
+                } else {
+                    dragOffset = dx
+                }
+            }
+            .onEnded { value in
+                guard value.startLocation.x > 30 else {
+                    withAnimation(.easeOut(duration: 0.2)) { dragOffset = 0 }
+                    return
+                }
+                let dx = value.translation.width
+                let predicted = value.predictedEndTranslation.width
+                if (dx < -100 || predicted < -220) && current.index < current.questionIds.count - 1 {
+                    slideEdge = .trailing
+                    withAnimation(.easeOut(duration: 0.22)) {
+                        move(to: current.index + 1)
+                        dragOffset = 0
+                    }
+                } else if (dx > 100 || predicted > 220) && current.index > 0 {
+                    slideEdge = .leading
+                    withAnimation(.easeOut(duration: 0.22)) {
+                        move(to: current.index - 1)
+                        dragOffset = 0
+                    }
+                } else {
+                    withAnimation(.easeOut(duration: 0.2)) { dragOffset = 0 }
+                }
+            }
     }
 
     private func mutateSession(_ change: (inout QuizSessionState) -> Void) {

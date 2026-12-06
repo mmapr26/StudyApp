@@ -305,8 +305,10 @@ struct BeisongView: View {
 
     /// 顶部筛选 chips（普通按钮，不放在 List 行里，点按不再被 List 吃掉）。
     private var partChips: some View {
-        // 侧栏只有 340pt，横滑会把最后一个 chip 切一半；改换行排布，全部露全
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 64), spacing: 8)], alignment: .leading, spacing: 8) {
+        // 侧栏只有 340pt，横滑会把最后一个 chip 切一半；改换行排布，全部露全。
+        // v2.8.4：固定 3 列（adaptive 在 VStack+List 组合里实测会量成单列、
+        // 把目录又顶下去几行），行数确定：全部+4 部分 = 3+2 两行。
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], alignment: .leading, spacing: 8) {
             partChip(label: "全部", id: "全部")
             ForEach(parts) { part in
                 partChip(label: part.name, id: part.id)

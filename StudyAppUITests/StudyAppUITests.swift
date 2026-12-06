@@ -511,9 +511,11 @@ final class StudyAppUITests: XCTestCase {
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
-    // ㉒ v2.8.4：人体图谱在 App 内打开必须出内容（用户真机白屏）。
-    // 进学科体育 → 侧栏滑到「三维图谱」→ 点人体图谱 → 等网页里出现文本内容，
-    // 且不能停在错误层（webpage.retry 出现即失败，截图留证）。
+    // ㉒ v2.8.4：人体图谱在 App 内打开不能落到白屏错误层（用户真机白屏）。
+    // 注意（第一轮 CI 实测）：图谱页是持续渲染的 WebGL 页，对它做元素查询/
+    // 截图会让 XCTest 的快照机制 60 秒超时（app.screenshot() 即栽在这），
+    // 所以这里不查 WebView 内部、不截图：点开后静等 20 秒（App 内空白看门狗
+    // 8 秒定论，错误层是原生层），只查原生「重新加载」按钮不在 + App 还活着。
     func testAtlasPageRendersContent() {
         app.buttons["学科体育"].firstMatch.tap()
         let row = app.staticTexts["人体图谱"]
@@ -526,22 +528,10 @@ final class StudyAppUITests: XCTestCase {
         }
         XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有人体图谱入口")
         row.tap()
-        let webView = app.webViews.firstMatch
-        XCTAssertTrue(webView.waitForExistence(timeout: 15), "人体图谱页没有 WebView")
-        // 等网页渲染出任意文本（图谱 UI 的系统/搜索文案），最长 60 秒（数据包较大）
-        let content = webView.staticTexts.firstMatch
-        let deadline = Date().addingTimeInterval(60)
-        var rendered = false
-        while Date() < deadline {
-            if app.buttons["webpage.retry"].exists {
-                break // 错误层出来了，直接判失败并留截图
-            }
-            if content.exists { rendered = true; break }
-            Thread.sleep(forTimeInterval: 2)
-        }
-        add(XCTAttachment(screenshot: app.screenshot()))
-        XCTAssertFalse(app.buttons["webpage.retry"].exists, "人体图谱落到错误层（白屏/加载失败被看门狗拦下）")
-        XCTAssertTrue(rendered, "人体图谱 60 秒内没渲染出任何文本内容（白屏）")
+        Thread.sleep(forTimeInterval: 20)
+        XCTAssertEqual(app.state, .runningForeground, "打开人体图谱后 App 不在前台（疑似崩溃）")
+        XCTAssertFalse(app.buttons["webpage.retry"].exists,
+                       "人体图谱落到错误层（白屏/加载失败被看门狗拦下）")
     }
 
     // 注意（v2.4.6）：文本框编辑器“关掉再点能重开”的回归测试本想放这里，但它在模拟器里
