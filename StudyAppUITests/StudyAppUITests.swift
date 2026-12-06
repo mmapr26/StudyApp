@@ -500,6 +500,50 @@ final class StudyAppUITests: XCTestCase {
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
+    // ㉑ v2.8.4：教基目录顶部布局回归——侧栏去掉 NavigationStack 占位后，
+    // 内嵌搜索框应在、第一章行不应被顶到屏幕下半部（用户真机反馈顶部大块空白）。
+    func testBeisongSidebarStartsAtTop() {
+        let chapter = waitForChapterList()
+        let search = app.textFields["beisong.sidebarSearch"]
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "教基侧栏没有内嵌搜索框（新顶部布局没生效）")
+        XCTAssertLessThan(chapter.frame.minY, app.frame.height * 0.5,
+                          "第一章行被顶到屏幕下半部，目录顶部空白回归")
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
+    // ㉒ v2.8.4：人体图谱在 App 内打开必须出内容（用户真机白屏）。
+    // 进学科体育 → 侧栏滑到「三维图谱」→ 点人体图谱 → 等网页里出现文本内容，
+    // 且不能停在错误层（webpage.retry 出现即失败，截图留证）。
+    func testAtlasPageRendersContent() {
+        app.buttons["学科体育"].firstMatch.tap()
+        let row = app.staticTexts["人体图谱"]
+        var swipes = 0
+        while !row.exists && swipes < 10 {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.75))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.35))
+            start.press(forDuration: 0.1, thenDragTo: end)
+            swipes += 1
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有人体图谱入口")
+        row.tap()
+        let webView = app.webViews.firstMatch
+        XCTAssertTrue(webView.waitForExistence(timeout: 15), "人体图谱页没有 WebView")
+        // 等网页渲染出任意文本（图谱 UI 的系统/搜索文案），最长 60 秒（数据包较大）
+        let content = webView.staticTexts.firstMatch
+        let deadline = Date().addingTimeInterval(60)
+        var rendered = false
+        while Date() < deadline {
+            if app.buttons["webpage.retry"].exists {
+                break // 错误层出来了，直接判失败并留截图
+            }
+            if content.exists { rendered = true; break }
+            Thread.sleep(forTimeInterval: 2)
+        }
+        add(XCTAttachment(screenshot: app.screenshot()))
+        XCTAssertFalse(app.buttons["webpage.retry"].exists, "人体图谱落到错误层（白屏/加载失败被看门狗拦下）")
+        XCTAssertTrue(rendered, "人体图谱 60 秒内没渲染出任何文本内容（白屏）")
+    }
+
     // 注意（v2.4.6）：文本框编辑器“关掉再点能重开”的回归测试本想放这里，但它在模拟器里
     // 跑不通——前置步骤“点『插入』开菜单”在 XCTest 下 5 轮都打不开（元素点按、坐标点按、
     // 重试 3 次、等 1 秒、insertRow 加 accessibilityLabel、拖动手势加 >10pt 阈值全试过）。

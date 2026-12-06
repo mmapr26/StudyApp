@@ -117,16 +117,21 @@ struct BeisongView: View {
     // v2.2.0：筛选 chips 从 List 里挪出来（分段 Picker 放在带 selection 的 List 行里，
     // 点按会被 List 的行选择吃掉，点了没反应）；大类标题改成可点按的折叠按钮。
 
+    // v2.8.4：侧栏不再套 NavigationStack。原先 NavigationStack + navigationTitle
+    // + searchable 在 iPad 上给 340pt 窄栏留出一大片导航/搜索占位空白，把目录
+    // 顶到屏幕三分之一处才开始（用户真机反馈）。改自绘：顶部行 + 内嵌搜索框 +
+    // 列表从顶部直接排布；搜索结果点选改为右侧详情跳到该卡（原先是在窄栏里
+    // 再推一层卡片页，又挤又绕）。
     private var sidebar: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                sidebarHeader
-                if !searching {
-                    partChips
-                }
+        VStack(spacing: 0) {
+            sidebarHeader
+            sidebarSearchField
+            if !searching {
+                partChips
+            }
             List(selection: $selectedChapterId) {
                 if searching {
-                    searchResults
+                    sidebarSearchResults
                 } else {
                     ForEach(visibleParts) { part in
                         Section(header: partHeader(part)) {
@@ -163,15 +168,55 @@ struct BeisongView: View {
             .accessibilityIdentifier("beisong.chapterList")
         }
         .frame(width: 340)
-        .navigationTitle("教基")
-        .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $searchText, prompt: "搜卡片标题或正文")
-        .navigationDestination(isPresented: $showSearchCard) {
-            if let dest = selectedSearchCard,
-               let chapter = contentStore.beisongChapter(id: dest.chapterId) {
-                BeisongCardPagerView(chapter: chapter, initialCardId: dest.cardId, currentCardId: .constant(nil))
+        .background(AppTheme.pageBackground)
+    }
+
+    /// 侧栏内嵌搜索框（代 searchable）：与列表共用 searchText 状态。
+    private var sidebarSearchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .appFont(13, .semibold)
+                .foregroundColor(AppTheme.secondaryText)
+            TextField("搜卡片标题或正文", text: $searchText)
+                .appFont(14, .medium)
+                .accessibilityIdentifier("beisong.sidebarSearch")
+            if searching {
+                Button { searchText = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .appFont(14, .semibold)
+                        .foregroundColor(AppTheme.secondaryText)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("清空搜索")
             }
         }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(AppTheme.noteBackground)
+        .cornerRadius(10)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 4)
+    }
+
+    /// 侧栏搜索结果：点选后右侧详情切到该章并滚到该卡，不在窄栏里推新页。
+    private var sidebarSearchResults: some View {
+        let groups = searchBeisong(searchText)
+        return Group {
+            if groups.isEmpty {
+                Text("没有找到相关卡片")
+                    .appFont(15, .medium)
+                    .foregroundColor(AppTheme.secondaryText)
+            } else {
+                ForEach(groups) { group in
+                    SearchHitGroupRow(group: group, chipLabel: { occ in
+                        chapterChipLabel(chapterId: occ.locationId)
+                    }) { occ in
+                        selectedChapterId = occ.locationId
+                        jumpToCardId = occ.cardId
+                        jumpToken += 1
+                    }
+                }
+            }
         }
     }
 
@@ -406,9 +451,17 @@ struct BeisongView: View {
     private func chapterRow(_ chapter: BeisongChapter) -> some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
+                // v2.8.4：标题独占一行（原先标题与 ★、高频徽标挤在同一行，
+                // 长标题被徽标挤成逐字竖排）；徽标挪到副行，与条数统计并排。
+                Text(chapter.title)
+                    .appFont(16, .semibold)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 6) {
-                    Text(chapter.title)
-                        .appFont(16, .semibold)
+                    Text("\(chapter.cards.count) 条 · ★★★ \(chapter.star3Count) 条")
+                        .appFont(12, .medium)
+                        .foregroundColor(AppTheme.secondaryText)
                     if chapter.star3Count >= 10 {
                         Text("★")
                             .appFont(12, .bold)
@@ -418,9 +471,6 @@ struct BeisongView: View {
                                          accessibilityId: "autofreq.chapter.\(chapter.id)",
                                          jumpTitle: chapter.title)
                 }
-                Text("\(chapter.cards.count) 条 · ★★★ \(chapter.star3Count) 条")
-                    .appFont(12, .medium)
-                    .foregroundColor(AppTheme.secondaryText)
             }
             Spacer()
             Text("\(progressStore.checkedCount(in: chapter.cards.map { $0.id })) / \(chapter.cards.count)")

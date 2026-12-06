@@ -517,6 +517,29 @@ static let shared = QuizStore()
 @Published private(set) var isFetchingChunk = false
 @Published var message: String?
 
+// v2.8.4 性能：派生数据缓存。原先 `questions` 每次访问都对全库（6768 题）
+// 重新排序，列表每行调 questions(in:)/stats 时又整库 filter，滚动时反复
+// 重算导致刷题页严重掉帧。改为：题库或作答记录变更时才失效，平时全走缓存。
+private var sortedQuestionsCache: [QuizQuestion]?
+private var questionByIdCache: [String: QuizQuestion]?
+private var categoryQuestionsCache: [String: [QuizQuestion]] = [:]
+private var categoryStatsCache: [String: QuizStats] = [:]
+
+/// 题库内容变了（导入/同步/合并分片）：全部派生缓存失效。
+private func invalidateBankCaches() {
+sortedQuestionsCache = nil
+questionByIdCache = nil
+categoryQuestionsCache = [:]
+categoryStatsCache = [:]
+}
+
+/// 只作答记录变了：依赖记录的分类题单（错题/未答筛选）与统计失效，
+/// 排序与 id 索引不受影响、保留。
+private func invalidateRecordCaches() {
+categoryQuestionsCache = [:]
+categoryStatsCache = [:]
+}
+
 let auth = FirebaseAuthStore.shared
 private let fileManager = FileManager.default
 private let encoder: JSONEncoder = {
@@ -586,7 +609,8 @@ session = nil
 }
 
 var questions: [QuizQuestion] {
-bank.questions.sorted {
+if let sortedQuestionsCache { return sortedQuestionsCache }
+let sorted = bank.questions.sorted {
 if $0.subject != $1.subject { return $0.subject.rawValue < $1.subject.rawValue}
 if $0.chapterId != $1.chapterId { return $0.chapterId < $1.chapterId}
 if ($0.subchapterId ?? "") != ($1.subchapterId ?? "") {
@@ -595,14 +619,22 @@ return ($0.subchapterId ?? "") < ($1.subchapterId ?? "")
 if $0.order != $1.order { return $0.order < $1.order}
 return $0.id < $1.id
 }
+sortedQuestionsCache = sorted
+return sorted
 }
 
 func question(id: String) -> QuizQuestion? {
-bank.questions.first { $0.id == id}
+if questionByIdCache == nil {
+questionByIdCache = Dictionary(bank.questions.map { ($0.id, $0) },
+uniquingKeysWith: { first, _ in first })
+}
+return questionByIdCache?[id]
 }
 
 func questions(in category: QuizCategory, filter: QuizFilter) -> [QuizQuestion] {
-questions.filter { q in
+let cacheKey = "\(category.id)|\(filter.rawValue)"
+if let cached = categoryQuestionsCache[cacheKey] { return cached }
+let result = questions.filter { q in
 guard category.contains(q) else { return false}
 switch filter {
 case .all:
@@ -614,6 +646,40 @@ case .unanswered:
 return (records[q.id]?.attempts ?? 0) == 0
 }
 }
+categoryQuestionsCache[cacheKey] = result
+return result
+}
+
+/// 全库总统计（刷题页头部用）：走缓存。
+func overallStats() -> QuizStats {
+if let cached = categoryStatsCache["__overall__"] { return cached }
+let value = stats(for: questions)
+categoryStatsCache["__overall__"] = value
+return value
+}
+
+/// 分类行专用统计（.all 口径）：走缓存，列表滚动时不再整库重算。
+func stats(for category: QuizCategory) -> QuizStats {
+if let cached = categoryStatsCache[category.id] { return cached }
+let value = stats(for: questions(in: category, filter: .all))
+categoryStatsCache[category.id] = value
+return value
+}
+
+/// 多个互不重叠分类的合计统计（体育学科行 = 其子章节之和）：逐个走缓存再相加。
+func stats(for categories: [QuizCategory]) -> QuizStats {
+var total = QuizStats(total: 0, attempted: 0, firstCorrect: 0,
+                      currentCorrect: 0, wrong: 0, mastered: 0)
+for category in categories {
+let s = stats(for: category)
+total = QuizStats(total: total.total + s.total,
+                  attempted: total.attempted + s.attempted,
+                  firstCorrect: total.firstCorrect + s.firstCorrect,
+                  currentCorrect: total.currentCorrect + s.currentCorrect,
+                  wrong: total.wrong + s.wrong,
+                  mastered: total.mastered + s.mastered)
+}
+return total
 }
 
 func stats(for questions: [QuizQuestion]) -> QuizStats {
@@ -761,6 +827,7 @@ record.correctStreak = 0
 record.mastered = false
 }
 records[question.id] = record
+invalidateRecordCaches()
 saveRecords()
 }
 
@@ -800,6 +867,7 @@ mappings: mappings
 )
 try saveActiveBank(imported)
 bank = imported
+invalidateBankCaches()
 session = nil
 saveSession()
 message = "导入成功：共 \(questions.count) 题。"
@@ -811,6 +879,7 @@ message = "导入失败：文件不是有效的题库 JSON，或字段不符合�
 func clearCustomBank() {
 try? fileManager.removeItem(at: activeBankURL)
 bank = QuizSampleBank.envelope
+invalidateBankCaches()
 session = nil
 saveSession()
 message = "已切回自写样例题。"
@@ -917,6 +986,7 @@ chunkIndex: chunkIndex
 )
 try saveActiveBank(synced)
 bank = synced
+invalidateBankCaches()
 session = nil
 saveSession()
 message = "私有题库同步成功：共 \(allQuestions.count) 题（revision \(revision)）。"
@@ -1055,6 +1125,7 @@ merged.chunkIndex = chunkIndex
 }
 merged.savedAt = Date()
 bank = merged
+invalidateBankCaches()
 if !QuizJumpSeedArgs.isActive {
 try? saveActiveBank(merged)
 }

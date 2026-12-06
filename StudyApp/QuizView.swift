@@ -92,7 +92,7 @@ struct QuizView: View {
     // MARK: 头部：来源、统计、私有同步/导入
 
     private var headerCard: some View {
-        let stats = store.stats(for: store.questions)
+        let stats = store.overallStats()
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -230,8 +230,7 @@ struct QuizView: View {
                     let categories = subjectItem.subchapters.map {
                         category(subject: subjectItem, subchapter: $0)
                     }
-                    let questions = categories.flatMap { store.questions(in: $0, filter: .all) }
-                    let stats = store.stats(for: questions)
+                    let stats = store.stats(for: categories)
                     Button {
                         navSubjectName = subjectItem.name
                         showNavSubject = true
@@ -297,8 +296,16 @@ struct QuizView: View {
     private func uncategorizedCategories(subject: QuizSubject) -> [QuizCategory] {
         let known = knownCategories()
         guard !known.isEmpty else { return [] }
+        // v2.8.4 性能：原先每道题都遍历全部已知分类做 contains，是 O(题数×分类数)；
+        // 改为一趟扫描：先把已被任一分类命中的题 id 收成集合，再取剩余。
+        var matchedIds = Set<String>()
+        for category in known {
+            for q in store.questions(in: category, filter: .all) {
+                matchedIds.insert(q.id)
+            }
+        }
         let leftover = store.questions.filter { q in
-            q.subject == subject && !known.contains { $0.contains(q) }
+            q.subject == subject && !matchedIds.contains(q.id)
         }
         return groupedCategories(from: leftover)
     }
@@ -333,7 +340,7 @@ struct QuizView: View {
     // MARK: 行
 
     private func categoryRow(_ category: QuizCategory) -> some View {
-        let stats = store.stats(for: store.questions(in: category, filter: .all))
+        let stats = store.stats(for: category)
         return Button {
             navCategory = category
             showNavCategory = true
@@ -423,7 +430,7 @@ private struct QuizTiyuSubjectView: View {
     var body: some View {
         List {
             ForEach(categories) { category in
-                let stats = store.stats(for: store.questions(in: category, filter: .all))
+                let stats = store.stats(for: category)
                 NavigationLink {
                     QuizSessionView(category: category)
                 } label: {
@@ -635,7 +642,7 @@ struct QuizSessionView: View {
         let correct = questions.filter {
             $0.isCorrect(selected: current.selections[$0.id] ?? [])
         }.count
-        let stats = store.stats(for: store.questions(in: category, filter: .all))
+        let stats = store.stats(for: category)
         return VStack(alignment: .leading, spacing: 12) {
             Text("本组完成：答对 \(correct) / \(questions.count)")
                 .appFont(18, .bold)

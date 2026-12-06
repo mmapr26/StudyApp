@@ -37,10 +37,8 @@ struct TiyuView: View {
         contentStore.content?.tiyu.cards.filter { $0.subject == subjectName } ?? []
     }
 
-    /// 重点科目红 ★：主观题 ★★★（stars>=3）满 15 条的科目，和网页一致（7 科）
-    private func isHot(_ subjectName: String) -> Bool {
-        cards(of: subjectName).filter { $0.kind == "zg" && $0.stars >= 3 }.count >= 15
-    }
+    /// 重点科目红 ★：主观题 ★★★（stars>=3）满 15 条的科目，和网页一致（7 科）；
+    /// v2.8.4 起在 subjectRow 内用已取的 cards 直接算（见 subjectRow 的 hot）。
 
     var body: some View {
         Group {
@@ -123,13 +121,16 @@ struct TiyuView: View {
         }
     }
 
+    // v2.8.4：同教基侧栏——去掉 NavigationStack + searchable 的顶部占位空白，
+    // 改自绘顶部行 + 内嵌搜索框，目录从顶部排布；搜索点选改为右侧详情切到
+    // 该卡所在子章节。
     private var sidebar: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                sidebarHeader
-                List(selection: $selectedSubjectName) {
+        VStack(spacing: 0) {
+            sidebarHeader
+            sidebarSearchField
+            List(selection: $selectedSubjectName) {
             if searching {
-                searchResults
+                sidebarSearchResults
             } else {
                 ForEach(subjects) { subject in
                     subjectDirectoryRow(subject)
@@ -150,17 +151,58 @@ struct TiyuView: View {
             }
         }
         .pageListStyle()
-        .navigationTitle("学科体育")
-        .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $searchText, prompt: "搜卡片标题或正文")
-        .navigationDestination(isPresented: $showSearchCard) {
-            if let dest = selectedSearchCard,
-               let card = contentStore.tiyuCard(id: dest.cardId) {
-                TiyuCardPagerView.pager(for: card, contentStore: contentStore, currentCardId: .constant(nil))
-            }
-        }
             }
             .frame(width: 340)
+            .background(AppTheme.pageBackground)
+    }
+
+    /// 侧栏内嵌搜索框（代 searchable）：与列表共用 searchText 状态。
+    private var sidebarSearchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .appFont(13, .semibold)
+                .foregroundColor(AppTheme.secondaryText)
+            TextField("搜卡片标题或正文", text: $searchText)
+                .appFont(14, .medium)
+                .accessibilityIdentifier("tiyu.sidebarSearch")
+            if searching {
+                Button { searchText = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .appFont(14, .semibold)
+                        .foregroundColor(AppTheme.secondaryText)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("清空搜索")
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(AppTheme.noteBackground)
+        .cornerRadius(10)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 4)
+    }
+
+    /// 侧栏搜索结果：点选后右侧详情切到该卡所在学科/子章节。
+    private var sidebarSearchResults: some View {
+        let groups = searchTiyu(searchText)
+        return Group {
+            if groups.isEmpty {
+                Text("没有找到相关卡片")
+                    .appFont(15, .medium)
+                    .foregroundColor(AppTheme.secondaryText)
+            } else {
+                ForEach(groups) { group in
+                    SearchHitGroupRow(group: group, chipLabel: { occ in
+                        occ.locationId
+                    }) { occ in
+                        if let card = contentStore.tiyuCard(id: occ.cardId) {
+                            selectedSubjectName = card.subject
+                            selectedSubchapterName = card.subchapter
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -337,13 +379,22 @@ struct TiyuView: View {
     }
 
     private func subjectRow(_ subject: TiyuSubject) -> some View {
+        // v2.8.4 性能：热门判定直接用本行已取的 cards 算，不再重复整表 filter。
         let cards = cards(of: subject.name)
+        let hot = cards.filter { $0.kind == "zg" && $0.stars >= 3 }.count >= 15
         return HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
+                // v2.8.4：同教基目录行——名称独占一行，徽标挪到副行防挤窄竖排。
+                Text(subject.name)
+                    .appFont(16, .semibold)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 6) {
-                    Text(subject.name)
-                        .appFont(16, .semibold)
-                    if isHot(subject.name) {
+                    Text("\(subject.subchapters.count) 节 · \(cards.count) 卡")
+                        .appFont(12, .medium)
+                        .foregroundColor(AppTheme.secondaryText)
+                    if hot {
                         Text("★")
                             .appFont(12, .bold)
                             .foregroundColor(.red)
@@ -352,9 +403,6 @@ struct TiyuView: View {
                                          accessibilityId: "autofreq.chapter.\(subject.name)",
                                          jumpTitle: subject.name)
                 }
-                Text("\(subject.subchapters.count) 节 · \(cards.count) 卡")
-                    .appFont(12, .medium)
-                    .foregroundColor(AppTheme.secondaryText)
             }
             Spacer()
             Text("\(progressStore.checkedCount(in: cards.map { $0.id })) / \(cards.count)")
