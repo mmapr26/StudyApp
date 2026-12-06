@@ -1104,6 +1104,16 @@ struct QuizSessionView: View {
             }
             state.selections[question.id] = selected
         }
+        // v2.8.5：提交模式（未判分前）单选/判断点选后自动切下一题——
+        // 先记答案（上面的 selections 更新）再切题，切题走 move 驱动
+        // TabView 分页 selection，动画由系统分页负责，不加延时 hack。
+        // 练习模式保持手动切题（解析留给用户看），多选题不变；
+        // 每次点选都触发（含回头改答案），已是最后一题不切。
+        if current.mode == .exam, question.type != .multiple,
+           let answeredIndex = current.questionIds.firstIndex(of: question.id),
+           answeredIndex < current.questionIds.count - 1 {
+            move(to: answeredIndex + 1)
+        }
     }
 
     private func confirmPractice(question: QuizQuestion) {

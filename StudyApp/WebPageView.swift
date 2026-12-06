@@ -76,6 +76,14 @@ struct WebPageView: UIViewRepresentable {
     @Binding var loadError: String?
     let reloadToken: Int
 
+    /// v2.8.5：本视图只加载三维肌肉图 / 人体图谱两个模型页。网站端图谱
+    /// 换了修复版脚本后，WebView 本地缓存里可能还留着旧 HTML（站点缓存
+    /// 约 1 小时），真机上会继续打开旧页。故这两个页面的请求一律绕过
+    /// 本地缓存取新 HTML；其他网页不走本视图，不受影响。
+    static func modelPageRequest(url: URL) -> URLRequest {
+        URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+    }
+
     func makeCoordinator() -> Coordinator {
         Coordinator(isLoading: $isLoading, loadError: $loadError)
     }
@@ -94,14 +102,14 @@ struct WebPageView: UIViewRepresentable {
             webView.isInspectable = true
         }
 #endif
-        webView.load(URLRequest(url: url))
+        webView.load(Self.modelPageRequest(url: url))
         return webView
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
         if context.coordinator.lastReloadToken != reloadToken {
             context.coordinator.lastReloadToken = reloadToken
-            uiView.load(URLRequest(url: url))
+            uiView.load(Self.modelPageRequest(url: url))
         }
     }
 
@@ -142,7 +150,11 @@ struct WebPageView: UIViewRepresentable {
             guard !didAutoReloadAfterTerminate else { return }
             didAutoReloadAfterTerminate = true
             isLoading.wrappedValue = true
-            webView.reload()
+            if let currentURL = webView.url {
+                webView.load(WebPageView.modelPageRequest(url: currentURL))
+            } else {
+                webView.reload()
+            }
         }
 
         private func reportFailure(_ error: Error) {

@@ -110,6 +110,68 @@ final class QuizUITests: XCTestCase {
         XCTAssertTrue(staticText(containing: "回答正确").waitForExistence(timeout: 5), "提交后第一题应显示回答正确")
     }
 
+    /// v2.8.5：提交模式下单选题点选后自动切下一题（样例第一章共 2 题）。
+    /// 当前页用底部按钮状态断言：第 1 题时「上一题」禁用/「下一题」可用，
+    /// 切到第 2 题后反转。最后一题点选不再切（状态保持）。
+    func testQuizExamModeSingleChoiceAutoAdvances() {
+        openQuizFirstChapter()
+
+        let examMode = app.segmentedControls["quiz.modePicker"].buttons["提交"].firstMatch
+        XCTAssertTrue(examMode.waitForExistence(timeout: 5), "没有提交模式")
+        examMode.tap()
+
+        let previous = app.buttons["quiz.previous"].firstMatch
+        let next = app.buttons["quiz.next"].firstMatch
+        XCTAssertTrue(previous.waitForExistence(timeout: 5), "没有上一题按钮")
+        XCTAssertFalse(previous.isEnabled, "第 1 题时上一题应禁用")
+        XCTAssertTrue(next.isEnabled, "第 1 题时下一题应可用")
+
+        let optionA = app.buttons["quiz.option.A"].firstMatch
+        XCTAssertTrue(optionA.waitForExistence(timeout: 5), "提交模式没有 A 选项")
+        optionA.tap()
+
+        // 点选后应自动切到第 2 题：上一题变可用、下一题变禁用
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline && !(previous.isEnabled && !next.isEnabled) {
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        XCTAssertTrue(previous.isEnabled, "提交模式选完没有自动切到下一题（上一题仍禁用）")
+        XCTAssertFalse(next.isEnabled, "提交模式选完没有自动切到下一题（下一题仍可用）")
+        XCTAssertTrue(staticText(containing: "第 2 / 2 题").exists, "自动切题后题号没有变成第 2 题")
+
+        // 最后一题点选不切：状态保持在第 2 题
+        optionA.tap()
+        Thread.sleep(forTimeInterval: 0.8)
+        XCTAssertTrue(previous.isEnabled, "最后一题点选后不应再切题")
+        XCTAssertFalse(next.isEnabled, "最后一题点选后不应再切题")
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
+    /// v2.8.5：练习模式点选选项后绝不自动切题（解析要留给用户看），
+    /// 必须停留在本题、确认按钮可用。
+    func testQuizPracticeModeDoesNotAutoAdvance() {
+        openQuizFirstChapter()
+
+        let previous = app.buttons["quiz.previous"].firstMatch
+        let next = app.buttons["quiz.next"].firstMatch
+        XCTAssertTrue(previous.waitForExistence(timeout: 5), "没有上一题按钮")
+        XCTAssertFalse(previous.isEnabled, "第 1 题时上一题应禁用")
+
+        let optionB = app.buttons["quiz.option.B"].firstMatch
+        XCTAssertTrue(optionB.waitForExistence(timeout: 5), "没有 B 选项")
+        optionB.tap()
+
+        Thread.sleep(forTimeInterval: 1.0)
+        XCTAssertFalse(previous.isEnabled, "练习模式选完自动切题了（应停留在本题）")
+        XCTAssertTrue(next.isEnabled, "练习模式选完自动切题了（应停留在本题）")
+        XCTAssertTrue(staticText(containing: "第 1 / 2 题").exists, "练习模式选完题号变了")
+
+        let confirm = app.buttons["quiz.confirm"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "练习模式没有确认按钮")
+        XCTAssertTrue(confirm.isEnabled, "选了选项后确认按钮仍不可用")
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
     /// v2.8.4：答题页横滑切题——左滑下一题、右滑上一题（样例第一章共 2 题）。
     /// 用元素级 swipeLeft/swipeRight（与 QuizJump 分页测试同款已验证手法）；
     /// 坐标 press-drag 在 iPhone 上拖幅刚好卡在分页阈值边上、会弹回不切题
