@@ -107,6 +107,11 @@ final class QuizUITests: XCTestCase {
         }
 
         XCTAssertTrue(element("quiz.result").waitForExistence(timeout: 5), "提交后没有判题结果")
+        // v2.8.5：提交模式选完 A 后已自动切到第 2 题，提交后人停在第 2 题；
+        // 点「上一题」回第 1 题再验判题结果（第 1 题选 A 为正确）。
+        let previous = app.buttons["quiz.previous"].firstMatch
+        XCTAssertTrue(previous.waitForExistence(timeout: 5), "提交后没有上一题按钮")
+        previous.tap()
         XCTAssertTrue(staticText(containing: "回答正确").waitForExistence(timeout: 5), "提交后第一题应显示回答正确")
     }
 
