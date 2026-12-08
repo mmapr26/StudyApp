@@ -1,7 +1,11 @@
 # 背诵助手 v2.0：推 main 就全自动编译 + 发布（不用人手动拿包、手动传）
 #
 # 流程：push main → macOS 云端编译（免签名，产未签名 ipa）
-#      → 自动把 .ipa + version.json 推到公开仓库 mmapr26.github.io 的 study-app/ 目录
+#      → .ipa 发到本仓 GitHub Release 资产（tag v<版本号>）：v2.10.0 起 ipa 已超 160MB，
+#        超过 github.io 仓单文件 100MB 上限（推 pages 会被 GH001 拒，run 48076865504 实测），
+#        所以 ipa 不再走 pages 仓；Release 资产没有这个单文件限制。
+#      → version.json（小文件）仍推到公开仓库 mmapr26.github.io 的 study-app/ 目录，
+#        其中的 ipa_url 指向上面的 Release 资产下载地址。
 #      → App 里「我的」页检查更新 / 启动自动检查，都能查到新版；
 #        内容更新走 content.json（revision 比对），不用重装 App。
 #        注意：content.json 只由 content.yml 发布，build.yml 绝不覆盖它——
@@ -221,7 +225,7 @@ jobs:
           data = {
               "version": ver,
               "notes": msg or "背诵助手更新。",
-              "ipa_url": f"https://mmapr26.github.io/study-app/StudyApp-v{ver}.ipa",
+              "ipa_url": f"https://github.com/mmapr26/StudyApp/releases/download/v{ver}/StudyApp-v{ver}.ipa",
           }
           open("version.json", "w").write(json.dumps(data, ensure_ascii=False))
           print(open("version.json").read())
@@ -234,7 +238,38 @@ jobs:
           path: StudyApp-unsigned.ipa
           retention-days: 30
 
-      - name: 发布到 github.io（全自动，不用手动传；只在 main 分支发布，分支构建只编包不发布）
+      - name: 发布 IPA 到 GitHub Release（资产发布，绕开 pages 仓单文件 100MB 上限；只在 main 分支发布）
+        if: github.ref == 'refs/heads/main'
+        env:
+          # gh CLI 从环境变量 GH_TOKEN 读令牌：不写进任何文件、不打进日志。
+          # 用已有的 GH_PAGES_TOKEN（repo 写权限 PAT，能跨仓推 pages，写本仓 Release 同样够用）。
+          GH_TOKEN: ${{ secrets.GH_PAGES_TOKEN }}
+        run: |
+          set -e
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::仓库里没有配 GH_PAGES_TOKEN Secret，发布不了。请在仓库 Settings → Secrets 里加一个。"
+            exit 1
+          fi
+          if ! command -v gh >/dev/null 2>&1; then
+            echo "::error::runner 上没有 gh CLI，无法发布 Release 资产"
+            exit 1
+          fi
+          VER="${{ steps.ver.outputs.version }}"
+          TAG="v${VER}"
+          IPA="StudyApp-v${VER}.ipa"
+          cp StudyApp-unsigned.ipa "$IPA"
+          ls -lh "$IPA"
+          if gh release view "$TAG" --repo mmapr26/StudyApp >/dev/null 2>&1; then
+            echo "Release ${TAG} 已存在，复用它（资产用 --clobber 覆盖，可重跑）"
+          else
+            NOTES=$(git log -1 --pretty=%s)
+            gh release create "$TAG" --repo mmapr26/StudyApp --title "StudyApp ${TAG}" --notes "$NOTES"
+            echo "已新建 Release ${TAG}"
+          fi
+          gh release upload "$TAG" "$IPA" --repo mmapr26/StudyApp --clobber
+          echo "IPA 已发布：https://github.com/mmapr26/StudyApp/releases/download/${TAG}/${IPA}"
+
+      - name: 发布 version.json 到 github.io（小文件照旧走 pages；只在 main 分支发布，分支构建只编包不发布）
         if: github.ref == 'refs/heads/main'
         env:
           GH_PAGES_TOKEN: ${{ secrets.GH_PAGES_TOKEN }}
@@ -245,13 +280,11 @@ jobs:
             exit 1
           fi
           VER="${{ steps.ver.outputs.version }}"
-          IPA="StudyApp-v${VER}.ipa"
-          cp StudyApp-unsigned.ipa "$IPA"
           rm -rf pages
           git clone --depth 1 "https://x-access-token:${GH_PAGES_TOKEN}@github.com/mmapr26/mmapr26.github.io.git" pages
           mkdir -p pages/study-app
-          cp "$IPA" "pages/study-app/"
           cp version.json "pages/study-app/version.json"
+          # IPA 不再推 pages（单文件 >100MB 会被 GH001 拒），已改走 Release 资产，见上一步。
           # content.json 不在这里发布（只由 content.yml 发布，见文件头注释）。
           cd pages
           git config user.name "github-actions[bot]"
@@ -262,7 +295,7 @@ jobs:
           else
             git commit -m "[auto] StudyApp v${VER}"
             git push
-            echo "已发布：https://mmapr26.github.io/study-app/${IPA}"
+            echo "IPA 下载：https://github.com/mmapr26/StudyApp/releases/download/v${VER}/StudyApp-v${VER}.ipa"
             echo "版本文件：https://mmapr26.github.io/study-app/version.json"
             echo "内容文件：https://mmapr26.github.io/study-app/content.json"
           fi
