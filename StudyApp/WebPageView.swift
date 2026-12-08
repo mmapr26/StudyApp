@@ -39,23 +39,23 @@ struct WebPageScreen: View {
     var body: some View {
         ZStack {
             if let page {
-                Web3DContainer(page: page)
+                VStack(spacing: 0) {
+                    Web3DContainer(page: page)
+                    // 取证状态条：页面取证达标/状态经 study3D 通道进
+                    // host 后在这里以原生元素呈现，UI 测试按标识读取。
+                    // 必须放在 WebView 区域之外的独立条带里——1pt 透明
+                    // 文本叠在 WebView 上会被无障碍树吞掉（金丝雀实测：
+                    // 原生无条件写的状态测试也读不到）。
+                    if host.readyInfo(for: page) != nil || host.statsLabel(for: page) != nil {
+                        statusStrip(page: page)
+                    }
+                }
                 if host.isLoading(page) && host.error(for: page) == nil {
                     ProgressView()
                         .progressViewStyle(.circular)
                 }
                 if let loadError = host.error(for: page) {
                     errorLayer(loadError) { host.reload(page) }
-                }
-                // 取证标记（原生元素，1pt 透明、肉眼不可见）：页面像素
-                // 取证达标/状态经 study3D 通道进 host 后在这里呈现，
-                // UI 测试按标识读取——WKWebView 本体按标识在无障碍树
-                // 里查不到（实测），信号必须落在原生元素上。
-                if let info = host.readyInfo(for: page) {
-                    marker(identifier: "webpage.modelReady", label: info)
-                }
-                if let stats = host.statsLabel(for: page) {
-                    marker(identifier: "webpage.stats", label: stats)
                 }
             } else {
                 // 当前入口只有图谱/肌肉两页（都能映射到 Web3DPage）；
@@ -69,11 +69,29 @@ struct WebPageScreen: View {
         .accessibilityIdentifier("webpage.screen")
     }
 
-    private func marker(identifier: String, label: String) -> some View {
-        Text(label)
-            .font(.system(size: 1))
-            .foregroundColor(.clear)
-            .frame(width: 1, height: 1)
+    /// WebView 下方的取证状态条（高 16pt）：可见文字是友好文案，
+    /// 无障碍标签承载原始取证字符串（达标统计/加载追踪），供 UI
+    /// 测试按标识读取——这是图谱「真渲染出来」门禁的信号面。
+    private func statusStrip(page: Web3DPage) -> some View {
+        HStack(spacing: 6) {
+            if let info = host.readyInfo(for: page) {
+                marker(identifier: "webpage.modelReady", label: info, text: "模型已就绪")
+            }
+            Spacer()
+            if let stats = host.statsLabel(for: page) {
+                marker(identifier: "webpage.stats", label: stats, text: "本地资源加载状态")
+            }
+        }
+        .frame(height: 16)
+        .padding(.horizontal, 8)
+        .background(AppTheme.pageBackground)
+    }
+
+    private func marker(identifier: String, label: String, text: String) -> some View {
+        Text(text)
+            .font(.system(size: 9))
+            .foregroundColor(AppTheme.secondaryText)
+            .lineLimit(1)
             .accessibilityIdentifier(identifier)
             .accessibilityLabel(label)
     }

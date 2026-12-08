@@ -741,11 +741,18 @@ final class StudyAppUITests: XCTestCase {
         XCTAssertFalse(app.buttons["webpage.retry"].exists,
                        "三维肌肉图落到错误层（本地资源缺失/脚本异常被看门狗拦下）")
 
-        // 保活验收（与图谱同一机制）：返回后再打开，保活实例应让模型
-        // 很快重新可见，截图取证同样要达标，并记录第二次打开耗时。
-        let row = leaveModelPage(otherRow: "人体图谱", targetRow: "三维肌肉图")
+        // 保活验收（与图谱同一机制）：切到教基 tab 再切回来重进。
+        // 不能经图谱页中转离开——图谱页一打开就把模拟器 CPU 吃满，
+        // 会拖死后续所有无障碍查询（实测第二次打开被拖到 251 秒）。
+        app.buttons["教基"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["学科体育"].firstMatch.waitForExistence(timeout: 10),
+                      "没有学科体育 tab")
         let t0 = Date()
-        row.tap()
+        app.buttons["学科体育"].firstMatch.tap()
+        let row = app.staticTexts["三维肌肉图"]
+        if row.waitForExistence(timeout: 10), row.isHittable {
+            row.tap()
+        }
         let second = waitForModelRendered(name: "三维肌肉图·第二次", initialDelay: 0, timeout: 60)
         XCTAssertNotNil(second, "第二次打开肌肉图 60 秒内截图取证未见模型（保活复用失效？）")
         if let second {
