@@ -52,19 +52,78 @@
   });
   var retry=document.getElementById('app-boot-retry');
   if(retry) retry.addEventListener('click',function(){location.reload();});
-  var timer=setInterval(function(){
-    var root=document.getElementById('root');
-    var canvas=root?root.querySelector('canvas'):null;
-    if(canvas && Date.now()-started>800){
+  // 像素取证：包裹页面的 requestAnimationFrame，在每帧渲染回调之后
+  // 同任务内把 WebGL canvas 缩绘到 2D 小图采样（preserveDrawingBuffer
+  // 为 false 时也只有这一时机能读到当前帧）。中心带非背景占比与颜色
+  // 种类达标且连续 2 次 → 认定模型真渲染出来了，经 study3D 通道报给
+  // App 原生层（UI 测试以此为门禁证据；整屏截图在模拟器软件 GL 下会
+  // 把快照服务拖到 60 秒超时，实测不可用，故取证在页面内完成）。
+  var cv=null, sampleCanvas=document.createElement('canvas');
+  sampleCanvas.width=48; sampleCanvas.height=96;
+  var frameCount=0, passStreak=0;
+  function sampleFrame(){
+    if(ready) return;
+    if(!cv){
+      var root=document.getElementById('root');
+      cv=(root&&root.querySelector('canvas'))||document.querySelector('canvas');
+      if(!cv) return;
+    }
+    var g=sampleCanvas.getContext('2d');
+    if(!g) return;
+    var d;
+    try{
+      g.drawImage(cv,0,0,48,96);
+      d=g.getImageData(0,0,48,96).data;
+    }catch(e){ return; }
+    var counts={}, x, y, i, bk;
+    for(y=14;y<84;y++) for(x=11;x<38;x++){
+      i=(y*48+x)*4;
+      bk=((d[i]>>5)<<6)|((d[i+1]>>5)<<3)|(d[i+2]>>5);
+      counts[bk]=(counts[bk]||0)+1;
+    }
+    var mode=0, modeN=0, k;
+    for(k in counts) if(counts[k]>modeN){ modeN=counts[k]; mode=+k; }
+    var mr=((mode>>6)&7)<<5, mg=((mode>>3)&7)<<5, mb=(mode&7)<<5;
+    var tot=0, hit=0;
+    for(y=14;y<84;y++) for(x=11;x<38;x++){
+      i=(y*48+x)*4; tot++;
+      if(Math.abs(d[i]-mr)+Math.abs(d[i+1]-mg)+Math.abs(d[i+2]-mb)>60) hit++;
+    }
+    var band=hit/tot, buckets=Object.keys(counts).length;
+    window.__studyAtlasStats={band:+band.toFixed(3), buckets:buckets, elapsedMs:Date.now()-started};
+    if(band>0.10 && buckets>25) passStreak++; else passStreak=0;
+    if(passStreak>=2){
       ready=true; window.__studyAtlasReady=true;
-      clearInterval(timer);
+      try{
+        window.webkit.messageHandlers.study3D.postMessage(
+          {type:'modelReady', band:+band.toFixed(3), buckets:buckets, elapsedMs:Date.now()-started});
+      }catch(e){}
       boot.classList.add('app-boot-done');
       setTimeout(function(){if(boot.parentNode)boot.parentNode.removeChild(boot);},700);
-    } else if(Date.now()-started>75000){
-      clearInterval(timer);
-      showError('加载超时（75 秒仍未渲染出模型），可能是设备 WebGL 异常或包内模型数据读取失败。');
     }
-  },400);
+  }
+  var origRAF=window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame=function(cb){
+    return origRAF(function(t){
+      cb(t);
+      frameCount++;
+      if(frameCount%20===0) sampleFrame();
+    });
+  };
+  var timer=setInterval(function(){
+    var elapsed=Date.now()-started;
+    var hasCanvas=!!document.querySelector('canvas');
+    if(!ready && !hasCanvas && elapsed>75000){
+      clearInterval(timer);
+      showError('加载超时（75 秒仍未创建画布），可能是页面脚本异常或包内模型数据读取失败。');
+    } else if(!ready && hasCanvas && elapsed>150000){
+      clearInterval(timer);
+      var s=window.__studyAtlasStats;
+      showError('模型渲染异常（150 秒像素取证未达标'+(s?('：非背景占比 '+s.band+'、颜色数 '+s.buckets):'')+'），可能是设备 WebGL 异常。');
+    } else if(ready){
+      clearInterval(timer);
+    }
+  },1000);
 })();
 </script>
 <div id="root"></div>

@@ -625,14 +625,21 @@ final class StudyAppUITests: XCTestCase {
     }
 
     // ㉒ v2.9.0（图谱第一验收项，用户真机 v2.8.5 仍白屏）：人体图谱改包内
-    // 本地加载后，光断言「错误层不出现」不够——必须截图取证：画面像素里
-    // 真能看到渲染出来的人体模型才算过，白屏/纯色/只有 UI 壳都判失败。
-    // 旧口径（只等 20 秒查错误层）源于早期页面主线程长阻塞时截图快照超时；
-    // v11 懒构建 + 本地资源下主线程不长阻塞，恢复截图取证。
+    // 本地加载后，光断言「错误层不出现」不够——必须像素取证：真能看到
+    // 渲染出来的人体模型才算过，白屏/纯色/只有 UI 壳都判失败。
+    // 取证通道（两轮 CI 实测后定稿）：整屏 app.screenshot() 在 iPad 模拟器
+    // 软件 GL 满负荷渲染图谱时必触发 60 秒快照超时（AX 快照走不通），
+    // 改由页面内取证：本地图谱页的启动脚本包裹 RAF，每帧渲染后同任务
+    // 采样 WebGL canvas 像素（中心带非背景占比 + 颜色数，连续 2 次达标），
+    // 经 study3D 通道上报，原生层把 WebView 无障碍标识切为
+    // webpage.modelReady、统计与耗时写进标签——本测试等该标识出现并
+    // 把标签打进日志。肌肉页渲染轻，仍走整屏截图取证（㉓）。
     func testAtlasPageRendersContent() {
         openTiyuModelRow("人体图谱")
-        XCTAssertNotNil(waitForModelRendered(name: "人体图谱", initialDelay: 20, timeout: 240),
-                        "图谱页 240 秒内截图取证未见人体模型（疑似白屏）")
+        let ready = app.descendants(matching: .any)["webpage.modelReady"].firstMatch
+        XCTAssertTrue(ready.waitForExistence(timeout: 240),
+                      "图谱页 240 秒内未收到页面像素取证达标信号（疑似白屏）")
+        print("[人体图谱 首屏渲染耗时] 页面自报 \(ready.label)")
         XCTAssertEqual(app.state, .runningForeground, "打开人体图谱后 App 不在前台（疑似崩溃）")
         XCTAssertFalse(app.buttons["webpage.retry"].exists,
                        "人体图谱落到错误层（白屏/加载失败被看门狗拦下）")

@@ -117,11 +117,17 @@ struct WebPageView: UIViewRepresentable {
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(LocalWeb3DSchemeHandler.shared,
                                    forURLScheme: LocalWeb3DSchemeHandler.scheme)
+        // v2.9.0 图谱像素取证通道：页面内采样确认模型真渲染后经
+        // study3D 通道上报，Coordinator 把信号写到 WebView 的无障碍
+        // 标识/标签上供 UI 测试读取（整屏截图在模拟器软件 GL 下会
+        // 60 秒快照超时，实测不可用，取证改在页面内做）。
+        config.userContentController.add(context.coordinator, name: "study3D")
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         config.preferences.javaScriptCanOpenWindowsAutomatically = true
         config.defaultWebpagePreferences.allowsContentJavaScript = true
         let webView = WKWebView(frame: .zero, configuration: config)
+        webView.accessibilityIdentifier = "webpage.webview"
         webView.navigationDelegate = context.coordinator
         context.coordinator.lastReloadToken = reloadToken
 #if DEBUG
@@ -140,7 +146,29 @@ struct WebPageView: UIViewRepresentable {
         }
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+        /// 页面像素取证达标信号（图谱本地页 study3D 通道）：把 WebView
+        /// 的无障碍标识切到 webpage.modelReady，统计值写进标签，
+        /// UI 测试据此判「模型真渲染出来了」并读首屏耗时。
+        func userContentController(_ userContentController: WKUserContentController,
+                                   didReceive message: WKScriptMessage) {
+            guard message.name == "study3D",
+                  let body = message.body as? [String: Any],
+                  body["type"] as? String == "modelReady",
+                  let webView = message.webView else { return }
+            let band = body["band"] ?? "?"
+            let buckets = body["buckets"] ?? "?"
+            let elapsedMs = (body["elapsedMs"] as? NSNumber)?.doubleValue ?? -1
+            let label = String(format: "modelReady band=%@ buckets=%@ elapsed=%.1fs",
+                               "\(band)", "\(buckets)", elapsedMs / 1000)
+            DispatchQueue.main.async {
+                webView.accessibilityIdentifier = "webpage.modelReady"
+                webView.accessibilityLabel = label
+            }
+            print("[Study3D] \(label)")
+        }
+
+
         var isLoading: Binding<Bool>
         var loadError: Binding<String?>
         var lastReloadToken = 0
