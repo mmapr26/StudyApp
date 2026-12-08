@@ -187,8 +187,8 @@ jobs:
           test -f "$MOD/index.html" || { echo "::error::AnatomyModule 里没有 index.html"; exit 1; }
           test -f "$MOD/NOTICE.txt" || { echo "::error::AnatomyModule 里没有 NOTICE.txt"; exit 1; }
           NA=$(find "$MOD/animations" -name "*.glb" | wc -l | tr -d ' ')
-          echo "AnatomyModule animations GLB 数量：$NA（应 25）"
-          test "$NA" -eq 25 || { echo "::error::animations GLB 不齐"; exit 1; }
+          echo "AnatomyModule animations GLB 数量：$NA（应 64）"
+          test "$NA" -eq 64 || { echo "::error::animations GLB 不齐"; exit 1; }
           NM=$(find "$MOD/models" -name "*.glb" | wc -l | tr -d ' ')
           echo "AnatomyModule models GLB 数量：$NM（应 2）"
           test "$NM" -eq 2 || { echo "::error::models GLB 不齐"; exit 1; }

@@ -14,11 +14,11 @@ StudyApp 内嵌包）分发时须保留本声明。
    - 本项目已 fork 锁定：github.com/mmapr26/open-anatomy-3d
      （fork commit c050aa7b1bc56ceed668199b01ea017341928d7b，上游 tag v0.1.0）
 
-2. opengym3d 动作动画资产（public/animations/ 下 25 个 GLB）
+2. opengym3d 动作动画资产（public/animations/ 下 64 个 GLB）
    - 来源：GitHub AssiamahS/opengym3d（assiamahs.github.io/opengym3d）
    - 许可：人体模型 MPFB2（CC0）；动作 CC0 / 项目自制；器械 MIT
      —— 依该项目 ASSET_LIBRARY.json 的资产许可政策，可再分发与打包。
-   - 动作清单（25）：back_squat、bear_crawl、bicep_curl、bicycle_crunch、
+   - 一期动作清单（25）：back_squat、bear_crawl、bicep_curl、bicycle_crunch、
      burpee、clean_and_jerk、crunch、front_raise、jog、jump_push_up、
      jumping_jack、kettlebell_swing、lunge_video、overhead_squat、
      pistol_squat、plank、push_up、run、seated_meditation、situp、snatch、
@@ -26,6 +26,26 @@ StudyApp 内嵌包）分发时须保留本声明。
    - 本批资产不含任何 Mixamo 来源文件。
    - 本项目已 fork 锁定：github.com/mmapr26/opengym3d
      （fork commit ea3a60130fdcfb3c4771e44d09f84ebab4ee9bae，上游 tag v0.22.0）
+   - 二期新增（39，2026-12-09），均为合规通道自产，无 Mixamo、无 CMU：
+     a) 管线自产 16：以 fork 内上游 draft 动作规格（exercises/*.json）经其
+        开源 Blender 管线（MPFB 人体，FITX_ECORCHE=0）本地构建：
+        bent_over_row、calf_raise、deadlift、dumbbell_shoulder_press、
+        glute_bridge、good_morning、hammer_curl、high_knees、lateral_raise、
+        overhead_press、overhead_tricep_extension、reverse_lunge、
+        romanian_deadlift、sumo_squat、superman、wall_sit。
+        许可同上（MPFB CC0 / 项目自制）。
+     b) CC0 动捕重定向 3：Mesh2Motion CC0 基础动作包片段经管线构建：
+        farmers_walk（Walk_Carry）、forward_roll（Roll）、
+        vertical_jump（Jump_2）。许可：CC0。
+     c) 程序化合成 20：本项目原创程序化骨骼动画（关节模板取自上述 CC0
+        片段的实测数据，姿势由本项目编排合成），随本项目以 CC0 释出：
+        barbell_curl、bench_press、dead_bug、decline_press、glute_kickback、
+        hanging_leg_raise、incline_press、lat_pulldown、leg_extension、
+        lying_leg_curl、mountain_climber、pull_up、russian_twist、
+        seated_calf_raise、seated_row、shrug、sit_and_reach、
+        standing_long_jump、upright_row、wrist_curl。
+        其中 bench_press / incline_press / decline_press 由 push_up 的
+        CC0 动捕片段做根节点重定向得到（仰卧推举族）。
 
 3. free-exercise-db（动作结构化数据：肌群标签/说明/主辅肌映射来源）
    - 来源：GitHub yuhonas/free-exercise-db（dist/exercises.json，880 条）
