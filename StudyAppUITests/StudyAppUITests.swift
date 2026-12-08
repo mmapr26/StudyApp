@@ -512,263 +512,32 @@ final class StudyAppUITests: XCTestCase {
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
-    // MARK: - 3D 页截图取证（v2.9.0 图谱第一验收项）
+    // MARK: - 两图移除验证（v2.9.0 用户决定：图谱/肌肉图移出 App）
 
-    /// 把整屏截图缩成 60×120 小图做像素统计：
-    /// - 背景色 = 中心带内出现最多的量化颜色（众数）。首跑教训：用四角
-    ///   平均当背景会被导航栏/标签栏/侧栏的混合色污染（实测非背景占比
-    ///   恒 1.000），众数法对整屏截图才稳；
-    /// - band = 中心带（x 22%~78%、y 15%~88%）内与背景色差 >60 的像素占比；
-    /// - strip = 中部竖条（x 44%~62%）同一口径占比（站立人体必经中部，
-    ///   两侧 UI 面板骗不过这一条）；
-    /// - buckets = 中心带内量化颜色种类（纯色/白屏 ≈ 1，真实渲染 ≫ 25）。
-    private func modelRenderStats(_ screenshot: XCUIScreenshot)
-        -> (band: Double, strip: Double, buckets: Int)? {
-        guard let image = UIImage(data: screenshot.pngRepresentation),
-              let cg = image.cgImage else { return nil }
-        let W = 60, H = 120
-        var px = [UInt8](repeating: 0, count: W * H * 4)
-        guard let ctx = CGContext(data: &px, width: W, height: H,
-                                  bitsPerComponent: 8, bytesPerRow: W * 4,
-                                  space: CGColorSpaceCreateDeviceRGB(),
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return nil }
-        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: W, height: H))
-        func pix(_ x: Int, _ y: Int) -> (Int, Int, Int) {
-            let i = (y * W + x) * 4
-            return (Int(px[i]), Int(px[i + 1]), Int(px[i + 2]))
+    /// 人体图谱与三维肌肉图已从 App 移除（用户 2026-12-08 决定）：
+    /// 学科体育目录从头滚到尾都不应出现两个入口，App 内不应存在
+    /// WebView 页面；其余功能（学科目录、思维导图入口）不受影响。
+    func testModelPagesRemovedFromApp() {
+        let tiyuTab = app.buttons["学科体育"]
+        XCTAssertTrue(tiyuTab.waitForExistence(timeout: 15), "没有「学科体育」入口")
+        tiyuTab.firstMatch.tap()
+
+        // 目录从头滚到尾逐屏断言两个入口不存在（侧栏在左侧，
+        // 从左侧区域上滑滚动目录）。
+        let dragStart = app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.75))
+        let dragEnd = app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.35))
+        for _ in 0..<10 {
+            XCTAssertFalse(app.staticTexts["人体图谱"].exists, "人体图谱入口应已移除")
+            XCTAssertFalse(app.staticTexts["三维肌肉图"].exists, "三维肌肉图入口应已移除")
+            XCTAssertFalse(app.staticTexts["三维图谱"].exists, "三维图谱分组应已移除")
+            dragStart.press(forDuration: 0.1, thenDragTo: dragEnd)
+            Thread.sleep(forTimeInterval: 0.6)
         }
-        func bucket(_ p: (Int, Int, Int)) -> Int {
-            (p.0 >> 5) << 6 | (p.1 >> 5) << 3 | (p.2 >> 5)
-        }
-        // 第一遍：中心带颜色众数 = 背景色（取众数桶内像素均值）
-        var counts: [Int: Int] = [:]
-        var sumR: [Int: Int] = [:], sumG: [Int: Int] = [:], sumB: [Int: Int] = [:]
-        for y in (H * 15 / 100)..<(H * 88 / 100) {
-            for x in (W * 22 / 100)..<(W * 78 / 100) {
-                let p = pix(x, y)
-                let b = bucket(p)
-                counts[b, default: 0] += 1
-                sumR[b, default: 0] += p.0
-                sumG[b, default: 0] += p.1
-                sumB[b, default: 0] += p.2
-            }
-        }
-        guard let modeBucket = counts.max(by: { $0.value < $1.value })?.key,
-              let modeCount = counts[modeBucket], modeCount > 0 else { return nil }
-        let bg = (sumR[modeBucket, default: 0] / modeCount,
-                  sumG[modeBucket, default: 0] / modeCount,
-                  sumB[modeBucket, default: 0] / modeCount)
-        func differs(_ p: (Int, Int, Int)) -> Bool {
-            abs(p.0 - bg.0) + abs(p.1 - bg.1) + abs(p.2 - bg.2) > 60
-        }
-        var bandTotal = 0, bandHit = 0, stripTotal = 0, stripHit = 0
-        var buckets = Set<Int>()
-        for y in (H * 15 / 100)..<(H * 88 / 100) {
-            for x in (W * 22 / 100)..<(W * 78 / 100) {
-                let p = pix(x, y)
-                bandTotal += 1
-                if differs(p) { bandHit += 1 }
-                buckets.insert(bucket(p))
-                if x >= W * 44 / 100 && x < W * 62 / 100 {
-                    stripTotal += 1
-                    if differs(p) { stripHit += 1 }
-                }
-            }
-        }
-        return (Double(bandHit) / Double(bandTotal),
-                Double(stripHit) / Double(stripTotal), buckets.count)
+        // 目录其余部分完好：思维导图入口还在。
+        XCTAssertTrue(app.staticTexts["体育思维导图 · 55单元"].waitForExistence(timeout: 10),
+                      "思维导图入口应保留")
+        // App 内没有 WebView 页面残留。
+        XCTAssertEqual(app.webViews.count, 0, "App 内不应再有 WebView 页面")
     }
 
-    /// 轮询截图直到像素取证达标（真渲染出人体模型），返回首屏渲染耗时；
-    /// 超时返回 nil。达标截图留作附件证据，过程指标打进 CI 日志。
-    /// 截图节奏故意放慢：先等 initialDelay 让页面把首轮构建做完，再每
-    /// 8 秒一张——iPad 模拟器软件 GL 下图谱持续渲染时频繁截图会把快照
-    /// 服务拖到 60 秒超时（首跑实测），少截、晚截才稳。
-    private func waitForModelRendered(name: String, initialDelay: TimeInterval,
-                                      timeout: TimeInterval) -> TimeInterval? {
-        let start = Date()
-        Thread.sleep(forTimeInterval: initialDelay)
-        var lastShot: XCUIScreenshot?
-        let statsEl = app.descendants(matching: .any)["webpage.stats"].firstMatch
-        while Date().timeIntervalSince(start) < timeout {
-            // 页面自报状态（肌肉页每 3 秒上报加载阶段）一并打进日志，
-            // 失败时能看到卡在哪一步，而不是只有像素统计。
-            if statsEl.exists && !statsEl.label.isEmpty {
-                print("[\(name) 页面状态] \(statsEl.label)")
-            }
-            let shot = app.screenshot()
-            lastShot = shot
-            if let s = modelRenderStats(shot) {
-                let t = Date().timeIntervalSince(start)
-                print("[\(name) 截图取证] t=\(String(format: "%.1f", t))s "
-                    + "中心带非背景=\(String(format: "%.3f", s.band)) "
-                    + "中部竖条=\(String(format: "%.3f", s.strip)) 颜色桶=\(s.buckets)")
-                if s.band > 0.10 && s.strip > 0.15 && s.buckets > 25 {
-                    add(XCTAttachment(screenshot: shot))
-                    print("[\(name) 首屏渲染耗时] \(String(format: "%.1f", t))s（点开入口→截图取证达标）")
-                    return t
-                }
-            }
-            Thread.sleep(forTimeInterval: 8)
-        }
-        if let lastShot { add(XCTAttachment(screenshot: lastShot)) }
-        return nil
-    }
-
-    private func openTiyuModelRow(_ title: String) {
-        app.buttons["学科体育"].firstMatch.tap()
-        let row = app.staticTexts[title]
-        var swipes = 0
-        while !row.exists && swipes < 10 {
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.75))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.35))
-            start.press(forDuration: 0.1, thenDragTo: end)
-            swipes += 1
-        }
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有\(title)入口")
-        row.tap()
-    }
-
-    // ㉒ v2.9.0（图谱第一验收项，用户真机 v2.8.5 仍白屏）：人体图谱改包内
-    // 本地加载后，光断言「错误层不出现」不够——必须像素取证：真能看到
-    // 渲染出来的人体模型才算过，白屏/纯色/只有 UI 壳都判失败。
-    // 取证通道（两轮 CI 实测后定稿）：整屏 app.screenshot() 在 iPad 模拟器
-    // 软件 GL 满负荷渲染图谱时必触发 60 秒快照超时（AX 快照走不通），
-    // 改由页面内取证：本地图谱页的启动脚本包裹 RAF，每帧渲染后同任务
-    // 采样 WebGL canvas 像素（中心带非背景占比 + 颜色数，连续 2 次达标），
-    // 经 study3D 通道上报，原生层把 WebView 无障碍标识切为
-    // webpage.modelReady、统计与耗时写进标签——本测试等该标识出现并
-    // 把标签打进日志。肌肉页渲染轻，仍走整屏截图取证（㉓）。
-    /// 等图谱页的像素取证达标信号（webpage.modelReady），同时把页面
-    /// 自报状态（原生层写进 WebView 无障碍标签）打进日志：画布建没建、
-    /// 采样统计、页面错误，一目了然；页面自报 bootError 立即按因失败。
-    private func waitAtlasReady(timeout: TimeInterval) -> Bool {
-        let ready = app.descendants(matching: .any)["webpage.modelReady"].firstMatch
-        let statsEl = app.descendants(matching: .any)["webpage.stats"].firstMatch
-        let start = Date()
-        var lastLabel = ""
-        while Date().timeIntervalSince(start) < timeout {
-            if ready.exists {
-                print("[人体图谱 首屏渲染耗时] 页面自报 \(ready.label)")
-                return true
-            }
-            if statsEl.exists {
-                let label = statsEl.label
-                if label != lastLabel {
-                    lastLabel = label
-                    print("[人体图谱 页面状态] t=\(Int(Date().timeIntervalSince(start)))s \(label)")
-                }
-                if label.hasPrefix("bootError:") {
-                    XCTFail("图谱页自报加载失败：\(label)")
-                    return false
-                }
-            }
-            Thread.sleep(forTimeInterval: 5)
-        }
-        XCTFail("图谱页 \(Int(timeout)) 秒内未收到页面像素取证达标信号（疑似白屏）；最后页面状态：\(lastLabel)")
-        return false
-    }
-
-    func testAtlasPageRendersContent() {
-        openTiyuModelRow("人体图谱")
-        XCTAssertTrue(waitAtlasReady(timeout: 240))
-        XCTAssertEqual(app.state, .runningForeground, "打开人体图谱后 App 不在前台（疑似崩溃）")
-        XCTAssertFalse(app.buttons["webpage.retry"].exists,
-                       "人体图谱落到错误层（白屏/加载失败被看门狗拦下）")
-    }
-
-    /// 离开当前模型页并返回目标行：iPad 分栏时另一个模型行就在侧栏
-    /// 里（直接点它切换走；注意别点导航栏首个按钮——那是侧栏收起
-    /// 开关，点完侧栏行就没了，实测踩过）；iPhone 是 push 导航，
-    /// 另一个模型行不在树里，走返回按钮。
-    private func leaveModelPage(otherRow: String, targetRow: String) -> XCUIElement {
-        let other = app.staticTexts[otherRow].firstMatch
-        if other.exists {
-            other.tap()
-        } else {
-            app.navigationBars.buttons.firstMatch.tap()
-        }
-        let row = app.staticTexts[targetRow]
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "离开后目录里没有\(targetRow)入口")
-        return row
-    }
-
-    // ㉔ v2.9.0 保活验收（用户硬要求：每次打开都不能卡）：图谱 WebView
-    // 实例保活复用——第一次打开建好模型后返回，再第二次打开应近乎
-    // 瞬时看到模型（不重读数据、不重建）。本测试连开两次：第二次从
-    // 点开到取证信号再现的耗时要测出来打进日志，且第二次要整屏截图
-    // 像素达标（保活实例摘下期间渲染暂停，挂回时图层保留已建场景，
-    // 这一时机截图可行且必须真看到模型）。
-    func testAtlasSecondOpenIsInstant() {
-        openTiyuModelRow("人体图谱")
-        XCTAssertTrue(waitAtlasReady(timeout: 240), "第一次打开图谱未达标")
-
-        let row = leaveModelPage(otherRow: "三维肌肉图", targetRow: "人体图谱")
-
-        // 第二次打开：计时到取证信号再现
-        let ready = app.descendants(matching: .any)["webpage.modelReady"].firstMatch
-        let t0 = Date()
-        row.tap()
-        XCTAssertTrue(ready.waitForExistence(timeout: 30),
-                      "第二次打开图谱 30 秒内取证信号未再现（保活复用失效？）")
-        let elapsed = Date().timeIntervalSince(t0)
-        print("[人体图谱 第二次打开耗时] \(String(format: "%.1f", elapsed))s（点开入口→模型取证信号再现）")
-        XCTAssertLessThan(elapsed, 20, "第二次打开图谱耗时过长，保活复用未生效")
-
-        // 第二次打开的整屏截图取证：像素里必须真看到模型。
-        let shot = app.screenshot()
-        add(XCTAttachment(screenshot: shot))
-        let stats = modelRenderStats(shot)
-        XCTAssertNotNil(stats, "第二次打开图谱截图解析失败")
-        if let stats {
-            print("[人体图谱 第二次打开截图取证] 中心带非背景=\(String(format: "%.3f", stats.band)) "
-                + "中部竖条=\(String(format: "%.3f", stats.strip)) 颜色桶=\(stats.buckets)")
-            XCTAssertTrue(stats.band > 0.10 && stats.strip > 0.15 && stats.buckets > 25,
-                          "第二次打开图谱截图未见人体模型（疑似白屏/场景丢失）")
-        }
-        XCTAssertFalse(app.buttons["webpage.retry"].exists,
-                       "第二次打开图谱落到错误层")
-    }
-
-    // ㉓ v2.9.0：三维肌肉图包内本地加载（study3d:// scheme），与图谱同一
-    // 截图取证口径：像素里真能看到肌肉模型才算过。
-    func testMusclePageRendersContent() {
-        openTiyuModelRow("三维肌肉图")
-        XCTAssertNotNil(waitForModelRendered(name: "三维肌肉图", initialDelay: 5, timeout: 180),
-                        "肌肉图页 180 秒内截图取证未见人体模型（疑似白屏）")
-        XCTAssertEqual(app.state, .runningForeground, "打开三维肌肉图后 App 不在前台（疑似崩溃）")
-        XCTAssertFalse(app.buttons["webpage.retry"].exists,
-                       "三维肌肉图落到错误层（本地资源缺失/脚本异常被看门狗拦下）")
-
-        // 保活验收（与图谱同一机制）：切到教基 tab 再切回来重进。
-        // 不能经图谱页中转离开——图谱页一打开就把模拟器 CPU 吃满，
-        // 会拖死后续所有无障碍查询（实测第二次打开被拖到 251 秒）。
-        app.buttons["教基"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["学科体育"].firstMatch.waitForExistence(timeout: 10),
-                      "没有学科体育 tab")
-        let t0 = Date()
-        app.buttons["学科体育"].firstMatch.tap()
-        let row = app.staticTexts["三维肌肉图"]
-        if row.waitForExistence(timeout: 10), row.isHittable {
-            row.tap()
-        }
-        let second = waitForModelRendered(name: "三维肌肉图·第二次", initialDelay: 0, timeout: 60)
-        XCTAssertNotNil(second, "第二次打开肌肉图 60 秒内截图取证未见模型（保活复用失效？）")
-        if let second {
-            let total = Date().timeIntervalSince(t0)
-            print("[三维肌肉图 第二次打开耗时] \(String(format: "%.1f", total))s（点开入口→截图取证达标，取证自身耗时 \(String(format: "%.1f", second))s）")
-            XCTAssertLessThan(total, 45, "第二次打开肌肉图耗时过长，保活复用未生效")
-        }
-        XCTAssertFalse(app.buttons["webpage.retry"].exists,
-                       "第二次打开肌肉图落到错误层")
-    }
-
-    // 注意（v2.4.6）：文本框编辑器“关掉再点能重开”的回归测试本想放这里，但它在模拟器里
-    // 跑不通——前置步骤“点『插入』开菜单”在 XCTest 下 5 轮都打不开（元素点按、坐标点按、
-    // 重试 3 次、等 1 秒、insertRow 加 accessibilityLabel、拖动手势加 >10pt 阈值全试过）。
-    // 真机上用户视频里菜单是能打开的，所以是模拟器/XCTest 合成点按与自定义悬浮工具条的
-    // 兼容问题，不是 App 功能问题。sheet 重开的修法（.sheet(item:) + editingTextItem）
-    // 是标准写法，留给用户在真 iPad 上点一下确认。记号笔落笔由测试⑤覆盖；
-    // 双击切橡皮是真 Pencil 硬件手势，模拟器验不了，同样由用户在真机上确认。
 }

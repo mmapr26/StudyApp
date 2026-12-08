@@ -53,17 +53,9 @@ struct TiyuView: View {
                     }
                     Divider()
                     if let name = selectedSubjectName {
-                        if name == "3d-muscle" {
-                            NavigationStack {
-                                WebPageScreen(url: Study3DPages.muscle, title: "三维肌肉图")
-                            }
-                        } else if name == "mindmap-units" {
+                        if name == "mindmap-units" {
                             NavigationStack {
                                 MindmapUnitsView()
-                            }
-                        } else if name == "3d-atlas" {
-                            NavigationStack {
-                                WebPageScreen(url: Study3DPages.atlas, title: "人体图谱")
                             }
                         } else if let subject = subjects.first(where: { $0.name == name }) {
                             NavigationStack {
@@ -141,13 +133,7 @@ struct TiyuView: View {
                     Label("体育思维导图 · 55单元", systemImage: "list.bullet.indent")
                         .tag("mindmap-units")
                 }
-                // v2.2.0：三维图谱（只进 App 目录，不进网页体育页目录）
-                Section("三维图谱") {
-                    Label("三维肌肉图", systemImage: "figure.walk")
-                        .tag("3d-muscle")
-                    Label("人体图谱", systemImage: "person.fill")
-                        .tag("3d-atlas")
-                }
+
             }
         }
         .pageListStyle()
@@ -261,15 +247,7 @@ struct TiyuView: View {
                         Label("体育思维导图 · 55单元", systemImage: "list.bullet.indent")
                     }
                 }
-                // v2.2.0：三维图谱（只进 App 目录，不进网页体育页目录）
-                Section("三维图谱") {
-                    NavigationLink(destination: WebPageScreen(url: Study3DPages.muscle, title: "三维肌肉图")) {
-                        Label("三维肌肉图", systemImage: "figure.walk")
-                    }
-                    NavigationLink(destination: WebPageScreen(url: Study3DPages.atlas, title: "人体图谱")) {
-                        Label("人体图谱", systemImage: "person.fill")
-                    }
-                }
+
             }
         }
         .pageListStyle()

@@ -166,15 +166,15 @@ jobs:
           N=$(find "$APP" -name "*.jpg" | wc -l | tr -d ' ')
           echo "包内 jpg 数量：$N"
           test "$N" -ge 130 || { echo "::error::包内肖像只有 $N 张，应为 137 张"; exit 1; }
-          echo "== v2.9.0 本地 3D 资源（图谱/肌肉图全离线，同步组平铺进包根） =="
-          for f in index.html index-CmEjb49d-v12.js atlas.json body-0.bin body-14.bin body-0.bin.gz body-14.bin.gz muscle-3d.html muscle-data.json anatomy-male.glb three.module.js GLTFLoader.js OrbitControls.js CSS2DRenderer.js BufferGeometryUtils.js meshopt_decoder.module.js; do
-            test -n "$(find "$APP" -name "$f" -print -quit)" || { echo "::error::包里缺少本地 3D 资源 $f"; exit 1; }
+          echo "== v2.9.0 两图已移除（用户决定：图谱/肌肉图不再进 App 包） =="
+          for f in atlas.json anatomy-male.glb muscle-data.json muscle-3d.html; do
+            if [ -n "$(find "$APP" -name "$f" -print -quit)" ]; then echo "::error::包里仍有已移除的模型资源 $f"; exit 1; fi
           done
           NB=$(find "$APP" -name "body-*.bin" | wc -l | tr -d ' ')
           NG=$(find "$APP" -name "body-*.bin.gz" | wc -l | tr -d ' ')
-          echo "包内 body 分片：bin=$NB gz=$NG（应各 15）"
-          test "$NB" -eq 15 -a "$NG" -eq 15 || { echo "::error::图谱 models 分片不齐"; exit 1; }
-          echo "本地 3D 资源齐全，OK"
+          echo "包内 body 分片：bin=$NB gz=$NG（应各 0）"
+          test "$NB" -eq 0 -a "$NG" -eq 0 || { echo "::error::包里仍有图谱模型分片"; exit 1; }
+          echo "模型资源已清干净，OK"
           echo "== 内容校验 =="
           python3 - "$APP" <<'EOF'
           import json, subprocess, sys
