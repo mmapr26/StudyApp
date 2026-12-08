@@ -109,13 +109,14 @@ struct WebPageScreen: View {
 // MARK: - v2.9.0 WebView 保活（用户硬要求：图谱每次打开都不能卡）
 //
 // 机制：图谱/肌肉各持一个 WKWebView 实例，由 Web3DHost 单例长期持有，
-// 首次创建时加载本地页、模型建好后一直留着；进出页面只是把同一实例
-// 摘下/挂回容器（Web3DContainer.dismantle 只摘不毁），第二次及以后
-// 打开直接复用已建好的模型与视角，近乎瞬时、不再重读 96MB 数据。
-// 体育 tab 首次出现时 preheat() 预创建两页开始后台加载，用户点开时
-// 往往已就绪。内容进程被系统回收时仍走原有自动重载一次的兜底
-//（重载后实例继续保活）。加载/错误状态收进 host 的 @Published，
-// 页面进出不丢状态。
+// 首次挂载时创建并加载本地页、模型建好后一直留着；进出页面只是把
+// 同一实例摘下/挂回容器（Web3DContainer.dismantle 只摘不毁），第二次
+// 及以后打开直接复用已建好的模型与视角，近乎瞬时、不再重读数据。
+// 注意：实例必须在挂进窗口时才创建加载——离窗预创建的 WKWebView
+// 加载会停摆、挂回后整页空白（CI 录屏实测：侧栏已选中图谱、详情区
+// 纯白 150 秒+，连页面自带 #boot 遮罩都没画出来），故不做离窗预热。
+// 内容进程被系统回收时仍走原有自动重载一次的兜底（重载后继续保活）。
+// 加载/错误状态收进 host 的 @Published，页面进出不丢状态。
 
 enum Web3DPage: String {
     case atlas
@@ -178,12 +179,6 @@ final class Web3DHost: ObservableObject {
         loading[page] = true
         webView.load(URLRequest(url: page.localURL))
         return webView
-    }
-
-    /// 预热：体育 tab 出现时预创建两页开始加载（不挂载显示）。
-    func preheat() {
-        _ = webView(for: .atlas)
-        _ = webView(for: .muscle)
     }
 
     func isLoading(_ page: Web3DPage) -> Bool { loading[page] ?? false }

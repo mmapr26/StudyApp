@@ -678,6 +678,20 @@ final class StudyAppUITests: XCTestCase {
                        "人体图谱落到错误层（白屏/加载失败被看门狗拦下）")
     }
 
+    /// 离开当前模型页并返回目标行：iPhone 是 push 导航（点返回按钮）；
+    /// iPad 是分栏选中模型、没有返回按钮，点另一个模型行切换走。
+    private func leaveModelPage(otherRow: String, targetRow: String) -> XCUIElement {
+        let back = app.navigationBars.buttons.firstMatch
+        if back.waitForExistence(timeout: 3) {
+            back.tap()
+        } else {
+            app.staticTexts[otherRow].firstMatch.tap()
+        }
+        let row = app.staticTexts[targetRow]
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "离开后目录里没有\(targetRow)入口")
+        return row
+    }
+
     // ㉔ v2.9.0 保活验收（用户硬要求：每次打开都不能卡）：图谱 WebView
     // 实例保活复用——第一次打开建好模型后返回，再第二次打开应近乎
     // 瞬时看到模型（不重读数据、不重建）。本测试连开两次：第二次从
@@ -688,12 +702,7 @@ final class StudyAppUITests: XCTestCase {
         openTiyuModelRow("人体图谱")
         XCTAssertTrue(waitAtlasReady(timeout: 240), "第一次打开图谱未达标")
 
-        // 返回学科体育目录
-        let back = app.navigationBars.buttons.firstMatch
-        XCTAssertTrue(back.waitForExistence(timeout: 5), "图谱页没有返回按钮")
-        back.tap()
-        let row = app.staticTexts["人体图谱"]
-        XCTAssertTrue(row.waitForExistence(timeout: 15), "返回后目录里没有人体图谱入口")
+        let row = leaveModelPage(otherRow: "三维肌肉图", targetRow: "人体图谱")
 
         // 第二次打开：计时到取证信号再现
         let ready = app.descendants(matching: .any)["webpage.modelReady"].firstMatch
@@ -732,11 +741,7 @@ final class StudyAppUITests: XCTestCase {
 
         // 保活验收（与图谱同一机制）：返回后再打开，保活实例应让模型
         // 很快重新可见，截图取证同样要达标，并记录第二次打开耗时。
-        let back = app.navigationBars.buttons.firstMatch
-        XCTAssertTrue(back.waitForExistence(timeout: 5), "肌肉图页没有返回按钮")
-        back.tap()
-        let row = app.staticTexts["三维肌肉图"]
-        XCTAssertTrue(row.waitForExistence(timeout: 15), "返回后目录里没有三维肌肉图入口")
+        let row = leaveModelPage(otherRow: "人体图谱", targetRow: "三维肌肉图")
         let t0 = Date()
         row.tap()
         let second = waitForModelRendered(name: "三维肌肉图·第二次", initialDelay: 0, timeout: 60)
