@@ -515,9 +515,11 @@ final class StudyAppUITests: XCTestCase {
     // MARK: - 3D 页截图取证（v2.9.0 图谱第一验收项）
 
     /// 把整屏截图缩成 60×120 小图做像素统计：
-    /// - 背景色 = 四角采样平均；
+    /// - 背景色 = 中心带内出现最多的量化颜色（众数）。首跑教训：用四角
+    ///   平均当背景会被导航栏/标签栏/侧栏的混合色污染（实测非背景占比
+    ///   恒 1.000），众数法对整屏截图才稳；
     /// - band = 中心带（x 22%~78%、y 15%~88%）内与背景色差 >60 的像素占比；
-    /// - strip = 正中竖条（x 44%~56%）同一口径占比（站立人体必经正中，
+    /// - strip = 中部竖条（x 44%~62%）同一口径占比（站立人体必经中部，
     ///   两侧 UI 面板骗不过这一条）；
     /// - buckets = 中心带内量化颜色种类（纯色/白屏 ≈ 1，真实渲染 ≫ 25）。
     private func modelRenderStats(_ screenshot: XCUIScreenshot)
@@ -536,10 +538,27 @@ final class StudyAppUITests: XCTestCase {
             let i = (y * W + x) * 4
             return (Int(px[i]), Int(px[i + 1]), Int(px[i + 2]))
         }
-        let corners = [pix(0, 0), pix(W - 1, 0), pix(0, H - 1), pix(W - 1, H - 1)]
-        let bg = (corners.map(\.0).reduce(0, +) / 4,
-                  corners.map(\.1).reduce(0, +) / 4,
-                  corners.map(\.2).reduce(0, +) / 4)
+        func bucket(_ p: (Int, Int, Int)) -> Int {
+            (p.0 >> 5) << 6 | (p.1 >> 5) << 3 | (p.2 >> 5)
+        }
+        // 第一遍：中心带颜色众数 = 背景色（取众数桶内像素均值）
+        var counts: [Int: Int] = [:]
+        var sumR: [Int: Int] = [:], sumG: [Int: Int] = [:], sumB: [Int: Int] = [:]
+        for y in (H * 15 / 100)..<(H * 88 / 100) {
+            for x in (W * 22 / 100)..<(W * 78 / 100) {
+                let p = pix(x, y)
+                let b = bucket(p)
+                counts[b, default: 0] += 1
+                sumR[b, default: 0] += p.0
+                sumG[b, default: 0] += p.1
+                sumB[b, default: 0] += p.2
+            }
+        }
+        guard let modeBucket = counts.max(by: { $0.value < $1.value })?.key,
+              let modeCount = counts[modeBucket], modeCount > 0 else { return nil }
+        let bg = (sumR[modeBucket, default: 0] / modeCount,
+                  sumG[modeBucket, default: 0] / modeCount,
+                  sumB[modeBucket, default: 0] / modeCount)
         func differs(_ p: (Int, Int, Int)) -> Bool {
             abs(p.0 - bg.0) + abs(p.1 - bg.1) + abs(p.2 - bg.2) > 60
         }
@@ -550,8 +569,8 @@ final class StudyAppUITests: XCTestCase {
                 let p = pix(x, y)
                 bandTotal += 1
                 if differs(p) { bandHit += 1 }
-                buckets.insert((p.0 >> 5) << 6 | (p.1 >> 5) << 3 | (p.2 >> 5))
-                if x >= W * 44 / 100 && x < W * 56 / 100 {
+                buckets.insert(bucket(p))
+                if x >= W * 44 / 100 && x < W * 62 / 100 {
                     stripTotal += 1
                     if differs(p) { stripHit += 1 }
                 }
@@ -563,8 +582,13 @@ final class StudyAppUITests: XCTestCase {
 
     /// 轮询截图直到像素取证达标（真渲染出人体模型），返回首屏渲染耗时；
     /// 超时返回 nil。达标截图留作附件证据，过程指标打进 CI 日志。
-    private func waitForModelRendered(name: String, timeout: TimeInterval) -> TimeInterval? {
+    /// 截图节奏故意放慢：先等 initialDelay 让页面把首轮构建做完，再每
+    /// 8 秒一张——iPad 模拟器软件 GL 下图谱持续渲染时频繁截图会把快照
+    /// 服务拖到 60 秒超时（首跑实测），少截、晚截才稳。
+    private func waitForModelRendered(name: String, initialDelay: TimeInterval,
+                                      timeout: TimeInterval) -> TimeInterval? {
         let start = Date()
+        Thread.sleep(forTimeInterval: initialDelay)
         var lastShot: XCUIScreenshot?
         while Date().timeIntervalSince(start) < timeout {
             let shot = app.screenshot()
@@ -573,14 +597,14 @@ final class StudyAppUITests: XCTestCase {
                 let t = Date().timeIntervalSince(start)
                 print("[\(name) 截图取证] t=\(String(format: "%.1f", t))s "
                     + "中心带非背景=\(String(format: "%.3f", s.band)) "
-                    + "正中竖条=\(String(format: "%.3f", s.strip)) 颜色桶=\(s.buckets)")
-                if s.band > 0.05 && s.strip > 0.08 && s.buckets > 25 {
+                    + "中部竖条=\(String(format: "%.3f", s.strip)) 颜色桶=\(s.buckets)")
+                if s.band > 0.10 && s.strip > 0.15 && s.buckets > 25 {
                     add(XCTAttachment(screenshot: shot))
                     print("[\(name) 首屏渲染耗时] \(String(format: "%.1f", t))s（点开入口→截图取证达标）")
                     return t
                 }
             }
-            Thread.sleep(forTimeInterval: 3)
+            Thread.sleep(forTimeInterval: 8)
         }
         if let lastShot { add(XCTAttachment(screenshot: lastShot)) }
         return nil
@@ -607,8 +631,8 @@ final class StudyAppUITests: XCTestCase {
     // v11 懒构建 + 本地资源下主线程不长阻塞，恢复截图取证。
     func testAtlasPageRendersContent() {
         openTiyuModelRow("人体图谱")
-        XCTAssertNotNil(waitForModelRendered(name: "人体图谱", timeout: 120),
-                        "图谱页 120 秒内截图取证未见人体模型（疑似白屏）")
+        XCTAssertNotNil(waitForModelRendered(name: "人体图谱", initialDelay: 20, timeout: 240),
+                        "图谱页 240 秒内截图取证未见人体模型（疑似白屏）")
         XCTAssertEqual(app.state, .runningForeground, "打开人体图谱后 App 不在前台（疑似崩溃）")
         XCTAssertFalse(app.buttons["webpage.retry"].exists,
                        "人体图谱落到错误层（白屏/加载失败被看门狗拦下）")
@@ -618,8 +642,8 @@ final class StudyAppUITests: XCTestCase {
     // 截图取证口径：像素里真能看到肌肉模型才算过。
     func testMusclePageRendersContent() {
         openTiyuModelRow("三维肌肉图")
-        XCTAssertNotNil(waitForModelRendered(name: "三维肌肉图", timeout: 120),
-                        "肌肉图页 120 秒内截图取证未见人体模型（疑似白屏）")
+        XCTAssertNotNil(waitForModelRendered(name: "三维肌肉图", initialDelay: 5, timeout: 180),
+                        "肌肉图页 180 秒内截图取证未见人体模型（疑似白屏）")
         XCTAssertEqual(app.state, .runningForeground, "打开三维肌肉图后 App 不在前台（疑似崩溃）")
         XCTAssertFalse(app.buttons["webpage.retry"].exists,
                        "三维肌肉图落到错误层（本地资源缺失/脚本异常被看门狗拦下）")
