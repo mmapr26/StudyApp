@@ -168,8 +168,11 @@ final class QuizJumpUITests: XCTestCase {
         chapterBadge.tap()
 
         // 章节徽标定位到该章映射题组首题，不是跳章节开头。
-        // 等待放宽到 20 秒：CI 高负载时跳转 sheet 展开偶尔拖过 10 秒
-        //（v2.9.0 期间两轮实测偶发超时，功能本身无恙）。
+        // 两段等待：先等跳转 sheet 本体打开（30 秒），再等题组定位
+        //（20 秒）——CI 高负载时 sheet 展开+题库载入偶尔拖得很久
+        //（v2.9.0 期间单段 10 秒/20 秒等待都偶发超时过）。
+        XCTAssertTrue(app.buttons["quizjump.close"].firstMatch.waitForExistence(timeout: 30),
+                      "章节徽标跳转 sheet 没有打开")
         XCTAssertTrue(staticText(containing: "第 1 / 4 题").waitForExistence(timeout: 20),
                       "章节徽标跳转后没有定位到映射题")
         XCTAssertTrue(staticText(containing: "跳转种子题一").waitForExistence(timeout: 5),

@@ -678,14 +678,16 @@ final class StudyAppUITests: XCTestCase {
                        "人体图谱落到错误层（白屏/加载失败被看门狗拦下）")
     }
 
-    /// 离开当前模型页并返回目标行：iPhone 是 push 导航（点返回按钮）；
-    /// iPad 是分栏选中模型、没有返回按钮，点另一个模型行切换走。
+    /// 离开当前模型页并返回目标行：iPad 分栏时另一个模型行就在侧栏
+    /// 里（直接点它切换走；注意别点导航栏首个按钮——那是侧栏收起
+    /// 开关，点完侧栏行就没了，实测踩过）；iPhone 是 push 导航，
+    /// 另一个模型行不在树里，走返回按钮。
     private func leaveModelPage(otherRow: String, targetRow: String) -> XCUIElement {
-        let back = app.navigationBars.buttons.firstMatch
-        if back.waitForExistence(timeout: 3) {
-            back.tap()
+        let other = app.staticTexts[otherRow].firstMatch
+        if other.exists {
+            other.tap()
         } else {
-            app.staticTexts[otherRow].firstMatch.tap()
+            app.navigationBars.buttons.firstMatch.tap()
         }
         let row = app.staticTexts[targetRow]
         XCTAssertTrue(row.waitForExistence(timeout: 15), "离开后目录里没有\(targetRow)入口")

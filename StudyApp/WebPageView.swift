@@ -327,6 +327,55 @@ final class PageCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHand
         cancelWatchdog()
         host?.noteLoading(page, true)
         host?.noteError(page, nil)
+        // 诊断探针：导航开始 30 秒后无论完成与否都采一次页面内部状态
+        // （v2.9.0 图谱在 App 内空白的定位手段：看到底卡在哪一步）。
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self, weak webView] in
+            guard let self, let webView else { return }
+            self.diagnose(webView: webView)
+        }
+    }
+
+    /// 页面内部诊断：scheme 命中计数 + 文档状态 + fetch 探针，结果经
+    /// noteStats 写到取证标记，UI 测试日志里能直接读到。
+    private func diagnose(webView: WKWebView) {
+        let counters = "served=\(LocalWeb3DSchemeHandler.servedCount)"
+            + " missing=[\(LocalWeb3DSchemeHandler.missingPaths.joined(separator: ","))]"
+        let script = """
+        (function() {
+          var r = document.getElementById('root');
+          return [
+            'rs=' + document.readyState,
+            'boot=' + !!document.getElementById('boot'),
+            'bootErr=' + !!document.getElementById('bootErr'),
+            'rootKids=' + (r ? r.childElementCount : -1),
+            'canvas=' + document.querySelectorAll('canvas').length,
+            'err=' + (window.__studyBootError || '-'),
+            'stats=' + JSON.stringify(window.__studyAtlasStats || null)
+          ].join(' ');
+        })()
+        """
+        webView.evaluateJavaScript(script) { [weak self] result, _ in
+            guard let self else { return }
+            let s = (result as? String) ?? "eval-failed"
+            self.host?.noteStats(self.page, "diag \(counters) \(s)")
+        }
+        webView.callAsyncJavaScript("""
+        try {
+          const r = await fetch('/models/atlas.json?v=12');
+          const t = await r.text();
+          return 'fetchProbe status=' + r.status + ' len=' + t.length;
+        } catch (e) {
+          return 'fetchProbe ERROR ' + (e && e.message ? e.message : String(e));
+        }
+        """, arguments: [:], in: nil, in: .page) { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .success(let value):
+                self.host?.noteStats(self.page, "diag2 \(value ?? "?")")
+            case .failure(let error):
+                self.host?.noteStats(self.page, "diag2 callAsync失败: \(error.localizedDescription)")
+            }
+        }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
