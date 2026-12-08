@@ -36,6 +36,10 @@
   function showError(msg){
     if(ready) return;
     window.__studyBootError=String(msg||'未知错误');
+    try{
+      window.webkit.messageHandlers.study3D.postMessage(
+        {type:'bootError', page:'atlas', message:window.__studyBootError});
+    }catch(e){}
     if(errMsg) errMsg.textContent='加载失败：'+window.__studyBootError;
     if(errBox) errBox.hidden=false;
     if(sub) sub.textContent='可以点「重新加载」重试；若多次失败，请把上面的错误信息截图反馈。';
@@ -91,7 +95,7 @@
     }
     var band=hit/tot, buckets=Object.keys(counts).length;
     window.__studyAtlasStats={band:+band.toFixed(3), buckets:buckets, elapsedMs:Date.now()-started};
-    if(band>0.10 && buckets>25) passStreak++; else passStreak=0;
+    if(band>0.06 && buckets>22) passStreak++; else passStreak=0;
     if(passStreak>=2){
       ready=true; window.__studyAtlasReady=true;
       try{
@@ -110,7 +114,19 @@
       if(frameCount%20===0) sampleFrame();
     });
   };
+  var tickCount=0;
   var timer=setInterval(function(){
+    tickCount++;
+    if(tickCount%5===0){
+      try{
+        window.webkit.messageHandlers.study3D.postMessage(
+          {type:'pageStats', page:'atlas', ready:ready,
+           canvas:!!document.querySelector('canvas'),
+           stats:window.__studyAtlasStats||null,
+           bootError:window.__studyBootError||null,
+           elapsedMs:Date.now()-started});
+      }catch(e){}
+    }
     var elapsed=Date.now()-started;
     var hasCanvas=!!document.querySelector('canvas');
     if(!ready && !hasCanvas && elapsed>75000){

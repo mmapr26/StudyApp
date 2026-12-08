@@ -590,7 +590,13 @@ final class StudyAppUITests: XCTestCase {
         let start = Date()
         Thread.sleep(forTimeInterval: initialDelay)
         var lastShot: XCUIScreenshot?
+        let webview = app.descendants(matching: .any)["webpage.webview"].firstMatch
         while Date().timeIntervalSince(start) < timeout {
+            // 页面自报状态（肌肉页每 3 秒上报加载阶段）一并打进日志，
+            // 失败时能看到卡在哪一步，而不是只有像素统计。
+            if webview.exists && !webview.label.isEmpty {
+                print("[\(name) 页面状态] \(webview.label)")
+            }
             let shot = app.screenshot()
             lastShot = shot
             if let s = modelRenderStats(shot) {
@@ -637,9 +643,32 @@ final class StudyAppUITests: XCTestCase {
     func testAtlasPageRendersContent() {
         openTiyuModelRow("人体图谱")
         let ready = app.descendants(matching: .any)["webpage.modelReady"].firstMatch
-        XCTAssertTrue(ready.waitForExistence(timeout: 240),
-                      "图谱页 240 秒内未收到页面像素取证达标信号（疑似白屏）")
-        print("[人体图谱 首屏渲染耗时] 页面自报 \(ready.label)")
+        let webview = app.descendants(matching: .any)["webpage.webview"].firstMatch
+        // 轮询等达标信号，同时把页面自报状态（原生层写进 WebView 无障碍
+        // 标签）打进日志：画布建没建、采样统计、页面错误，一目了然；
+        // 页面自报 bootError 时立即按其原因判失败，不空等满 240 秒。
+        let start = Date()
+        var lastLabel = ""
+        var passed = false
+        while Date().timeIntervalSince(start) < 240 {
+            if ready.exists { passed = true; break }
+            if webview.exists {
+                let label = webview.label
+                if label != lastLabel {
+                    lastLabel = label
+                    print("[人体图谱 页面状态] t=\(Int(Date().timeIntervalSince(start)))s \(label)")
+                }
+                if label.hasPrefix("bootError:") {
+                    XCTFail("图谱页自报加载失败：\(label)")
+                    return
+                }
+            }
+            Thread.sleep(forTimeInterval: 5)
+        }
+        XCTAssertTrue(passed, "图谱页 240 秒内未收到页面像素取证达标信号（疑似白屏）；最后页面状态：\(lastLabel)")
+        if passed {
+            print("[人体图谱 首屏渲染耗时] 页面自报 \(ready.label)")
+        }
         XCTAssertEqual(app.state, .runningForeground, "打开人体图谱后 App 不在前台（疑似崩溃）")
         XCTAssertFalse(app.buttons["webpage.retry"].exists,
                        "人体图谱落到错误层（白屏/加载失败被看门狗拦下）")

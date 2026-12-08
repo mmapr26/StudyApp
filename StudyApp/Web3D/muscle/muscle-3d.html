@@ -909,4 +909,23 @@ window.__muscleApp = {
   stageRect(){ const r=stage.getBoundingClientRect(); return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}; }
 };
 </script>
+<script>
+// v2.9.0 App 内状态上报（仅打包副本加）：每 3 秒把加载阶段发给原生层，
+// 原生层写入 WebView 无障碍标签，UI 测试/排障可读到卡在哪一步。
+(function(){
+  var started=Date.now();
+  setInterval(function(){
+    try{
+      var lt=document.getElementById('loadTxt');
+      var eb=document.getElementById('error');
+      window.webkit.messageHandlers.study3D.postMessage({
+        type:'pageStats', page:'muscle',
+        loader:lt?lt.textContent:'',
+        canvas:!!document.querySelector('canvas'),
+        err:(eb&&eb.style.display!=='none'&&eb.textContent)||'',
+        elapsedMs:Date.now()-started});
+    }catch(e){}
+  },3000);
+})();
+</script>
 </body></html>

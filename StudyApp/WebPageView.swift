@@ -154,18 +154,44 @@ struct WebPageView: UIViewRepresentable {
                                    didReceive message: WKScriptMessage) {
             guard message.name == "study3D",
                   let body = message.body as? [String: Any],
-                  body["type"] as? String == "modelReady",
+                  let type = body["type"] as? String,
                   let webView = message.webView else { return }
-            let band = body["band"] ?? "?"
-            let buckets = body["buckets"] ?? "?"
             let elapsedMs = (body["elapsedMs"] as? NSNumber)?.doubleValue ?? -1
-            let label = String(format: "modelReady band=%@ buckets=%@ elapsed=%.1fs",
-                               "\(band)", "\(buckets)", elapsedMs / 1000)
-            DispatchQueue.main.async {
-                webView.accessibilityIdentifier = "webpage.modelReady"
-                webView.accessibilityLabel = label
+            switch type {
+            case "modelReady":
+                let label = String(format: "modelReady band=%@ buckets=%@ elapsed=%.1fs",
+                                   "\(body["band"] ?? "?")", "\(body["buckets"] ?? "?")",
+                                   elapsedMs / 1000)
+                DispatchQueue.main.async {
+                    webView.accessibilityIdentifier = "webpage.modelReady"
+                    webView.accessibilityLabel = label
+                }
+                print("[Study3D] \(label)")
+            case "pageStats", "bootError":
+                // 页面状态/错误写进无障碍标签（标识不变），测试轮询可读，
+                // 排障时能看到页面卡在哪一步、采样统计是多少。
+                var label: String
+                if type == "bootError" {
+                    label = "bootError: \(body["message"] ?? "?")"
+                } else if body["page"] as? String == "muscle" {
+                    label = "pageStats muscle loader=\(body["loader"] ?? "")"
+                        + " canvas=\(body["canvas"] ?? "?") err=\(body["err"] ?? "")"
+                } else {
+                    let stats = body["stats"] as? [String: Any]
+                    label = "pageStats atlas canvas=\(body["canvas"] ?? "?")"
+                        + " band=\(stats?["band"] ?? "-") buckets=\(stats?["buckets"] ?? "-")"
+                        + " err=\(body["bootError"] ?? "-")"
+                        + String(format: " elapsed=%.0fs", elapsedMs / 1000)
+                }
+                DispatchQueue.main.async {
+                    if webView.accessibilityIdentifier != "webpage.modelReady" {
+                        webView.accessibilityLabel = label
+                    }
+                }
+                print("[Study3D] \(label)")
+            default:
+                break
             }
-            print("[Study3D] \(label)")
         }
 
 
