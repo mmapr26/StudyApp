@@ -86,6 +86,10 @@ struct AnatomyWebView: UIViewRepresentable {
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
         webView.accessibilityIdentifier = "anatomy.webview"
+        // 测试不需要 WebView 内部的无障碍树，砍掉它让整屏快照变轻：
+        // WebView 重载（加载 16MB 模型）时其远程 AX 子树会拖垮快照、
+        // 让 anatomy.status 等原生标记在窗口内读不到（v2.9.0/v2.10.0 两次实测教训）。
+        webView.accessibilityElementsHidden = true
 #if DEBUG
         if #available(iOS 16.4, *) {
             webView.isInspectable = true

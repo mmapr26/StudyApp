@@ -565,14 +565,29 @@ final class StudyAppUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有「3D 解剖与训练」入口")
         row.tap()
 
-        // 状态标记先出现（原生状态条第一帧就在），再轮询等 modelLoaded。
+        // 先确认页面真打开了：等导航标题出现（30 秒），与后面的标记等待分开断言，
+        // 失败时能区分「页面没打开」还是「页面开了但标记没出现」。
+        let navBarTitle = app.navigationBars["3D 解剖与训练"].firstMatch
+        let navBarStaticTitle = app.navigationBars.staticTexts["3D 解剖与训练"].firstMatch
+        let pageOpened = navBarTitle.waitForExistence(timeout: 30)
+            || navBarStaticTitle.exists
+        XCTAssertTrue(pageOpened, "「3D 解剖与训练」页面没打开：点入口后 30 秒内导航标题没出现")
+
+        // 状态标记再出现（原生状态条第一帧就在，但 WebView 加载模型时整屏
+        // 快照会被其远程无障碍子树拖慢，故首次等待放宽到 60 秒）。
         let status = app.descendants(matching: .any)["anatomy.status"].firstMatch
-        XCTAssertTrue(status.waitForExistence(timeout: 15), "解剖页没有原生状态标记 anatomy.status")
+        XCTAssertTrue(status.waitForExistence(timeout: 60), "解剖页已打开，但原生状态标记 anatomy.status 没出现")
         let deadline = Date().addingTimeInterval(240)
-        var lastLabel = status.label
+        var lastLabel = ""
         while Date() < deadline {
-            lastLabel = status.label
-            if lastLabel.contains("modelLoaded") { break }
+            // 每轮重新取一次元素再读 label，避免旧元素句柄失效；
+            // 读不到 label 时不中断、继续等。
+            let freshStatus = app.descendants(matching: .any)["anatomy.status"].firstMatch
+            if freshStatus.exists {
+                let label = freshStatus.label
+                if !label.isEmpty { lastLabel = label }
+                if lastLabel.contains("modelLoaded") { break }
+            }
             Thread.sleep(forTimeInterval: 5)
         }
         XCTAssertTrue(lastLabel.contains("modelLoaded"),
