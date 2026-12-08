@@ -76,7 +76,6 @@ struct QuizWrongBookView: View {
         .background(AppTheme.pageBackground.ignoresSafeArea())
         .navigationTitle("错题本")
         .navigationBarTitleDisplayMode(.inline)
-        .accessibilityIdentifier("quiz.wrongBook")
     }
 
     private func wrongRow(_ question: QuizQuestion) -> some View {
@@ -180,7 +179,6 @@ struct QuizFavoritesView: View {
         .background(AppTheme.pageBackground.ignoresSafeArea())
         .navigationTitle("收藏题目")
         .navigationBarTitleDisplayMode(.inline)
-        .accessibilityIdentifier("quiz.favorites")
     }
 
     private func favoriteRow(_ question: QuizQuestion) -> some View {
