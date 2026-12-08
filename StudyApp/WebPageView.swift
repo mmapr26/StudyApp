@@ -394,6 +394,10 @@ final class PageCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHand
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         // 内容进程被系统回收（大 3D 页面内存压力）：自动重载一次；
         // 若重载后仍白屏，看门狗会亮错误层让用户手动重试。
+        // 终止事件本身记进取证标记（原生侧记录、不依赖页面 JS——
+        // 进程死了页面什么都不会报，这是区分「进程崩溃」与「页面
+        // 主线程卡死」的关键证据）。
+        host?.noteStats(page, "contentProcessTerminated autoReloadUsed=\(didAutoReloadAfterTerminate)")
         guard !didAutoReloadAfterTerminate else { return }
         didAutoReloadAfterTerminate = true
         host?.noteLoading(page, true)

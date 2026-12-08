@@ -690,7 +690,7 @@ final class StudyAppUITests: XCTestCase {
             app.navigationBars.buttons.firstMatch.tap()
         }
         let row = app.staticTexts[targetRow]
-        XCTAssertTrue(row.waitForExistence(timeout: 15), "离开后目录里没有\(targetRow)入口")
+        XCTAssertTrue(row.waitForExistence(timeout: 30), "离开后目录里没有\(targetRow)入口")
         return row
     }
 

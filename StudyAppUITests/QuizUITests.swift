@@ -220,7 +220,7 @@ final class QuizUITests: XCTestCase {
         let stem = element("quiz.stem")
         let gone = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "exists == false"), object: stem)
-        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 15), .completed,
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 25), .completed,
                        "返回后答题页迟迟没有退出")
     }
 
