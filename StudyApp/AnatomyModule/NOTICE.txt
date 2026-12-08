@@ -1,0 +1,49 @@
+第三方资产与代码声明（NOTICE）
+「3D 解剖 + 肌肉训练」模块（anatomy-training-module）
+
+本模块包含以下第三方构件与资产，按各自许可证使用。构建产物（Web 包与
+StudyApp 内嵌包）分发时须保留本声明。
+
+1. open-anatomy-3d / open-anatomy-3d-react
+   - 来源：GitHub MervinR07/open-anatomy-3d（npm: open-anatomy-3d 0.1.0、
+     open-anatomy-3d-react 0.1.1）
+   - 代码许可：MIT License（Copyright (c) MervinR07）
+   - 3D 模型（男/女体 GLB，public/models/）：CC BY 4.0
+     署名：Anatomy models by MervinR07 (open-anatomy-3d), CC BY 4.0
+     https://creativecommons.org/licenses/by/4.0/
+   - 本项目已 fork 锁定：github.com/mmapr26/open-anatomy-3d
+     （fork commit c050aa7b1bc56ceed668199b01ea017341928d7b，上游 tag v0.1.0）
+
+2. opengym3d 动作动画资产（public/animations/ 下 25 个 GLB）
+   - 来源：GitHub AssiamahS/opengym3d（assiamahs.github.io/opengym3d）
+   - 许可：人体模型 MPFB2（CC0）；动作 CC0 / 项目自制；器械 MIT
+     —— 依该项目 ASSET_LIBRARY.json 的资产许可政策，可再分发与打包。
+   - 动作清单（25）：back_squat、bear_crawl、bicep_curl、bicycle_crunch、
+     burpee、clean_and_jerk、crunch、front_raise、jog、jump_push_up、
+     jumping_jack、kettlebell_swing、lunge_video、overhead_squat、
+     pistol_squat、plank、push_up、run、seated_meditation、situp、snatch、
+     squat、squat_video、sumo_high_pull、walk
+   - 本批资产不含任何 Mixamo 来源文件。
+   - 本项目已 fork 锁定：github.com/mmapr26/opengym3d
+     （fork commit ea3a60130fdcfb3c4771e44d09f84ebab4ee9bae，上游 tag v0.22.0）
+
+3. free-exercise-db（动作结构化数据：肌群标签/说明/主辅肌映射来源）
+   - 来源：GitHub yuhonas/free-exercise-db（dist/exercises.json，880 条）
+   - 许可：The Unlicense（公有领域）
+   - 本项目已 fork 锁定：github.com/mmapr26/free-exercise-db
+     （fork commit 1932bd844ae839ec2d9bcdc95be43f49636ee0d4）
+
+4. 肌肉信息文本来源（src/data/muscleInfo.ts，逐条另有 source 字段）
+   - 17 大肌群级信息：概述自 OpenStax《Anatomy and Physiology》2e，
+     CC BY 4.0（https://openstax.org/details/books/anatomy-and-physiology-2e），
+     本模块译述为中文。
+   - 19 块单肌考试向信息（起止点/功能/要点）：整理自《运动解剖学》
+     （人民卫生出版社，体育院校通用教材）体系与《主观题背诵》
+     （教考体育-波哥）资料，即本项目既有 muscle-data.json（其文件内
+     已标注来源与「考试以教材文字为准」的说明）。
+
+5. 其他 npm 依赖（three.js、@react-three/fiber、@react-three/drei、
+   React、Vite 等）均为 MIT/ISC 等宽松许可，详见各包 LICENSE。
+
+未引入任何无 LICENSE 仓库（muscle-lens-3d、anatomy-atlas、musclemap 等）
+的代码或资产。

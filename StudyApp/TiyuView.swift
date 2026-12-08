@@ -53,7 +53,11 @@ struct TiyuView: View {
                     }
                     Divider()
                     if let name = selectedSubjectName {
-                        if name == "mindmap-units" {
+                        if name == "anatomy-module" {
+                            NavigationStack {
+                                AnatomyWebViewScreen()
+                            }
+                        } else if name == "mindmap-units" {
                             NavigationStack {
                                 MindmapUnitsView()
                             }
@@ -132,6 +136,13 @@ struct TiyuView: View {
                 Section("思维导图") {
                     Label("体育思维导图 · 55单元", systemImage: "list.bullet.indent")
                         .tag("mindmap-units")
+                }
+                // v2.10.0：3D 解剖与训练（anatomy-training-module 离线集成，
+                // 单入口全屏 WebView；分组名不用旧「三维图谱」——v2.9.0 移除
+                // 验证用例断言该字符串不存在且不许改，两边都要绿）
+                Section("3D 解剖") {
+                    Label("3D 解剖与训练", systemImage: "cube.transparent.fill")
+                        .tag("anatomy-module")
                 }
 
             }
@@ -245,6 +256,12 @@ struct TiyuView: View {
                 Section("思维导图") {
                     NavigationLink(destination: MindmapUnitsView()) {
                         Label("体育思维导图 · 55单元", systemImage: "list.bullet.indent")
+                    }
+                }
+                // v2.10.0：3D 解剖与训练（单入口，理由同 iPad 侧栏）
+                Section("3D 解剖") {
+                    NavigationLink(destination: AnatomyWebViewScreen()) {
+                        Label("3D 解剖与训练", systemImage: "cube.transparent.fill")
                     }
                 }
 

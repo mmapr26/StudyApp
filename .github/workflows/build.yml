@@ -166,15 +166,29 @@ jobs:
           N=$(find "$APP" -name "*.jpg" | wc -l | tr -d ' ')
           echo "包内 jpg 数量：$N"
           test "$N" -ge 130 || { echo "::error::包内肖像只有 $N 张，应为 137 张"; exit 1; }
-          echo "== v2.9.0 两图已移除（用户决定：图谱/肌肉图不再进 App 包） =="
-          for f in atlas.json anatomy-male.glb muscle-data.json muscle-3d.html; do
-            if [ -n "$(find "$APP" -name "$f" -print -quit)" ]; then echo "::error::包里仍有已移除的模型资源 $f"; exit 1; fi
+          echo "== v2.9.0 旧 Web3D 仍须不存在（图谱/肌肉图旧全套不许回潮） =="
+          # 注意：anatomy-male.glb 不再禁——v2.10.0 新模块的同名模型在
+          # AnatomyModule/models/ 里是合法资源（见下方新模块包检）。
+          for f in atlas.json muscle-data.json muscle-3d.html; do
+            if [ -n "$(find "$APP" -name "$f" -print -quit)" ]; then echo "::error::包里仍有已移除的旧模型资源 $f"; exit 1; fi
           done
           NB=$(find "$APP" -name "body-*.bin" | wc -l | tr -d ' ')
           NG=$(find "$APP" -name "body-*.bin.gz" | wc -l | tr -d ' ')
           echo "包内 body 分片：bin=$NB gz=$NG（应各 0）"
           test "$NB" -eq 0 -a "$NG" -eq 0 || { echo "::error::包里仍有图谱模型分片"; exit 1; }
-          echo "模型资源已清干净，OK"
+          echo "旧 Web3D 已清干净，OK"
+          echo "== v2.10.0 AnatomyModule 必须进包（文件夹引用整目录） =="
+          MOD="$APP/AnatomyModule"
+          test -d "$MOD" || { echo "::error::包里没有 AnatomyModule 目录（文件夹引用没生效？）"; exit 1; }
+          test -f "$MOD/index.html" || { echo "::error::AnatomyModule 里没有 index.html"; exit 1; }
+          test -f "$MOD/NOTICE.txt" || { echo "::error::AnatomyModule 里没有 NOTICE.txt"; exit 1; }
+          NA=$(find "$MOD/animations" -name "*.glb" | wc -l | tr -d ' ')
+          echo "AnatomyModule animations GLB 数量：$NA（应 25）"
+          test "$NA" -eq 25 || { echo "::error::animations GLB 不齐"; exit 1; }
+          NM=$(find "$MOD/models" -name "*.glb" | wc -l | tr -d ' ')
+          echo "AnatomyModule models GLB 数量：$NM（应 2）"
+          test "$NM" -eq 2 || { echo "::error::models GLB 不齐"; exit 1; }
+          echo "AnatomyModule 资源齐全，OK"
           echo "== 内容校验 =="
           python3 - "$APP" <<'EOF'
           import json, subprocess, sys

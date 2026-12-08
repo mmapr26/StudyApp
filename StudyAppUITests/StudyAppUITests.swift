@@ -540,4 +540,56 @@ final class StudyAppUITests: XCTestCase {
         XCTAssertEqual(app.webViews.count, 0, "App 内不应再有 WebView 页面")
     }
 
+    // MARK: - 3D 解剖与训练（v2.10.0 anatomy-training-module 集成）
+
+    // ㉒ v2.10.0：新解剖模块（包内 AnatomyModule 经 anatomyapp:// scheme
+    // 离线加载）真能把模型加载出来：页面经 anatomy 桥上报 modelLoaded，
+    // 原生层写进状态条标记 anatomy.status 的无障碍标签，本测试轮询等它；
+    // 模型约 16MB 本地加载 + 模拟器软件 GL，给足 240 秒。加载达标后还要
+    // 验入口之外的功能可达（教基 tab 能加载章列表、刷题 tab 能切过去）。
+    func testAnatomyModuleLoadsModel() {
+        let tiyuTab = app.buttons["学科体育"]
+        XCTAssertTrue(tiyuTab.waitForExistence(timeout: 15), "没有「学科体育」入口")
+        tiyuTab.firstMatch.tap()
+
+        // 入口在目录靠后位置（21 学科与思维导图分组之下），侧栏先滑出来。
+        let row = app.staticTexts["3D 解剖与训练"]
+        var swipes = 0
+        while !row.exists && swipes < 10 {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.75))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.35))
+            start.press(forDuration: 0.1, thenDragTo: end)
+            swipes += 1
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有「3D 解剖与训练」入口")
+        row.tap()
+
+        // 状态标记先出现（原生状态条第一帧就在），再轮询等 modelLoaded。
+        let status = app.descendants(matching: .any)["anatomy.status"].firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 15), "解剖页没有原生状态标记 anatomy.status")
+        let deadline = Date().addingTimeInterval(240)
+        var lastLabel = status.label
+        while Date() < deadline {
+            lastLabel = status.label
+            if lastLabel.contains("modelLoaded") { break }
+            Thread.sleep(forTimeInterval: 5)
+        }
+        XCTAssertTrue(lastLabel.contains("modelLoaded"),
+                      "解剖模块 240 秒内未上报 modelLoaded（最后状态：\(lastLabel)）")
+        XCTAssertEqual(app.state, .runningForeground, "打开解剖模块后 App 不在前台（疑似崩溃）")
+        add(XCTAttachment(screenshot: app.screenshot()))
+
+        // 入口之外其余功能可达：教基 tab、刷题 tab。
+        let beisongTab = app.buttons["教基"].firstMatch
+        XCTAssertTrue(beisongTab.waitForExistence(timeout: 10), "没有「教基」tab")
+        beisongTab.tap()
+        _ = waitForChapterList()
+        let quizTab = app.buttons["刷题"].firstMatch
+        XCTAssertTrue(quizTab.waitForExistence(timeout: 10), "没有「刷题」tab")
+        quizTab.tap()
+        XCTAssertTrue(app.buttons["学科体育"].waitForExistence(timeout: 10),
+                      "刷题页上没有「学科体育」tab（tab 栏不完整）")
+    }
+
 }
