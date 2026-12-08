@@ -590,12 +590,12 @@ final class StudyAppUITests: XCTestCase {
         let start = Date()
         Thread.sleep(forTimeInterval: initialDelay)
         var lastShot: XCUIScreenshot?
-        let webview = app.descendants(matching: .any)["webpage.webview"].firstMatch
+        let statsEl = app.descendants(matching: .any)["webpage.stats"].firstMatch
         while Date().timeIntervalSince(start) < timeout {
             // 页面自报状态（肌肉页每 3 秒上报加载阶段）一并打进日志，
             // 失败时能看到卡在哪一步，而不是只有像素统计。
-            if webview.exists && !webview.label.isEmpty {
-                print("[\(name) 页面状态] \(webview.label)")
+            if statsEl.exists && !statsEl.label.isEmpty {
+                print("[\(name) 页面状态] \(statsEl.label)")
             }
             let shot = app.screenshot()
             lastShot = shot
@@ -645,7 +645,7 @@ final class StudyAppUITests: XCTestCase {
     /// 采样统计、页面错误，一目了然；页面自报 bootError 立即按因失败。
     private func waitAtlasReady(timeout: TimeInterval) -> Bool {
         let ready = app.descendants(matching: .any)["webpage.modelReady"].firstMatch
-        let webview = app.descendants(matching: .any)["webpage.webview"].firstMatch
+        let statsEl = app.descendants(matching: .any)["webpage.stats"].firstMatch
         let start = Date()
         var lastLabel = ""
         while Date().timeIntervalSince(start) < timeout {
@@ -653,8 +653,8 @@ final class StudyAppUITests: XCTestCase {
                 print("[人体图谱 首屏渲染耗时] 页面自报 \(ready.label)")
                 return true
             }
-            if webview.exists {
-                let label = webview.label
+            if statsEl.exists {
+                let label = statsEl.label
                 if label != lastLabel {
                     lastLabel = label
                     print("[人体图谱 页面状态] t=\(Int(Date().timeIntervalSince(start)))s \(label)")

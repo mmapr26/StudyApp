@@ -47,6 +47,16 @@ struct WebPageScreen: View {
                 if let loadError = host.error(for: page) {
                     errorLayer(loadError) { host.reload(page) }
                 }
+                // 取证标记（原生元素，1pt 透明、肉眼不可见）：页面像素
+                // 取证达标/状态经 study3D 通道进 host 后在这里呈现，
+                // UI 测试按标识读取——WKWebView 本体按标识在无障碍树
+                // 里查不到（实测），信号必须落在原生元素上。
+                if let info = host.readyInfo(for: page) {
+                    marker(identifier: "webpage.modelReady", label: info)
+                }
+                if let stats = host.statsLabel(for: page) {
+                    marker(identifier: "webpage.stats", label: stats)
+                }
             } else {
                 // 当前入口只有图谱/肌肉两页（都能映射到 Web3DPage）；
                 // 未知地址走错误层兜底，不静默白屏。
@@ -57,6 +67,15 @@ struct WebPageScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .background(AppTheme.pageBackground)
         .accessibilityIdentifier("webpage.screen")
+    }
+
+    private func marker(identifier: String, label: String) -> some View {
+        Text(label)
+            .font(.system(size: 1))
+            .foregroundColor(.clear)
+            .frame(width: 1, height: 1)
+            .accessibilityIdentifier(identifier)
+            .accessibilityLabel(label)
     }
 
     private func errorLayer(_ message: String, retry: @escaping () -> Void) -> some View {
@@ -118,6 +137,12 @@ final class Web3DHost: ObservableObject {
 
     @Published private(set) var loading: [Web3DPage: Bool] = [:]
     @Published private(set) var errors: [Web3DPage: String] = [:]
+    /// 页面像素取证达标信息（modelReady 的统计文本）与最新页面状态，
+    /// 由 Coordinator 从 study3D 通道写入，WebPageScreen 以原生标记
+    /// 元素呈现给 UI 测试（WKWebView 本体在无障碍树里按标识查不到，
+    /// v2.9.0 实测：测试轮询 240 秒标签恒空，故信号改走原生元素）。
+    @Published private(set) var readyInfo: [Web3DPage: String] = [:]
+    @Published private(set) var statsLabel: [Web3DPage: String] = [:]
 
     private var webViews: [Web3DPage: WKWebView] = [:]
     private var coordinators: [Web3DPage: PageCoordinator] = [:]
@@ -163,10 +188,14 @@ final class Web3DHost: ObservableObject {
 
     func isLoading(_ page: Web3DPage) -> Bool { loading[page] ?? false }
     func error(for page: Web3DPage) -> String? { errors[page] }
+    func readyInfo(for page: Web3DPage) -> String? { readyInfo[page] }
+    func statsLabel(for page: Web3DPage) -> String? { statsLabel[page] }
 
     /// 错误层「重新加载」：整页重载（模型重建），重载后继续保活。
+    /// 取证达标标记随之清除，等页面重建后重新上报。
     func reload(_ page: Web3DPage) {
         errors[page] = nil
+        readyInfo[page] = nil
         loading[page] = true
         webViews[page]?.load(URLRequest(url: page.localURL))
     }
@@ -179,6 +208,14 @@ final class Web3DHost: ObservableObject {
 
     func noteError(_ page: Web3DPage, _ message: String?) {
         errors[page] = message
+    }
+
+    func noteReady(_ page: Web3DPage, _ info: String) {
+        readyInfo[page] = info
+    }
+
+    func noteStats(_ page: Web3DPage, _ label: String) {
+        statsLabel[page] = label
     }
 }
 
@@ -253,14 +290,17 @@ final class PageCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHand
                 let label = String(format: "modelReady band=%@ buckets=%@ elapsed=%.1fs",
                                    "\(body["band"] ?? "?")", "\(body["buckets"] ?? "?")",
                                    elapsedMs / 1000)
-                DispatchQueue.main.async {
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else { return }
                     webView.accessibilityIdentifier = "webpage.modelReady"
                     webView.accessibilityLabel = label
+                    self.host?.noteReady(self.page, label)
                 }
                 print("[Study3D] \(label)")
             case "pageStats", "bootError":
-                // 页面状态/错误写进无障碍标签（标识不变），测试轮询可读，
-                // 排障时能看到页面卡在哪一步、采样统计是多少。
+                // 页面状态/错误写进 host（由 WebPageScreen 的原生标记
+                // 元素呈现给测试轮询）——排障时能看到页面卡在哪一步、
+                // 采样统计是多少。WebView 本体的标签也同步一份。
                 var label: String
                 if type == "bootError" {
                     label = "bootError: \(body["message"] ?? "?")"
@@ -274,10 +314,12 @@ final class PageCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHand
                         + " err=\(body["bootError"] ?? "-")"
                         + String(format: " elapsed=%.0fs", elapsedMs / 1000)
                 }
-                DispatchQueue.main.async {
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else { return }
                     if webView.accessibilityIdentifier != "webpage.modelReady" {
                         webView.accessibilityLabel = label
                     }
+                    self.host?.noteStats(self.page, label)
                 }
                 print("[Study3D] \(label)")
             default:
