@@ -43,6 +43,43 @@ struct QuizView: View {
                     .accessibilityIdentifier("quiz.subjectPicker")
                 }
 
+                // v2.9.0：错题本 / 收藏入口（跨科目，数量实时派生）。
+                Section {
+                    NavigationLink {
+                        QuizWrongBookView()
+                    } label: {
+                        HStack {
+                            Label("错题本", systemImage: "exclamationmark.circle.fill")
+                                .appFont(16, .semibold)
+                                .foregroundColor(.primary)
+                            Spacer()
+                            Text("\(store.wrongQuestions().count) 道")
+                                .appFont(15, .bold)
+                                .foregroundColor(store.wrongQuestions().isEmpty
+                                    ? AppTheme.deepSecondaryText : .red)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    .accessibilityIdentifier("quiz.wrongBookEntry")
+
+                    NavigationLink {
+                        QuizFavoritesView()
+                    } label: {
+                        HStack {
+                            Label("收藏题目", systemImage: "star.fill")
+                                .appFont(16, .semibold)
+                                .foregroundColor(.primary)
+                            Spacer()
+                            Text("\(store.favoriteQuestions().count) 道")
+                                .appFont(15, .bold)
+                                .foregroundColor(store.favoriteQuestions().isEmpty
+                                    ? AppTheme.deepSecondaryText : .orange)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    .accessibilityIdentifier("quiz.favoritesEntry")
+                }
+
                 if subject == .beisong {
                     beisongSections
                 } else {
@@ -459,10 +496,69 @@ private struct QuizTiyuSubjectView: View {
     }
 }
 
+// MARK: - v2.9.0 跨分类题单（错题本 / 收藏）
+
+/// 错题本与收藏共用一套答题页（QuizSessionView 的题单模式），
+/// 区别只在题目来源与判分口径：
+/// - 错题本：题目 = QuizStore.wrongQuestions()（wrongCount>0 且未掌握，
+///   与章节内「错题」筛选同一口径）；会话 filter 固定 .wrong，选项重排、
+///   连对 2 次置已掌握移出，与章节内错题重练完全同规。
+/// - 收藏：题目 = QuizStore.favoriteQuestions()；filter 固定 .all 普通练习。
+enum QuizListKind {
+    case wrongBook
+    case favorites
+
+    var sessionId: String {
+        switch self {
+        case .wrongBook: return "list-wrongbook"
+        case .favorites: return "list-favorites"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .wrongBook: return "错题本"
+        case .favorites: return "收藏题目"
+        }
+    }
+
+    var fixedFilter: QuizFilter {
+        switch self {
+        case .wrongBook: return .wrong
+        case .favorites: return .all
+        }
+    }
+
+    /// 答题页内部仍以 category 驱动标题等展示，题单模式给一个合成分类。
+    var syntheticCategory: QuizCategory {
+        QuizCategory(
+            id: sessionId, title: title, subtitle: "",
+            subject: .beisong, partId: nil,
+            chapterId: sessionId, chapterTitle: title,
+            subchapterId: nil, subchapterTitle: nil
+        )
+    }
+}
+
 // MARK: - 答题页
 
 struct QuizSessionView: View {
     let category: QuizCategory
+    /// v2.9.0：非 nil 时为跨分类题单模式（错题本/收藏），题目不走章节分类。
+    let listKind: QuizListKind?
+    let listStartIndex: Int
+
+    init(category: QuizCategory) {
+        self.category = category
+        self.listKind = nil
+        self.listStartIndex = 0
+    }
+
+    init(listKind: QuizListKind, startIndex: Int = 0) {
+        self.category = listKind.syntheticCategory
+        self.listKind = listKind
+        self.listStartIndex = startIndex
+    }
 
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var store = QuizStore.shared
@@ -509,11 +605,25 @@ struct QuizSessionView: View {
         }
         .onAppear {
             guard session == nil else { return }
-            if let existing = store.session, existing.categoryId == category.id {
-                mode = existing.mode
-                filter = existing.filter
+            if let listKind {
+                if let existing = store.session, existing.categoryId == listKind.sessionId {
+                    mode = existing.mode
+                }
+                session = store.startListSession(
+                    listId: listKind.sessionId,
+                    title: listKind.title,
+                    questionIds: currentListQuestionIds(),
+                    mode: mode,
+                    filter: listKind.fixedFilter,
+                    startIndex: listStartIndex
+                )
+            } else {
+                if let existing = store.session, existing.categoryId == category.id {
+                    mode = existing.mode
+                    filter = existing.filter
+                }
+                session = store.startOrResumeSession(category: category, mode: mode, filter: filter)
             }
-            session = store.startOrResumeSession(category: category, mode: mode, filter: filter)
         }
     }
 
@@ -560,6 +670,33 @@ struct QuizSessionView: View {
         }
     }
 
+    /// 题单模式的题目来源（每次按最新派生结果取，保证重练后已掌握的题
+    /// 在下一次重开时已经移出、收藏增减即时生效）。
+    private func currentListQuestionIds() -> [String] {
+        switch listKind {
+        case .wrongBook: return store.wrongQuestions().map(\.id)
+        case .favorites: return store.favoriteQuestions().map(\.id)
+        case nil: return []
+        }
+    }
+
+    private func restartCurrentSession() {
+        if let listKind {
+            // 「再做一遍」必须真重开：已答的题在新会话里恢复未答状态，
+            // 错题本里靠这个完成第 2 次重排连对（掌握口径）。
+            session = store.startListSession(
+                listId: listKind.sessionId,
+                title: listKind.title,
+                questionIds: currentListQuestionIds(),
+                mode: mode,
+                filter: listKind.fixedFilter,
+                forceRestart: true
+            )
+        } else {
+            session = store.restartSession(category: category, mode: mode, filter: filter)
+        }
+    }
+
     private func controls(_ current: QuizSessionState) -> some View {
         VStack(spacing: 10) {
             Picker("模式", selection: $mode) {
@@ -570,18 +707,31 @@ struct QuizSessionView: View {
             .pickerStyle(.segmented)
             .accessibilityIdentifier("quiz.modePicker")
             .onChange(of: mode) { newMode in
-                session = store.startOrResumeSession(category: category, mode: newMode, filter: filter)
-            }
-
-            Picker("范围", selection: $filter) {
-                ForEach(QuizFilter.allCases, id: \.self) { item in
-                    Text(item.title).tag(item)
+                if let listKind {
+                    session = store.startListSession(
+                        listId: listKind.sessionId,
+                        title: listKind.title,
+                        questionIds: currentListQuestionIds(),
+                        mode: newMode,
+                        filter: listKind.fixedFilter
+                    )
+                } else {
+                    session = store.startOrResumeSession(category: category, mode: newMode, filter: filter)
                 }
             }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("quiz.filterPicker")
-            .onChange(of: filter) { newFilter in
-                session = store.startOrResumeSession(category: category, mode: mode, filter: newFilter)
+
+            // 题单模式范围固定（错题本恒 .wrong、收藏恒 .all），不显示范围切换。
+            if listKind == nil {
+                Picker("范围", selection: $filter) {
+                    ForEach(QuizFilter.allCases, id: \.self) { item in
+                        Text(item.title).tag(item)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("quiz.filterPicker")
+                .onChange(of: filter) { newFilter in
+                    session = store.startOrResumeSession(category: category, mode: mode, filter: newFilter)
+                }
             }
         }
         .padding(.horizontal, 16)
@@ -602,7 +752,7 @@ struct QuizSessionView: View {
                 .foregroundColor(AppTheme.deepSecondaryText)
                 .multilineTextAlignment(.center)
                 .lineSpacing(5)
-            if current.filter != .all {
+            if current.filter != .all && listKind == nil {
                 Button("查看全部题目") {
                     filter = .all
                 }
@@ -615,6 +765,7 @@ struct QuizSessionView: View {
     }
 
     private func emptyTitle(_ current: QuizSessionState) -> String {
+        if listKind == .favorites { return "暂无收藏题目" }
         switch current.filter {
         case .all: return "本章暂无题目"
         case .wrong: return "暂无错题"
@@ -623,6 +774,7 @@ struct QuizSessionView: View {
     }
 
     private func emptyMessage(_ current: QuizSessionState) -> String {
+        if listKind == .favorites { return "在答题页点题干上方的星标就能收藏题目，收藏的题会集中在这里。" }
         switch current.filter {
         case .all: return "正式题库灌入后会显示在这里；当前可先用样例题联调。"
         case .wrong: return "答错的题会自动进错题；错题重练时选项会重排，连对 2 次移出。"
@@ -660,27 +812,30 @@ struct QuizSessionView: View {
         let correct = questions.filter {
             $0.isCorrect(selected: current.selections[$0.id] ?? [])
         }.count
-        let stats = store.stats(for: category)
+        // 题单模式没有章节统计口径，用本组题目现算；章节模式沿用分类统计。
+        let stats = listKind == nil ? store.stats(for: category) : store.stats(for: questions)
         return VStack(alignment: .leading, spacing: 12) {
             Text("本组完成：答对 \(correct) / \(questions.count)")
                 .appFont(18, .bold)
                 .foregroundColor(.primary)
-            Text("本章首次正确率 \(percentText(stats.firstAccuracy)) · 当前正确率 \(percentText(stats.currentAccuracy)) · 错题 \(stats.wrong) · 已掌握 \(stats.mastered)")
+            Text("\(listKind == nil ? "本章" : "本组")首次正确率 \(percentText(stats.firstAccuracy)) · 当前正确率 \(percentText(stats.currentAccuracy)) · 错题 \(stats.wrong) · 已掌握 \(stats.mastered)")
                 .appFont(14, .medium)
                 .foregroundColor(AppTheme.deepSecondaryText)
                 .lineSpacing(4)
             HStack(spacing: 10) {
-                Button("错题重练") {
-                    mode = .practice
-                    filter = .wrong
-                    session = store.restartSession(category: category, mode: .practice, filter: .wrong)
+                if listKind == nil {
+                    Button("错题重练") {
+                        mode = .practice
+                        filter = .wrong
+                        session = store.restartSession(category: category, mode: .practice, filter: .wrong)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .appFont(15, .semibold)
+                    .accessibilityIdentifier("quiz.retryWrong")
                 }
-                .buttonStyle(.borderedProminent)
-                .appFont(15, .semibold)
-                .accessibilityIdentifier("quiz.retryWrong")
 
                 Button("再做一遍") {
-                    session = store.restartSession(category: category, mode: mode, filter: filter)
+                    restartCurrentSession()
                 }
                 .buttonStyle(.bordered)
                 .appFont(15, .semibold)
@@ -715,6 +870,19 @@ struct QuizSessionView: View {
                         .appFont(13, .bold)
                         .foregroundColor(.red)
                 }
+                // v2.9.0 收藏星标：放在题卡头部行，不遮挡选项与横滑切题区域。
+                Button {
+                    store.toggleFavorite(question.id)
+                } label: {
+                    Image(systemName: store.isFavorite(question.id) ? "star.fill" : "star")
+                        .appFont(18, .semibold)
+                        .foregroundColor(store.isFavorite(question.id) ? .orange : AppTheme.deepSecondaryText)
+                        .frame(width: 36, height: 36)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("quiz.favoriteButton")
+                .accessibilityLabel(store.isFavorite(question.id) ? "取消收藏" : "收藏")
             }
 
             if let material = question.material, !material.isEmpty {

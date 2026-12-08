@@ -511,6 +511,9 @@ static let shared = QuizStore()
 
 @Published private(set) var bank: QuizBankEnvelope
 @Published private(set) var records: [String: QuizAttemptRecord] = [:]
+/// v2.9.0 收藏：用户手动收藏的题目 id 集合，与作答记录相互独立，
+/// 存 quiz/favorites.json（与 records.json 同目录、同落盘方式，离线可用）。
+@Published private(set) var favoriteIds: Set<String> = []
 @Published private(set) var session: QuizSessionState?
 @Published private(set) var isSyncing = false
 /// 跳转按需下载分片中（QuizJumpView 加载态文案用）。
@@ -524,6 +527,8 @@ private var sortedQuestionsCache: [QuizQuestion]?
 private var questionByIdCache: [String: QuizQuestion]?
 private var categoryQuestionsCache: [String: [QuizQuestion]] = [:]
 private var categoryStatsCache: [String: QuizStats] = [:]
+private var wrongQuestionsCache: [QuizQuestion]?
+private var favoriteQuestionsCache: [QuizQuestion]?
 
 /// 题库内容变了（导入/同步/合并分片）：全部派生缓存失效。
 private func invalidateBankCaches() {
@@ -531,11 +536,14 @@ sortedQuestionsCache = nil
 questionByIdCache = nil
 categoryQuestionsCache = [:]
 categoryStatsCache = [:]
+wrongQuestionsCache = nil
+favoriteQuestionsCache = nil
 }
 
 /// 只作答记录变了：依赖记录的分类题单（错题/未答筛选）与统计失效，
 /// 排序与 id 索引不受影响、保留。
 private func invalidateRecordCaches() {
+wrongQuestionsCache = nil
 categoryQuestionsCache = [:]
 categoryStatsCache = [:]
 }
@@ -560,6 +568,7 @@ return docs.appendingPathComponent("quiz", isDirectory: true)
 }
 private var activeBankURL: URL { quizDirectory.appendingPathComponent("active-bank.json")}
 private var recordsURL: URL { quizDirectory.appendingPathComponent("records.json")}
+private var favoritesURL: URL { quizDirectory.appendingPathComponent("favorites.json")}
 private var sessionURL: URL { quizDirectory.appendingPathComponent("session.json")}
 
 private init() {
@@ -568,8 +577,10 @@ let resetForUITest = ProcessInfo.processInfo.arguments.contains("-uitest-quiz-re
 if resetForUITest {
 records = [:]
 session = nil
+favoriteIds = []
 saveRecords()
 saveSession()
+saveFavorites()
 return
 }
 if let data = try? Data(contentsOf: activeBankURL),
@@ -595,6 +606,10 @@ bank = QuizJumpSeed.envelope(questions: QuizJumpSeed.downloadQuestions)
 if let data = try? Data(contentsOf: recordsURL),
 let loaded = try? decoder.decode([String: QuizAttemptRecord].self, from: data) {
 records = loaded
+}
+if let data = try? Data(contentsOf: favoritesURL),
+let loaded = try? decoder.decode([String].self, from: data) {
+favoriteIds = Set(loaded)
 }
 if let data = try? Data(contentsOf: sessionURL),
 let loaded = try? decoder.decode(QuizSessionState.self, from: data) {
@@ -648,6 +663,107 @@ return (records[q.id]?.attempts ?? 0) == 0
 }
 categoryQuestionsCache[cacheKey] = result
 return result
+}
+
+// MARK: - v2.9.0 错题本与收藏（跨分类题单，全部从现有数据派生）
+
+/// 错题本口径（与 QuizFilter.wrong、QuizStats.wrong 完全一致，不另起记账）：
+/// 作答记录里 wrongCount > 0 且尚未 mastered 的题。掌握口径同样沿用
+/// recordAnswer 既有规则——曾答错的题要在错题重练（选项重排）中连对
+/// 2 次才置 mastered、移出错题本；普通练习里紧接着重做对不算。
+/// 排序：最近答错的在前（按 lastAnsweredAt 倒序）。
+func wrongQuestions() -> [QuizQuestion] {
+if let wrongQuestionsCache { return wrongQuestionsCache }
+let result = questions
+.filter { q in
+guard let record = records[q.id] else { return false }
+return record.wrongCount > 0 && !record.mastered
+}
+.sorted { a, b in
+let da = records[a.id]?.lastAnsweredAt ?? .distantPast
+let db = records[b.id]?.lastAnsweredAt ?? .distantPast
+if da != db { return da > db }
+return a.id < b.id
+}
+wrongQuestionsCache = result
+return result
+}
+
+func isFavorite(_ questionId: String) -> Bool {
+favoriteIds.contains(questionId)
+}
+
+func toggleFavorite(_ questionId: String) {
+if favoriteIds.contains(questionId) {
+favoriteIds.remove(questionId)
+} else {
+favoriteIds.insert(questionId)
+}
+favoriteQuestionsCache = nil
+saveFavorites()
+}
+
+/// 收藏题单：按题库顺序（科目/章节/order）排列，与分类列表观感一致。
+func favoriteQuestions() -> [QuizQuestion] {
+if let favoriteQuestionsCache { return favoriteQuestionsCache }
+let result = questions.filter { favoriteIds.contains($0.id) }
+favoriteQuestionsCache = result
+return result
+}
+
+/// 错题本 / 收藏共用的自定义题单会话：题目快照由调用方按当时的
+/// wrongQuestions()/favoriteQuestions() 传入。filter 传 .wrong 时与
+/// 章节内错题重练完全同规：选项重排、判分走 shuffledRetry（连对 2 次
+/// 掌握）；传 .all 时为普通练习。同一题单（id 集合相同）再次进入时
+/// 恢复原会话、只把页码挪到 startIndex；题单变了（有题被掌握移出
+/// 或新收藏）则按新快照重开。
+func startListSession(listId: String, title: String, questionIds: [String],
+                      mode: QuizMode, filter: QuizFilter,
+                      startIndex: Int = 0, forceRestart: Bool = false) -> QuizSessionState {
+let validIds = questionIds.filter { question(id: $0) != nil }
+if !forceRestart, let existing = session,
+existing.categoryId == listId,
+existing.mode == mode,
+existing.filter == filter,
+Set(existing.questionIds) == Set(validIds),
+!existing.questionIds.isEmpty {
+var resumed = existing
+resumed.index = min(max(startIndex, 0), existing.questionIds.count - 1)
+session = resumed
+saveSession()
+return resumed
+}
+var optionOrders: [String: [String]] = [:]
+if filter == .wrong {
+for id in validIds {
+if let q = question(id: id) {
+optionOrders[id] = shuffledOptionKeys(for: q)
+}
+}
+}
+let now = Date()
+let newSession = QuizSessionState(
+categoryId: listId,
+categoryTitle: title,
+subject: validIds.first.flatMap { question(id: $0)?.subject } ?? .beisong,
+partId: nil,
+chapterId: listId,
+subchapterId: nil,
+mode: mode,
+filter: filter,
+questionIds: validIds,
+index: validIds.isEmpty ? 0 : min(max(startIndex, 0), validIds.count - 1),
+selections: [:],
+revealedIds: [],
+optionOrders: optionOrders,
+submitted: false,
+finished: false,
+startedAt: now,
+updatedAt: now
+)
+session = newSession
+saveSession()
+return newSession
 }
 
 /// 全库总统计（刷题页头部用）：走缓存。
@@ -1152,6 +1268,16 @@ let data = try encoder.encode(records)
 try data.write(to: recordsURL, options:.atomic)
 } catch {
 // 进度落盘失败不打断答题；内存记录仍在。
+}
+}
+
+private func saveFavorites() {
+do {
+try ensureQuizDirectory()
+let data = try encoder.encode(favoriteIds.sorted())
+try data.write(to: favoritesURL, options:.atomic)
+} catch {
+// 收藏落盘失败不打断答题；内存集合仍在。
 }
 }
 

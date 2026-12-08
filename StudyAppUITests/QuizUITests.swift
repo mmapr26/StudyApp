@@ -203,4 +203,114 @@ final class QuizUITests: XCTestCase {
         XCTAssertTrue(staticText(containing: "第 1 / 2 题").waitForExistence(timeout: 5), "右滑后没有回到第 1 题")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
+
+    // MARK: - v2.9.0 错题本 / 收藏
+
+    private func goBack() {
+        let back = app.navigationBars.buttons.firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "没有返回按钮")
+        back.tap()
+    }
+
+    private func tapHomeEntry(_ identifier: String, _ name: String) {
+        let entry = element(identifier)
+        for _ in 0..<5 where !entry.exists {
+            app.swipeUp()
+            _ = entry.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(entry.waitForExistence(timeout: 10), "刷题首页没有\(name)入口")
+        entry.tap()
+    }
+
+    /// 在选项重排的错题会话里按选项文字点正确项（位置不可知，只能认文字）。
+    private func tapCorrectOptionByText() {
+        let correct = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS %@", "有计划地促进受教育者身心发展")
+        ).firstMatch
+        XCTAssertTrue(correct.waitForExistence(timeout: 5), "错题会话里找不到正确选项")
+        correct.tap()
+        let confirm = app.buttons["quiz.confirm"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "错题会话没有确认按钮")
+        XCTAssertTrue(confirm.isEnabled, "错题会话选了选项后确认按钮仍不可用")
+        confirm.tap()
+        XCTAssertTrue(staticText(containing: "回答正确").waitForExistence(timeout: 5), "错题重练应显示回答正确")
+    }
+
+    /// v2.9.0 错题本：章节里答错 → 错题本出现该题 → 重练连对 2 次
+    /// （中间隔一次「再做一遍」重开会话）→ 已掌握移出错题本（空状态）。
+    func testQuizWrongBookCollectsAndMasters() {
+        openQuizFirstChapter()
+
+        // 第 1 题（单选，答案 A）选 B 答错
+        let optionB = app.buttons["quiz.option.B"].firstMatch
+        XCTAssertTrue(optionB.waitForExistence(timeout: 5), "没有 B 选项")
+        optionB.tap()
+        let confirm = app.buttons["quiz.confirm"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "没有确认按钮")
+        confirm.tap()
+        XCTAssertTrue(staticText(containing: "回答错误").waitForExistence(timeout: 5), "选错后没有显示回答错误")
+
+        // 回刷题首页 → 进错题本，该题应在列表里
+        goBack()
+        tapHomeEntry("quiz.wrongBookEntry", "错题本")
+        let row = element("quiz.wrongBook.row.sample-beisong-001")
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "答错后错题本里没有该题")
+        let start = element("quiz.wrongBook.start")
+        XCTAssertTrue(start.waitForExistence(timeout: 5), "错题本没有开始重练入口")
+        start.tap()
+        XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 5), "错题重练没有打开答题页")
+
+        // 第 1 次重排连对：答对后完成本组 → 再做一遍（新会话、重新洗牌）
+        tapCorrectOptionByText()
+        let finish = app.buttons["quiz.primary"].firstMatch
+        XCTAssertTrue(finish.waitForExistence(timeout: 5), "错题会话没有完成本组按钮")
+        finish.tap()
+        let again = app.buttons["再做一遍"].firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 5), "总结卡没有再做一遍")
+        again.tap()
+        XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 5), "再做一遍后没有回到答题页")
+
+        // 第 2 次答对 → 已掌握
+        tapCorrectOptionByText()
+
+        // 回错题本：该题应已移出，显示空状态
+        goBack()
+        XCTAssertTrue(element("quiz.wrongBook.empty").waitForExistence(timeout: 5), "连对 2 次后错题没有移出错题本")
+        XCTAssertFalse(element("quiz.wrongBook.row.sample-beisong-001").exists, "已掌握的题还留在错题本里")
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
+    /// v2.9.0 收藏：答题页星标收藏 → 首页收藏计数 → 收藏列表可见、
+    /// 点行进答题页 → 列表里取消收藏后移出（空状态）。
+    func testQuizFavoriteToggleAndList() {
+        openQuizFirstChapter()
+
+        let favorite = app.buttons["quiz.favoriteButton"].firstMatch
+        XCTAssertTrue(favorite.waitForExistence(timeout: 5), "答题页没有收藏按钮")
+        XCTAssertEqual(favorite.label, "收藏", "初始应为未收藏状态")
+        favorite.tap()
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline && favorite.label != "取消收藏" {
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        XCTAssertEqual(favorite.label, "取消收藏", "点收藏后按钮状态没有切换")
+
+        goBack()
+        tapHomeEntry("quiz.favoritesEntry", "收藏")
+        let row = element("quiz.favorites.row.sample-beisong-001")
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "收藏列表里没有刚收藏的题")
+
+        // 点行进答题页重练
+        staticText(containing: "下列哪一项最能体现教育的目的性").tap()
+        XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 5), "从收藏列表点行没有打开答题页")
+        goBack()
+
+        // 列表里取消收藏 → 移出、空状态
+        let remove = app.buttons["quiz.favorites.remove.sample-beisong-001"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 5), "收藏列表里没有取消收藏按钮")
+        remove.tap()
+        XCTAssertTrue(element("quiz.favorites.empty").waitForExistence(timeout: 5), "取消收藏后没有显示空状态")
+        XCTAssertFalse(element("quiz.favorites.row.sample-beisong-001").exists, "取消收藏后题目还留在列表里")
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
 }
