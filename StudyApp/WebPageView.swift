@@ -292,7 +292,11 @@ final class LocalWeb3DSchemeHandler: NSObject, WKURLSchemeHandler {
         "wasm": "application/wasm",
     ]
 
-    /// 包内 Web3D 根目录（构建时由同步文件夹组原样拷入，结构不变）。
+    /// 包内 Web3D 根目录。注意（发版实测）：同步文件夹组会把资源文件
+    /// **平铺**拷进 .app 根目录、不保留子目录（肖像也是这样，见
+    /// PortraitLoader 的多路查找）。所以查找顺序是：Web3D 子目录
+    /// （若将来构建保留结构）→ 包根按文件名（实际布局）。Web3D 内
+    /// 44 个文件经核对无重名，平铺查找不会串文件。
     private static let rootURL: URL? =
         Bundle.main.resourceURL?.appendingPathComponent("Web3D", isDirectory: true)
 
@@ -348,23 +352,39 @@ final class LocalWeb3DSchemeHandler: NSObject, WKURLSchemeHandler {
         print("[Web3D] 包内缺失资源: \(path)")
     }
 
-    /// study3d://local/<path> → 包内 Web3D/<path>；目录路径补 index.html；
-    /// 归一化后必须仍在 Web3D 目录内，防路径逃逸。
+    /// study3d://local/<path> → 包内文件；目录路径补 index.html。
+    /// 查找顺序：① Web3D/<path>（保留结构时）② 包根目录按文件名
+    /// （同步组平铺后的实际布局，与 PortraitLoader 同一套路）。
     private static func fileURL(for url: URL) -> URL? {
-        guard let root = rootURL else { return nil }
         var path = url.path
         if path.isEmpty || path == "/" { path = "/atlas/index.html" }
         if path.hasSuffix("/") { path += "index.html" }
         if path == "/atlas" { path = "/atlas/index.html" }
         let relative = path.hasPrefix("/") ? String(path.dropFirst()) : path
-        let candidate = root.appendingPathComponent(relative).standardizedFileURL
-        let rootPath = root.standardizedFileURL.path
-        guard candidate.path == rootPath || candidate.path.hasPrefix(rootPath + "/") else {
-            return nil
+        // ① 保留目录结构的情况
+        if let root = rootURL {
+            let candidate = root.appendingPathComponent(relative).standardizedFileURL
+            let rootPath = root.standardizedFileURL.path
+            if candidate.path.hasPrefix(rootPath + "/"),
+               isFile(candidate) {
+                return candidate
+            }
         }
+        // ② 平铺布局：按文件名在包根找（Web3D 内无重名，已核对）
+        let fileName = (relative as NSString).lastPathComponent
+        let base = (fileName as NSString).deletingPathExtension
+        let ext = (fileName as NSString).pathExtension
+        if !base.isEmpty,
+           let found = Bundle.main.url(forResource: base, withExtension: ext),
+           isFile(found) {
+            return found
+        }
+        return nil
+    }
+
+    private static func isFile(_ url: URL) -> Bool {
         var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: candidate.path, isDirectory: &isDirectory),
-              !isDirectory.boolValue else { return nil }
-        return candidate
+        return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
+            && !isDirectory.boolValue
     }
 }
