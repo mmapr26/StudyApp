@@ -170,6 +170,7 @@ struct QuizFavoritesView: View {
                                 .accessibilityIdentifier("quiz.favorites.remove.\(question.id)")
                                 .accessibilityLabel("取消收藏")
                             }
+                            .accessibilityIdentifier("quiz.favorites.row.\(question.id)")
                         }
                     }
                 }
