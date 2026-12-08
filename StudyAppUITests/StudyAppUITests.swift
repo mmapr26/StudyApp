@@ -16,6 +16,7 @@
 //    所以笔画数断言一律用“画完比画前涨了”，不要断言绝对 0（v2.4.4 第二轮就栽在这）。
 
 import XCTest
+import UIKit
 
 final class StudyAppUITests: XCTestCase {
     private var app: XCUIApplication!
@@ -511,14 +512,83 @@ final class StudyAppUITests: XCTestCase {
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
-    // ㉒ v2.8.4：人体图谱在 App 内打开不能落到白屏错误层（用户真机白屏）。
-    // 注意（第一轮 CI 实测）：图谱页是持续渲染的 WebGL 页，对它做元素查询/
-    // 截图会让 XCTest 的快照机制 60 秒超时（app.screenshot() 即栽在这），
-    // 所以这里不查 WebView 内部、不截图：点开后静等 20 秒（App 内空白看门狗
-    // 8 秒定论，错误层是原生层），只查原生「重新加载」按钮不在 + App 还活着。
-    func testAtlasPageRendersContent() {
+    // MARK: - 3D 页截图取证（v2.9.0 图谱第一验收项）
+
+    /// 把整屏截图缩成 60×120 小图做像素统计：
+    /// - 背景色 = 四角采样平均；
+    /// - band = 中心带（x 22%~78%、y 15%~88%）内与背景色差 >60 的像素占比；
+    /// - strip = 正中竖条（x 44%~56%）同一口径占比（站立人体必经正中，
+    ///   两侧 UI 面板骗不过这一条）；
+    /// - buckets = 中心带内量化颜色种类（纯色/白屏 ≈ 1，真实渲染 ≫ 25）。
+    private func modelRenderStats(_ screenshot: XCUIScreenshot)
+        -> (band: Double, strip: Double, buckets: Int)? {
+        guard let image = UIImage(data: screenshot.pngRepresentation),
+              let cg = image.cgImage else { return nil }
+        let W = 60, H = 120
+        var px = [UInt8](repeating: 0, count: W * H * 4)
+        guard let ctx = CGContext(data: &px, width: W, height: H,
+                                  bitsPerComponent: 8, bytesPerRow: W * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: W, height: H))
+        func pix(_ x: Int, _ y: Int) -> (Int, Int, Int) {
+            let i = (y * W + x) * 4
+            return (Int(px[i]), Int(px[i + 1]), Int(px[i + 2]))
+        }
+        let corners = [pix(0, 0), pix(W - 1, 0), pix(0, H - 1), pix(W - 1, H - 1)]
+        let bg = (corners.map(\.0).reduce(0, +) / 4,
+                  corners.map(\.1).reduce(0, +) / 4,
+                  corners.map(\.2).reduce(0, +) / 4)
+        func differs(_ p: (Int, Int, Int)) -> Bool {
+            abs(p.0 - bg.0) + abs(p.1 - bg.1) + abs(p.2 - bg.2) > 60
+        }
+        var bandTotal = 0, bandHit = 0, stripTotal = 0, stripHit = 0
+        var buckets = Set<Int>()
+        for y in (H * 15 / 100)..<(H * 88 / 100) {
+            for x in (W * 22 / 100)..<(W * 78 / 100) {
+                let p = pix(x, y)
+                bandTotal += 1
+                if differs(p) { bandHit += 1 }
+                buckets.insert((p.0 >> 5) << 6 | (p.1 >> 5) << 3 | (p.2 >> 5))
+                if x >= W * 44 / 100 && x < W * 56 / 100 {
+                    stripTotal += 1
+                    if differs(p) { stripHit += 1 }
+                }
+            }
+        }
+        return (Double(bandHit) / Double(bandTotal),
+                Double(stripHit) / Double(stripTotal), buckets.count)
+    }
+
+    /// 轮询截图直到像素取证达标（真渲染出人体模型），返回首屏渲染耗时；
+    /// 超时返回 nil。达标截图留作附件证据，过程指标打进 CI 日志。
+    private func waitForModelRendered(name: String, timeout: TimeInterval) -> TimeInterval? {
+        let start = Date()
+        var lastShot: XCUIScreenshot?
+        while Date().timeIntervalSince(start) < timeout {
+            let shot = app.screenshot()
+            lastShot = shot
+            if let s = modelRenderStats(shot) {
+                let t = Date().timeIntervalSince(start)
+                print("[\(name) 截图取证] t=\(String(format: "%.1f", t))s "
+                    + "中心带非背景=\(String(format: "%.3f", s.band)) "
+                    + "正中竖条=\(String(format: "%.3f", s.strip)) 颜色桶=\(s.buckets)")
+                if s.band > 0.05 && s.strip > 0.08 && s.buckets > 25 {
+                    add(XCTAttachment(screenshot: shot))
+                    print("[\(name) 首屏渲染耗时] \(String(format: "%.1f", t))s（点开入口→截图取证达标）")
+                    return t
+                }
+            }
+            Thread.sleep(forTimeInterval: 3)
+        }
+        if let lastShot { add(XCTAttachment(screenshot: lastShot)) }
+        return nil
+    }
+
+    private func openTiyuModelRow(_ title: String) {
         app.buttons["学科体育"].firstMatch.tap()
-        let row = app.staticTexts["人体图谱"]
+        let row = app.staticTexts[title]
         var swipes = 0
         while !row.exists && swipes < 10 {
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.75))
@@ -526,30 +596,30 @@ final class StudyAppUITests: XCTestCase {
             start.press(forDuration: 0.1, thenDragTo: end)
             swipes += 1
         }
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有人体图谱入口")
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有\(title)入口")
         row.tap()
-        Thread.sleep(forTimeInterval: 20)
+    }
+
+    // ㉒ v2.9.0（图谱第一验收项，用户真机 v2.8.5 仍白屏）：人体图谱改包内
+    // 本地加载后，光断言「错误层不出现」不够——必须截图取证：画面像素里
+    // 真能看到渲染出来的人体模型才算过，白屏/纯色/只有 UI 壳都判失败。
+    // 旧口径（只等 20 秒查错误层）源于早期页面主线程长阻塞时截图快照超时；
+    // v11 懒构建 + 本地资源下主线程不长阻塞，恢复截图取证。
+    func testAtlasPageRendersContent() {
+        openTiyuModelRow("人体图谱")
+        XCTAssertNotNil(waitForModelRendered(name: "人体图谱", timeout: 120),
+                        "图谱页 120 秒内截图取证未见人体模型（疑似白屏）")
         XCTAssertEqual(app.state, .runningForeground, "打开人体图谱后 App 不在前台（疑似崩溃）")
         XCTAssertFalse(app.buttons["webpage.retry"].exists,
                        "人体图谱落到错误层（白屏/加载失败被看门狗拦下）")
     }
 
-    // ㉓ v2.9.0：三维肌肉图改为包内本地加载（study3d:// scheme），与图谱
-    // 同一断言口径：点开后静等 20 秒，只查原生错误层不在 + App 还活着
-    //（WebGL 持续渲染页不能做元素查询/截图，理由同 ㉒）。
+    // ㉓ v2.9.0：三维肌肉图包内本地加载（study3d:// scheme），与图谱同一
+    // 截图取证口径：像素里真能看到肌肉模型才算过。
     func testMusclePageRendersContent() {
-        app.buttons["学科体育"].firstMatch.tap()
-        let row = app.staticTexts["三维肌肉图"]
-        var swipes = 0
-        while !row.exists && swipes < 10 {
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.75))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.35))
-            start.press(forDuration: 0.1, thenDragTo: end)
-            swipes += 1
-        }
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有三维肌肉图入口")
-        row.tap()
-        Thread.sleep(forTimeInterval: 20)
+        openTiyuModelRow("三维肌肉图")
+        XCTAssertNotNil(waitForModelRendered(name: "三维肌肉图", timeout: 120),
+                        "肌肉图页 120 秒内截图取证未见人体模型（疑似白屏）")
         XCTAssertEqual(app.state, .runningForeground, "打开三维肌肉图后 App 不在前台（疑似崩溃）")
         XCTAssertFalse(app.buttons["webpage.retry"].exists,
                        "三维肌肉图落到错误层（本地资源缺失/脚本异常被看门狗拦下）")

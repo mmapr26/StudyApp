@@ -213,11 +213,19 @@ struct WebPageView: UIViewRepresentable {
         }
 
         private func checkRendered(webView: WKWebView, isFinal: Bool) {
+            // v2.9.0：图谱本地副本自带启动遮罩（#app-boot，含加载文案与
+            // 页面级错误提示+重试）。看门狗判空白时要把遮罩文案剔掉，
+            // 否则遮罩会把真白屏「垫」成有内容；页面已自报错误
+            // （window.__studyBootError）时不叠加原生错误层，免得双层提示。
             let script = """
             (function() {
               var b = document.body;
               if (!b) return true;
-              var text = (b.innerText || '').trim();
+              if (window.__studyBootError) return false;
+              var text = (b.innerText || '');
+              var boot = document.getElementById('app-boot');
+              if (boot) text = text.replace(boot.innerText || '', '');
+              text = text.trim();
               var canvases = document.querySelectorAll('canvas').length;
               var root = document.getElementById('root');
               var rootKids = root ? root.childElementCount : 0;

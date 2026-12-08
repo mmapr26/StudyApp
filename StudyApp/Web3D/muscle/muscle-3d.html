@@ -274,7 +274,7 @@ try{
   if(!res.ok) throw new Error('HTTP '+res.status);
   DATA = await res.json();
 }catch(e){
-  showError('肌肉数据加载失败：请通过服务器（或 Firebase 部署后）打开本页，直接双击文件打开时浏览器会拦截 muscle-data.json 的读取。错误：'+e.message);
+  showError('肌肉数据加载失败：App 包内 muscle-data.json 读取失败。错误：'+e.message);
   throw e;
 }
 
@@ -515,16 +515,16 @@ gltfLoader.load(GLB_URL, (gltf)=>{
   if(xhr.total){
     const p = Math.round(xhr.loaded / xhr.total * 100);
     loadBar.style.width = p + '%';
-    loadTxt.textContent = `正在下载模型… ${p}%（${(xhr.loaded/1048576).toFixed(1)} / ${(xhr.total/1048576).toFixed(1)} MB）`;
+    loadTxt.textContent = `正在加载模型… ${p}%（${(xhr.loaded/1048576).toFixed(1)} / ${(xhr.total/1048576).toFixed(1)} MB）`;
   }
 }, (err)=>{
   loadBar.style.width = '0%';
-  loadTxt.innerHTML = '模型加载失败：网络可能打不开 jsDelivr。请检查网络后重试。';
+  loadTxt.innerHTML = '模型加载失败：App 包内模型文件读取失败，请点重新加载重试。';
   const btn = document.createElement('button');
   btn.textContent = '重新加载';
   btn.addEventListener('click', ()=>location.reload());
   loaderEl.appendChild(btn);
-  showError('3D 模型加载失败：' + (err && err.message ? err.message : '网络错误'));
+  showError('3D 模型加载失败：' + (err && err.message ? err.message : '包内资源读取错误'));
 });
 
 // ---- labels from mesh bounding boxes ----

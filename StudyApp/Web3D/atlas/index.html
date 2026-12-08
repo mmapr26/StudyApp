@@ -1,6 +1,73 @@
 <!doctype html><html lang="zh-CN" ><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/><meta name="theme-color" content="#f3f4f4"/><meta name="description" content="人体交互解剖图谱：查看已命名的解剖结构，展开各器官系统，在 3D 中检查每个部件。"/><title>人体图谱</title><link rel="icon" href="/atlas/favicon.svg"/>  <script type="module" crossorigin src="/atlas/assets/index-CmEjb49d-v11.js"></script>
   <link rel="stylesheet" crossorigin href="/atlas/assets/index-LpN3mP8X-v9.css">
-</head><body><div id="root"></div>
+</head><body>
+<div id="app-boot" role="status" aria-label="正在加载人体图谱">
+  <div class="app-boot-card">
+    <div class="app-boot-spinner"></div>
+    <div class="app-boot-title">正在加载人体图谱…</div>
+    <div class="app-boot-sub" id="app-boot-sub">正在读取 App 包内模型数据（约 96 MB，本地加载、不走网络）</div>
+    <div class="app-boot-error" id="app-boot-error" hidden>
+      <div class="app-boot-errmsg" id="app-boot-errmsg"></div>
+      <button type="button" id="app-boot-retry">重新加载</button>
+    </div>
+  </div>
+</div>
+<style>
+#app-boot{position:fixed;inset:0;z-index:9999;background:#f3f4f4;display:flex;align-items:center;justify-content:center;pointer-events:none;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;transition:opacity .6s ease}
+#app-boot.app-boot-done{opacity:0}
+#app-boot.app-boot-failed{pointer-events:auto}
+.app-boot-card{max-width:82vw;text-align:center;color:#1f2937}
+.app-boot-spinner{width:38px;height:38px;margin:0 auto 16px;border-radius:50%;border:4px solid #d1d5db;border-top-color:#2563eb;animation:app-boot-spin 0.9s linear infinite}
+@keyframes app-boot-spin{to{transform:rotate(360deg)}}
+.app-boot-title{font-size:17px;font-weight:700;margin-bottom:8px}
+.app-boot-sub{font-size:13px;line-height:1.6;color:#6b7280}
+.app-boot-error{margin-top:16px}
+.app-boot-errmsg{font-size:13px;line-height:1.6;color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:10px 12px;margin-bottom:12px;word-break:break-all}
+#app-boot-retry{pointer-events:auto;font-size:15px;font-weight:600;color:#fff;background:#2563eb;border:0;border-radius:10px;padding:10px 22px}
+</style>
+<script>
+(function(){
+  var boot=document.getElementById('app-boot');
+  var errBox=document.getElementById('app-boot-error');
+  var errMsg=document.getElementById('app-boot-errmsg');
+  var sub=document.getElementById('app-boot-sub');
+  var started=Date.now(), ready=false;
+  window.__studyBootError=null;
+  function showError(msg){
+    if(ready) return;
+    window.__studyBootError=String(msg||'未知错误');
+    if(errMsg) errMsg.textContent='加载失败：'+window.__studyBootError;
+    if(errBox) errBox.hidden=false;
+    if(sub) sub.textContent='可以点「重新加载」重试；若多次失败，请把上面的错误信息截图反馈。';
+    boot.classList.add('app-boot-failed');
+  }
+  window.addEventListener('error',function(e){
+    var m=(e&&e.message)||'页面脚本异常';
+    if(!e.message && e.target && (e.target.src||e.target.href)) m='资源加载失败：'+(e.target.src||e.target.href);
+    showError(m);
+  },true);
+  window.addEventListener('unhandledrejection',function(e){
+    var r=e&&e.reason;
+    showError(r&&r.message?r.message:'数据加载失败（未处理的 Promise 异常）');
+  });
+  var retry=document.getElementById('app-boot-retry');
+  if(retry) retry.addEventListener('click',function(){location.reload();});
+  var timer=setInterval(function(){
+    var root=document.getElementById('root');
+    var canvas=root?root.querySelector('canvas'):null;
+    if(canvas && Date.now()-started>800){
+      ready=true; window.__studyAtlasReady=true;
+      clearInterval(timer);
+      boot.classList.add('app-boot-done');
+      setTimeout(function(){if(boot.parentNode)boot.parentNode.removeChild(boot);},700);
+    } else if(Date.now()-started>75000){
+      clearInterval(timer);
+      showError('加载超时（75 秒仍未渲染出模型），可能是设备 WebGL 异常或包内模型数据读取失败。');
+    }
+  },400);
+})();
+</script>
+<div id="root"></div>
 <script>
 (function(){
   var immersive=false, nativeActive=false;
