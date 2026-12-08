@@ -640,18 +640,19 @@ final class StudyAppUITests: XCTestCase {
     // 经 study3D 通道上报，原生层把 WebView 无障碍标识切为
     // webpage.modelReady、统计与耗时写进标签——本测试等该标识出现并
     // 把标签打进日志。肌肉页渲染轻，仍走整屏截图取证（㉓）。
-    func testAtlasPageRendersContent() {
-        openTiyuModelRow("人体图谱")
+    /// 等图谱页的像素取证达标信号（webpage.modelReady），同时把页面
+    /// 自报状态（原生层写进 WebView 无障碍标签）打进日志：画布建没建、
+    /// 采样统计、页面错误，一目了然；页面自报 bootError 立即按因失败。
+    private func waitAtlasReady(timeout: TimeInterval) -> Bool {
         let ready = app.descendants(matching: .any)["webpage.modelReady"].firstMatch
         let webview = app.descendants(matching: .any)["webpage.webview"].firstMatch
-        // 轮询等达标信号，同时把页面自报状态（原生层写进 WebView 无障碍
-        // 标签）打进日志：画布建没建、采样统计、页面错误，一目了然；
-        // 页面自报 bootError 时立即按其原因判失败，不空等满 240 秒。
         let start = Date()
         var lastLabel = ""
-        var passed = false
-        while Date().timeIntervalSince(start) < 240 {
-            if ready.exists { passed = true; break }
+        while Date().timeIntervalSince(start) < timeout {
+            if ready.exists {
+                print("[人体图谱 首屏渲染耗时] 页面自报 \(ready.label)")
+                return true
+            }
             if webview.exists {
                 let label = webview.label
                 if label != lastLabel {
@@ -660,18 +661,63 @@ final class StudyAppUITests: XCTestCase {
                 }
                 if label.hasPrefix("bootError:") {
                     XCTFail("图谱页自报加载失败：\(label)")
-                    return
+                    return false
                 }
             }
             Thread.sleep(forTimeInterval: 5)
         }
-        XCTAssertTrue(passed, "图谱页 240 秒内未收到页面像素取证达标信号（疑似白屏）；最后页面状态：\(lastLabel)")
-        if passed {
-            print("[人体图谱 首屏渲染耗时] 页面自报 \(ready.label)")
-        }
+        XCTFail("图谱页 \(Int(timeout)) 秒内未收到页面像素取证达标信号（疑似白屏）；最后页面状态：\(lastLabel)")
+        return false
+    }
+
+    func testAtlasPageRendersContent() {
+        openTiyuModelRow("人体图谱")
+        XCTAssertTrue(waitAtlasReady(timeout: 240))
         XCTAssertEqual(app.state, .runningForeground, "打开人体图谱后 App 不在前台（疑似崩溃）")
         XCTAssertFalse(app.buttons["webpage.retry"].exists,
                        "人体图谱落到错误层（白屏/加载失败被看门狗拦下）")
+    }
+
+    // ㉔ v2.9.0 保活验收（用户硬要求：每次打开都不能卡）：图谱 WebView
+    // 实例保活复用——第一次打开建好模型后返回，再第二次打开应近乎
+    // 瞬时看到模型（不重读数据、不重建）。本测试连开两次：第二次从
+    // 点开到取证信号再现的耗时要测出来打进日志，且第二次要整屏截图
+    // 像素达标（保活实例摘下期间渲染暂停，挂回时图层保留已建场景，
+    // 这一时机截图可行且必须真看到模型）。
+    func testAtlasSecondOpenIsInstant() {
+        openTiyuModelRow("人体图谱")
+        XCTAssertTrue(waitAtlasReady(timeout: 240), "第一次打开图谱未达标")
+
+        // 返回学科体育目录
+        let back = app.navigationBars.buttons.firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "图谱页没有返回按钮")
+        back.tap()
+        let row = app.staticTexts["人体图谱"]
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "返回后目录里没有人体图谱入口")
+
+        // 第二次打开：计时到取证信号再现
+        let ready = app.descendants(matching: .any)["webpage.modelReady"].firstMatch
+        let t0 = Date()
+        row.tap()
+        XCTAssertTrue(ready.waitForExistence(timeout: 30),
+                      "第二次打开图谱 30 秒内取证信号未再现（保活复用失效？）")
+        let elapsed = Date().timeIntervalSince(t0)
+        print("[人体图谱 第二次打开耗时] \(String(format: "%.1f", elapsed))s（点开入口→模型取证信号再现）")
+        XCTAssertLessThan(elapsed, 20, "第二次打开图谱耗时过长，保活复用未生效")
+
+        // 第二次打开的整屏截图取证：像素里必须真看到模型。
+        let shot = app.screenshot()
+        add(XCTAttachment(screenshot: shot))
+        let stats = modelRenderStats(shot)
+        XCTAssertNotNil(stats, "第二次打开图谱截图解析失败")
+        if let stats {
+            print("[人体图谱 第二次打开截图取证] 中心带非背景=\(String(format: "%.3f", stats.band)) "
+                + "中部竖条=\(String(format: "%.3f", stats.strip)) 颜色桶=\(stats.buckets)")
+            XCTAssertTrue(stats.band > 0.10 && stats.strip > 0.15 && stats.buckets > 25,
+                          "第二次打开图谱截图未见人体模型（疑似白屏/场景丢失）")
+        }
+        XCTAssertFalse(app.buttons["webpage.retry"].exists,
+                       "第二次打开图谱落到错误层")
     }
 
     // ㉓ v2.9.0：三维肌肉图包内本地加载（study3d:// scheme），与图谱同一
@@ -683,6 +729,25 @@ final class StudyAppUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "打开三维肌肉图后 App 不在前台（疑似崩溃）")
         XCTAssertFalse(app.buttons["webpage.retry"].exists,
                        "三维肌肉图落到错误层（本地资源缺失/脚本异常被看门狗拦下）")
+
+        // 保活验收（与图谱同一机制）：返回后再打开，保活实例应让模型
+        // 很快重新可见，截图取证同样要达标，并记录第二次打开耗时。
+        let back = app.navigationBars.buttons.firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "肌肉图页没有返回按钮")
+        back.tap()
+        let row = app.staticTexts["三维肌肉图"]
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "返回后目录里没有三维肌肉图入口")
+        let t0 = Date()
+        row.tap()
+        let second = waitForModelRendered(name: "三维肌肉图·第二次", initialDelay: 0, timeout: 60)
+        XCTAssertNotNil(second, "第二次打开肌肉图 60 秒内截图取证未见模型（保活复用失效？）")
+        if let second {
+            let total = Date().timeIntervalSince(t0)
+            print("[三维肌肉图 第二次打开耗时] \(String(format: "%.1f", total))s（点开入口→截图取证达标，取证自身耗时 \(String(format: "%.1f", second))s）")
+            XCTAssertLessThan(total, 45, "第二次打开肌肉图耗时过长，保活复用未生效")
+        }
+        XCTAssertFalse(app.buttons["webpage.retry"].exists,
+                       "第二次打开肌肉图落到错误层")
     }
 
     // 注意（v2.4.6）：文本框编辑器“关掉再点能重开”的回归测试本想放这里，但它在模拟器里

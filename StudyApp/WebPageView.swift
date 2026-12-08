@@ -17,60 +17,40 @@ import WebKit
 // 4. 配置补强：允许 JS 自动开窗、内容 JS、媒体免手势播放。
 //
 // v2.9.0（用户要求全离线）：图谱与肌肉图整套打包进 App 本体
-// （StudyApp/Web3D/：图谱页 v11 + /models 全部数据约 96MB、肌肉页本地
-// 副本 + three.js 库 + GLB 模型 + muscle-data.json），打开时经自定义
-// scheme `study3d://` 从包内加载，断网可用。页面里的绝对路径
-// （/models/atlas.json、/atlas/assets/...）原样保留，由
+// （StudyApp/Web3D/：图谱页 v12 + /models 按系统分片全部数据约 91MB、
+// 肌肉页本地副本 + three.js 库 + GLB 模型 + muscle-data.json），打开时
+// 经自定义 scheme `study3d://` 从包内加载，断网可用。页面里的绝对
+// 路径（/models/atlas.json、/atlas/assets/...）原样保留，由
 // LocalWeb3DSchemeHandler 按路径映射到包内 Web3D 目录，不改页面文件。
 // 肌肉页仅打包副本改了三处 CDN 地址为包内相对路径，线上版一字未动。
-// 入口仍传线上 https 地址（「用 Safari 打开」也用它），WebPageView 内部
-// 把这两个已知地址换成本地 scheme 地址加载。
+// 入口仍传线上 https 地址（「用 Safari 打开」也用它），内部把这两个
+// 已知地址换成本地 scheme 地址加载。图谱数据用 v12 组织：分片按系统
+// 切分（body-0=骨骼、body-1=肌肉…），首屏只建骨骼+肌肉、其余系统
+// 点开再取片建模，不用旧的全量构建版。
 
 struct WebPageScreen: View {
     let url: URL
     let title: String
-    @State private var isLoading = true
-    @State private var loadError: String?
-    @State private var reloadToken = 0
+    @ObservedObject private var host = Web3DHost.shared
     @Environment(\.openURL) private var openURL
+
+    private var page: Web3DPage? { Web3DPage.from(httpsURL: url) }
 
     var body: some View {
         ZStack {
-            WebPageView(url: url, isLoading: $isLoading,
-                        loadError: $loadError, reloadToken: reloadToken)
-            if isLoading && loadError == nil {
-                ProgressView()
-                    .progressViewStyle(.circular)
-            }
-            if let loadError {
-                VStack(spacing: 12) {
-                    Image(systemName: "exclamationmark.triangle")
-                        .appFont(30)
-                        .foregroundColor(AppTheme.secondaryText)
-                    Text(loadError)
-                        .appFont(14, .medium)
-                        .foregroundColor(AppTheme.secondaryText)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 32)
-                    HStack(spacing: 12) {
-                        Button("重新加载") {
-                            self.loadError = nil
-                            isLoading = true
-                            reloadToken += 1
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .appFont(15, .semibold)
-                        .accessibilityIdentifier("webpage.retry")
-                        Button("用 Safari 打开") {
-                            openURL(url)
-                        }
-                        .buttonStyle(.bordered)
-                        .appFont(15, .semibold)
-                    }
+            if let page {
+                Web3DContainer(page: page)
+                if host.isLoading(page) && host.error(for: page) == nil {
+                    ProgressView()
+                        .progressViewStyle(.circular)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(AppTheme.pageBackground)
-                .accessibilityIdentifier("webpage.error")
+                if let loadError = host.error(for: page) {
+                    errorLayer(loadError) { host.reload(page) }
+                }
+            } else {
+                // 当前入口只有图谱/肌肉两页（都能映射到 Web3DPage）；
+                // 未知地址走错误层兜底，不静默白屏。
+                errorLayer("未知页面地址") {}
             }
         }
         .navigationTitle(title)
@@ -78,75 +58,186 @@ struct WebPageScreen: View {
         .background(AppTheme.pageBackground)
         .accessibilityIdentifier("webpage.screen")
     }
+
+    private func errorLayer(_ message: String, retry: @escaping () -> Void) -> some View {
+        VStack(spacing: 12) {
+            Image(systemName: "exclamationmark.triangle")
+                .appFont(30)
+                .foregroundColor(AppTheme.secondaryText)
+            Text(message)
+                .appFont(14, .medium)
+                .foregroundColor(AppTheme.secondaryText)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 32)
+            HStack(spacing: 12) {
+                Button("重新加载") { retry() }
+                    .buttonStyle(.borderedProminent)
+                    .appFont(15, .semibold)
+                    .accessibilityIdentifier("webpage.retry")
+                Button("用 Safari 打开") {
+                    openURL(url)
+                }
+                .buttonStyle(.bordered)
+                .appFont(15, .semibold)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(AppTheme.pageBackground)
+        .accessibilityIdentifier("webpage.error")
+    }
 }
 
-struct WebPageView: UIViewRepresentable {
-    let url: URL
-    @Binding var isLoading: Bool
-    @Binding var loadError: String?
-    let reloadToken: Int
+// MARK: - v2.9.0 WebView 保活（用户硬要求：图谱每次打开都不能卡）
+//
+// 机制：图谱/肌肉各持一个 WKWebView 实例，由 Web3DHost 单例长期持有，
+// 首次创建时加载本地页、模型建好后一直留着；进出页面只是把同一实例
+// 摘下/挂回容器（Web3DContainer.dismantle 只摘不毁），第二次及以后
+// 打开直接复用已建好的模型与视角，近乎瞬时、不再重读 96MB 数据。
+// 体育 tab 首次出现时 preheat() 预创建两页开始后台加载，用户点开时
+// 往往已就绪。内容进程被系统回收时仍走原有自动重载一次的兜底
+//（重载后实例继续保活）。加载/错误状态收进 host 的 @Published，
+// 页面进出不丢状态。
 
-    /// v2.8.5：本视图只加载三维肌肉图 / 人体图谱两个模型页。网站端图谱
-    /// 换了修复版脚本后，WebView 本地缓存里可能还留着旧 HTML（站点缓存
-    /// 约 1 小时），真机上会继续打开旧页。故这两个页面的请求一律绕过
-    /// 本地缓存取新 HTML；其他网页不走本视图，不受影响。
-    static func modelPageRequest(url: URL) -> URLRequest {
-        URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+enum Web3DPage: String {
+    case atlas
+    case muscle
+
+    var localURL: URL {
+        self == .atlas ? Study3DPages.localAtlas : Study3DPages.localMuscle
     }
 
-    /// v2.9.0：已知 3D 页地址 → 包内本地地址；其他地址原样。
-    static func resolvedURL(for url: URL) -> URL {
-        Study3DPages.localURL(for: url) ?? url
+    static func from(httpsURL url: URL) -> Web3DPage? {
+        if url == Study3DPages.atlas { return .atlas }
+        if url == Study3DPages.muscle { return .muscle }
+        return nil
     }
+}
 
-    /// 统一加载请求：本地 scheme 地址直连（无缓存策略可言），
-    /// 线上地址沿用 v2.8.5 的绕缓存策略。
-    static func loadRequest(for url: URL) -> URLRequest {
-        let resolved = resolvedURL(for: url)
-        if resolved.scheme == LocalWeb3DSchemeHandler.scheme {
-            return URLRequest(url: resolved)
-        }
-        return modelPageRequest(url: resolved)
-    }
+final class Web3DHost: ObservableObject {
+    static let shared = Web3DHost()
 
-    func makeCoordinator() -> Coordinator {
-        Coordinator(isLoading: $isLoading, loadError: $loadError)
-    }
+    @Published private(set) var loading: [Web3DPage: Bool] = [:]
+    @Published private(set) var errors: [Web3DPage: String] = [:]
 
-    func makeUIView(context: Context) -> WKWebView {
+    private var webViews: [Web3DPage: WKWebView] = [:]
+    private var coordinators: [Web3DPage: PageCoordinator] = [:]
+
+    private init() {}
+
+    /// 取（或首次创建并加载）某页的保活 WebView。只在主线程调用
+    /// （视图生命周期 / onAppear 均为真）。
+    func webView(for page: Web3DPage) -> WKWebView {
+        if let existing = webViews[page] { return existing }
+        let coordinator = PageCoordinator(page: page, host: self)
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(LocalWeb3DSchemeHandler.shared,
                                    forURLScheme: LocalWeb3DSchemeHandler.scheme)
-        // v2.9.0 图谱像素取证通道：页面内采样确认模型真渲染后经
-        // study3D 通道上报，Coordinator 把信号写到 WebView 的无障碍
-        // 标识/标签上供 UI 测试读取（整屏截图在模拟器软件 GL 下会
-        // 60 秒快照超时，实测不可用，取证改在页面内做）。
-        config.userContentController.add(context.coordinator, name: "study3D")
+        // 像素取证通道：页面内采样确认模型真渲染后经 study3D 上报，
+        // Coordinator 把信号写到 WebView 无障碍标识/标签供 UI 测试读
+        // （整屏截图在模拟器软件 GL 下会 60 秒快照超时，实测不可用）。
+        config.userContentController.add(coordinator, name: "study3D")
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         config.preferences.javaScriptCanOpenWindowsAutomatically = true
         config.defaultWebpagePreferences.allowsContentJavaScript = true
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.accessibilityIdentifier = "webpage.webview"
-        webView.navigationDelegate = context.coordinator
-        context.coordinator.lastReloadToken = reloadToken
+        webView.navigationDelegate = coordinator
 #if DEBUG
         if #available(iOS 16.4, *) {
             webView.isInspectable = true
         }
 #endif
-        webView.load(Self.loadRequest(for: url))
+        coordinators[page] = coordinator
+        webViews[page] = webView
+        loading[page] = true
+        webView.load(URLRequest(url: page.localURL))
         return webView
     }
 
-    func updateUIView(_ uiView: WKWebView, context: Context) {
-        if context.coordinator.lastReloadToken != reloadToken {
-            context.coordinator.lastReloadToken = reloadToken
-            uiView.load(Self.loadRequest(for: url))
-        }
+    /// 预热：体育 tab 出现时预创建两页开始加载（不挂载显示）。
+    func preheat() {
+        _ = webView(for: .atlas)
+        _ = webView(for: .muscle)
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+    func isLoading(_ page: Web3DPage) -> Bool { loading[page] ?? false }
+    func error(for page: Web3DPage) -> String? { errors[page] }
+
+    /// 错误层「重新加载」：整页重载（模型重建），重载后继续保活。
+    func reload(_ page: Web3DPage) {
+        errors[page] = nil
+        loading[page] = true
+        webViews[page]?.load(URLRequest(url: page.localURL))
+    }
+
+    // MARK: Coordinator 回调（WebKit 代理与消息通道都在主线程）
+
+    func noteLoading(_ page: Web3DPage, _ value: Bool) {
+        loading[page] = value
+    }
+
+    func noteError(_ page: Web3DPage, _ message: String?) {
+        errors[page] = message
+    }
+}
+
+/// 把保活 WebView 挂进当前屏幕的容器视图；屏幕销毁时只摘下实例、
+/// 不销毁——这是「第二次打开近乎瞬时」的关键。
+struct Web3DContainer: UIViewRepresentable {
+    let page: Web3DPage
+
+    func makeUIView(context: Context) -> UIView {
+        let container = UIView()
+        attach(to: container)
+        return container
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        attach(to: uiView)
+    }
+
+    private func attach(to container: UIView) {
+        let webView = Web3DHost.shared.webView(for: page)
+        guard webView.superview !== container else { return }
+        webView.removeFromSuperview()
+        webView.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(webView)
+        NSLayoutConstraint.activate([
+            webView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            webView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            webView.topAnchor.constraint(equalTo: container.topAnchor),
+            webView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+        ])
+    }
+
+    static func dismantleUIView(_ uiView: UIView, coordinator: ()) {
+        uiView.subviews.forEach { $0.removeFromSuperview() }
+    }
+}
+
+/// 每页一个的导航代理 + 消息通道处理者，由 Web3DHost 长期持有，
+/// 状态写回 host（不再绑某个屏幕的 @State，页面进出不丢状态）。
+final class PageCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+    let page: Web3DPage
+    private weak var host: Web3DHost?
+    private var watchdogWorkItems: [DispatchWorkItem] = []
+    private var didAutoReloadAfterTerminate = false
+
+    init(page: Web3DPage, host: Web3DHost) {
+        self.page = page
+        self.host = host
+    }
+
+    /// v2.8.5 遗留口径：线上地址绕本地缓存；本地 scheme 地址直连。
+    /// 保活后正常路径只走本地地址，此helper仅供内容进程终止时兜底重载用。
+    static func loadRequest(for url: URL) -> URLRequest {
+        let resolved = Study3DPages.localURL(for: url) ?? url
+        if resolved.scheme == LocalWeb3DSchemeHandler.scheme {
+            return URLRequest(url: resolved)
+        }
+        return URLRequest(url: resolved, cachePolicy: .reloadIgnoringLocalCacheData)
+    }
         /// 页面像素取证达标信号（图谱本地页 study3D 通道）：把 WebView
         /// 的无障碍标识切到 webpage.modelReady，统计值写进标签，
         /// UI 测试据此判「模型真渲染出来了」并读首屏耗时。
@@ -195,104 +286,94 @@ struct WebPageView: UIViewRepresentable {
         }
 
 
-        var isLoading: Binding<Bool>
-        var loadError: Binding<String?>
-        var lastReloadToken = 0
-        private var watchdogWorkItems: [DispatchWorkItem] = []
-        private var didAutoReloadAfterTerminate = false
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        cancelWatchdog()
+        host?.noteLoading(page, true)
+        host?.noteError(page, nil)
+    }
 
-        init(isLoading: Binding<Bool>, loadError: Binding<String?>) {
-            self.isLoading = isLoading
-            self.loadError = loadError
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        host?.noteLoading(page, false)
+        scheduleWatchdog(webView: webView)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        reportFailure(error)
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        reportFailure(error)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        // 内容进程被系统回收（大 3D 页面内存压力）：自动重载一次；
+        // 若重载后仍白屏，看门狗会亮错误层让用户手动重试。
+        guard !didAutoReloadAfterTerminate else { return }
+        didAutoReloadAfterTerminate = true
+        host?.noteLoading(page, true)
+        if let currentURL = webView.url {
+            webView.load(PageCoordinator.loadRequest(for: currentURL))
+        } else {
+            webView.reload()
         }
+    }
 
-        func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-            cancelWatchdog()
-            isLoading.wrappedValue = true
-            loadError.wrappedValue = nil
-        }
+    private func reportFailure(_ error: Error) {
+        host?.noteLoading(page, false)
+        let nsError = error as NSError
+        // -999 是被新导航取消，不算失败
+        guard nsError.code != NSURLErrorCancelled else { return }
+        host?.noteError(page, "页面加载失败：\(nsError.localizedDescription)")
+    }
 
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            isLoading.wrappedValue = false
-            scheduleWatchdog(webView: webView)
-        }
+    // MARK: 空白看门狗
 
-        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-            reportFailure(error)
-        }
+    private func cancelWatchdog() {
+        watchdogWorkItems.forEach { $0.cancel() }
+        watchdogWorkItems = []
+    }
 
-        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-            reportFailure(error)
-        }
-
-        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-            // 内容进程被系统回收（大 3D 页面内存压力）：自动重载一次；
-            // 若重载后仍白屏，看门狗会亮错误层让用户手动重试。
-            guard !didAutoReloadAfterTerminate else { return }
-            didAutoReloadAfterTerminate = true
-            isLoading.wrappedValue = true
-            if let currentURL = webView.url {
-                webView.load(WebPageView.loadRequest(for: currentURL))
-            } else {
-                webView.reload()
+    private func scheduleWatchdog(webView: WKWebView) {
+        cancelWatchdog()
+        // 3D 页面脚本与数据较大，给足渲染时间：3 秒初查、8 秒定论。
+        for delay in [3.0, 8.0] {
+            let item = DispatchWorkItem { [weak self, weak webView] in
+                guard let self, let webView else { return }
+                self.checkRendered(webView: webView, isFinal: delay > 5)
             }
+            watchdogWorkItems.append(item)
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
         }
+    }
 
-        private func reportFailure(_ error: Error) {
-            isLoading.wrappedValue = false
-            let nsError = error as NSError
-            // -999 是被新导航取消，不算失败
-            guard nsError.code != NSURLErrorCancelled else { return }
-            loadError.wrappedValue = "页面加载失败：\(nsError.localizedDescription)"
-        }
-
-        // MARK: 空白看门狗
-
-        private func cancelWatchdog() {
-            watchdogWorkItems.forEach { $0.cancel() }
-            watchdogWorkItems = []
-        }
-
-        private func scheduleWatchdog(webView: WKWebView) {
-            cancelWatchdog()
-            // 3D 页面脚本与数据较大，给足渲染时间：3 秒初查、8 秒定论。
-            for delay in [3.0, 8.0] {
-                let item = DispatchWorkItem { [weak self, weak webView] in
-                    guard let self, let webView else { return }
-                    self.checkRendered(webView: webView, isFinal: delay > 5)
-                }
-                watchdogWorkItems.append(item)
-                DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
-            }
-        }
-
-        private func checkRendered(webView: WKWebView, isFinal: Bool) {
-            // v2.9.0：图谱本地副本自带启动遮罩（#app-boot，含加载文案与
-            // 页面级错误提示+重试）。看门狗判空白时要把遮罩文案剔掉，
-            // 否则遮罩会把真白屏「垫」成有内容；页面已自报错误
-            // （window.__studyBootError）时不叠加原生错误层，免得双层提示。
-            let script = """
-            (function() {
-              var b = document.body;
-              if (!b) return true;
-              if (window.__studyBootError) return false;
-              var text = (b.innerText || '');
-              var boot = document.getElementById('app-boot');
-              if (boot) text = text.replace(boot.innerText || '', '');
-              text = text.trim();
-              var canvases = document.querySelectorAll('canvas').length;
-              var root = document.getElementById('root');
-              var rootKids = root ? root.childElementCount : 0;
-              return (text.length === 0 && canvases === 0 && rootKids === 0);
-            })()
-            """
-            webView.evaluateJavaScript(script) { [weak self] result, _ in
-                guard let self, isFinal else { return }
-                if let blank = result as? Bool, blank {
-                    self.isLoading.wrappedValue = false
-                    if self.loadError.wrappedValue == nil {
-                        self.loadError.wrappedValue = "页面打开了但没有内容（可能是页面脚本异常或网络不稳）。可以重新加载，或用 Safari 打开试试。"
-                    }
+    private func checkRendered(webView: WKWebView, isFinal: Bool) {
+        // 图谱 v12 本地页自带启动看门狗遮罩（#boot，含加载文案与页面级
+        // 错误提示+重试）。原生看门狗判空白时要把遮罩文案剔掉，否则
+        // 遮罩会把真白屏「垫」成有内容；页面已自报错误
+        // （window.__studyBootError）时不叠加原生错误层，免得双层提示。
+        let script = """
+        (function() {
+          var b = document.body;
+          if (!b) return true;
+          if (window.__studyBootError) return false;
+          var text = (b.innerText || '');
+          ['boot', 'app-boot'].forEach(function(id) {
+            var el = document.getElementById(id);
+            if (el) text = text.replace(el.innerText || '', '');
+          });
+          text = text.trim();
+          var canvases = document.querySelectorAll('canvas').length;
+          var root = document.getElementById('root');
+          var rootKids = root ? root.childElementCount : 0;
+          return (text.length === 0 && canvases === 0 && rootKids === 0);
+        })()
+        """
+        webView.evaluateJavaScript(script) { [weak self] result, _ in
+            guard let self, isFinal else { return }
+            if let blank = result as? Bool, blank {
+                self.host?.noteLoading(self.page, false)
+                if self.host?.error(for: self.page) == nil {
+                    self.host?.noteError(self.page, "页面打开了但没有内容（可能是页面脚本异常）。可以重新加载，或用 Safari 打开试试。")
                 }
             }
         }
@@ -358,7 +439,7 @@ final class LocalWeb3DSchemeHandler: NSObject, WKURLSchemeHandler {
     /// **平铺**拷进 .app 根目录、不保留子目录（肖像也是这样，见
     /// PortraitLoader 的多路查找）。所以查找顺序是：Web3D 子目录
     /// （若将来构建保留结构）→ 包根按文件名（实际布局）。Web3D 内
-    /// 44 个文件经核对无重名，平铺查找不会串文件。
+    /// 全部文件经核对无重名，平铺查找不会串文件。
     private static let rootURL: URL? =
         Bundle.main.resourceURL?.appendingPathComponent("Web3D", isDirectory: true)
 

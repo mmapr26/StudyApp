@@ -119,6 +119,9 @@ struct TiyuView: View {
         .sheet(isPresented: $showDirEditor) {
             TiyuDirectoryEditorView()
         }
+        // v2.9.0 保活预热：体育 tab 一出现就预创建图谱/肌肉的保活
+        // WebView 开始后台加载，用户点开时模型多半已建好。
+        .onAppear { Web3DHost.shared.preheat() }
     }
 
     // v2.8.4：同教基侧栏——去掉 NavigationStack + searchable 的顶部占位空白，

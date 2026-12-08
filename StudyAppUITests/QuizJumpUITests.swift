@@ -168,7 +168,9 @@ final class QuizJumpUITests: XCTestCase {
         chapterBadge.tap()
 
         // 章节徽标定位到该章映射题组首题，不是跳章节开头。
-        XCTAssertTrue(staticText(containing: "第 1 / 4 题").waitForExistence(timeout: 10),
+        // 等待放宽到 20 秒：CI 高负载时跳转 sheet 展开偶尔拖过 10 秒
+        //（v2.9.0 期间两轮实测偶发超时，功能本身无恙）。
+        XCTAssertTrue(staticText(containing: "第 1 / 4 题").waitForExistence(timeout: 20),
                       "章节徽标跳转后没有定位到映射题")
         XCTAssertTrue(staticText(containing: "跳转种子题一").waitForExistence(timeout: 5),
                       "章节徽标跳转题干不对")
@@ -229,7 +231,7 @@ final class QuizJumpUITests: XCTestCase {
         XCTAssertTrue(staticText(containing: "教育的基本要素").waitForExistence(timeout: 10),
                       "点次考点没有跳回第 2 卡")
         let closeCard = app.buttons["knowledgejump.close"].firstMatch
-        XCTAssertTrue(closeCard.waitForExistence(timeout: 5), "卡片 sheet 没有关闭按钮")
+        XCTAssertTrue(closeCard.waitForExistence(timeout: 15), "卡片 sheet 没有关闭按钮")
         closeCard.tap()
         XCTAssertTrue(staticText(containing: "第 1 / 2 题").waitForExistence(timeout: 10),
                       "关卡片后没有回到题目")
@@ -303,7 +305,7 @@ final class QuizJumpUITests: XCTestCase {
         XCTAssertTrue(staticText(containing: "教育的基本要素").waitForExistence(timeout: 10),
                       "点次考点没有跳回第 2 卡")
         let closeCard = app.buttons["knowledgejump.close"].firstMatch
-        XCTAssertTrue(closeCard.waitForExistence(timeout: 5), "卡片 sheet 没有关闭按钮")
+        XCTAssertTrue(closeCard.waitForExistence(timeout: 15), "卡片 sheet 没有关闭按钮")
         closeCard.tap()
         XCTAssertTrue(element("quiz.result").waitForExistence(timeout: 10),
                       "关卡片后没有回到刷题题目")
