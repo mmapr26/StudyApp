@@ -177,7 +177,19 @@ final class Web3DHost: ObservableObject {
         coordinators[page] = coordinator
         webViews[page] = webView
         loading[page] = true
+        // scheme 命中追踪接进取证通道：页面每请求一个本地资源就把
+        // 路径写进对应页的状态标记（原生侧记录、不依赖页面 JS——
+        // 页面主线程卡死时也能看到它到底请求到了哪一步）。
+        LocalWeb3DSchemeHandler.onServe = { [weak self] path, count in
+            let target: Web3DPage = path.hasPrefix("/muscle/") ? .muscle : .atlas
+            self?.noteStats(target, "serve #\(count) \(path)")
+        }
         webView.load(URLRequest(url: page.localURL))
+        // 原生金丝雀：创建 6 秒后无条件写一条状态（不依赖导航与页面
+        // JS），验证「host 状态→原生标记→测试读取」这条链本身通不通。
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+            self?.noteStats(page, "canary-native-alive")
+        }
         return webView
     }
 
@@ -507,6 +519,10 @@ final class LocalWeb3DSchemeHandler: NSObject, WKURLSchemeHandler {
     static private(set) var missingPaths: [String] = []
     private static let stateLock = NSLock()
 
+    /// 命中回调（Web3DHost 注入）：每成功发出一个资源报一次路径，
+    /// 供取证标记追踪页面加载到哪一步。
+    static var onServe: ((String, Int) -> Void)?
+
     private static let mimeTypes: [String: String] = [
         "html": "text/html; charset=utf-8",
         "js": "text/javascript; charset=utf-8",
@@ -542,6 +558,10 @@ final class LocalWeb3DSchemeHandler: NSObject, WKURLSchemeHandler {
         DispatchQueue.global(qos: .userInitiated).async {
             guard let fileURL = Self.fileURL(for: requestURL) else {
                 Self.noteMissing(requestURL.path)
+                let missPath = requestURL.path
+                DispatchQueue.main.async {
+                    Self.onServe?("MISS " + missPath, Self.servedCount)
+                }
                 let response = HTTPURLResponse(url: requestURL, statusCode: 404,
                                                httpVersion: "HTTP/1.1",
                                                headerFields: ["Content-Length": "0"])!
@@ -562,6 +582,11 @@ final class LocalWeb3DSchemeHandler: NSObject, WKURLSchemeHandler {
                                                httpVersion: "HTTP/1.1",
                                                headerFields: headers)!
                 Self.noteServed()
+                let servedNow = Self.servedCount
+                let servedPath = requestURL.path
+                DispatchQueue.main.async {
+                    Self.onServe?(servedPath, servedNow)
+                }
                 urlSchemeTask.didReceive(response)
                 urlSchemeTask.didReceive(data)
                 urlSchemeTask.didFinish()
