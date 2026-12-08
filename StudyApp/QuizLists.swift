@@ -156,6 +156,7 @@ struct QuizFavoritesView: View {
                                 } label: {
                                     favoriteRow(question)
                                 }
+                                .accessibilityIdentifier("quiz.favorites.row.\(question.id)")
                                 // 行内星标取消收藏：独立按钮，不触发导航。
                                 Button {
                                     store.toggleFavorite(question.id)
@@ -170,7 +171,6 @@ struct QuizFavoritesView: View {
                                 .accessibilityIdentifier("quiz.favorites.remove.\(question.id)")
                                 .accessibilityLabel("取消收藏")
                             }
-                            .accessibilityIdentifier("quiz.favorites.row.\(question.id)")
                         }
                     }
                 }
