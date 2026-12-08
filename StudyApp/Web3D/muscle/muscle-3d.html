@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>人体肌肉骨骼三维交互图 · 体育教师编复习专区</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--amber:#facc15;--red:#c0392b}
+html,body{margin:0;padding:0;height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;background:#141416;color:#e8eaed;font-size:16px;line-height:1.6;overflow:hidden}
+body.light{background:#eef1f6;color:#1f2937}
+.viewer{position:relative;width:100%;height:100vh;height:100dvh;overflow:hidden;background:radial-gradient(120% 90% at 50% 38%,#2b2c31 0%,#1b1c1f 55%,#101112 100%);touch-action:none}
+body.light .viewer{background:radial-gradient(120% 90% at 50% 38%,#ffffff 0%,#e8ecf2 60%,#dfe4ec 100%)}
+.viewer canvas{display:block;position:relative;z-index:1}
+.topbar{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:8px;padding:10px 12px;pointer-events:none;z-index:5}
+.topbar>*{pointer-events:auto}
+.title{font-size:16px;font-weight:800;color:#f3f4f6;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+body.light .title{color:#1f2937;text-shadow:none}
+.pill{display:inline-block;vertical-align:middle;font-size:11px;background:#166534;color:#fff;border-radius:99px;padding:2px 8px;margin-left:6px;font-weight:700}
+.views{display:flex;gap:6px;margin-left:auto}
+.vbtn{padding:6px 11px;font-size:13px;font-weight:700;border-radius:99px;border:1px solid rgba(255,255,255,.22);background:rgba(20,20,24,.66);color:#e8eaed;cursor:pointer;backdrop-filter:blur(6px)}
+body.light .vbtn{background:rgba(255,255,255,.8);color:#1f2937;border-color:#d1d5db}
+.vbtn.on{background:var(--amber);color:#111827;border-color:var(--amber)}
+#btnList{padding:6px 12px;font-size:13px;font-weight:700;border-radius:99px;border:1px solid rgba(255,255,255,.22);background:rgba(20,20,24,.66);color:#e8eaed;cursor:pointer;backdrop-filter:blur(6px)}
+body.light #btnList{background:rgba(255,255,255,.8);color:#1f2937;border-color:#d1d5db}
+.hint{position:absolute;top:56px;left:50%;transform:translateX(-50%);font-size:12px;color:#d1d5db;background:rgba(20,20,24,.6);padding:4px 12px;border-radius:99px;pointer-events:none;white-space:nowrap;z-index:4}
+body.light .hint{color:#4b5563;background:rgba(255,255,255,.75)}
+/* 左侧竖栏 */
+.rail{position:absolute;left:10px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;z-index:5}
+.rbtn{width:58px;padding:7px 0 6px;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(22,22,26,.72);color:#e8eaed;cursor:pointer;text-align:center;backdrop-filter:blur(6px);font-size:12px;line-height:1.3}
+body.light .rbtn{background:rgba(255,255,255,.85);color:#1f2937;border-color:#d1d5db}
+.rbtn .ic{font-size:19px;display:block;line-height:1.2}
+.rbtn .sub{display:block;font-size:10px;color:#fbbf24;font-weight:700}
+.rbtn:disabled{opacity:.38;cursor:default}
+.rbtn:active{transform:scale(.96)}
+/* 右侧图层圆钮 */
+.chips{position:absolute;right:10px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px;z-index:5;align-items:flex-end}
+.chip{width:56px;height:56px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(22,22,26,.72);color:#e8eaed;font-size:14px;font-weight:700;cursor:pointer;backdrop-filter:blur(6px)}
+body.light .chip{background:rgba(255,255,255,.85);color:#1f2937;border-color:#d1d5db}
+.chip.on{background:var(--amber);color:#111827;border-color:var(--amber)}
+.chip:active{transform:scale(.94)}
+.chip.exam{width:auto;height:56px;padding:0 14px;border-radius:28px;font-size:13px;white-space:nowrap}
+/* 放大沉浸：相机拉近时淡出周围 UI，只留模型与详情（详情条/详情页不隐藏） */
+.topbar,.hint,.rail,.chips{transition:opacity .25s ease}
+.viewer.chrome-hidden .topbar,.viewer.chrome-hidden .hint,.viewer.chrome-hidden .rail,.viewer.chrome-hidden .chips{opacity:0;pointer-events:none}
+.viewer.chrome-hidden .topbar *,.viewer.chrome-hidden .rail *,.viewer.chrome-hidden .chips *{pointer-events:none}
+/* 底部详情条 */
+.detailbar{position:absolute;left:10px;right:10px;bottom:10px;z-index:6;background:rgba(18,18,21,.88);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:10px 12px;backdrop-filter:blur(8px);color:#f3f4f6}
+body.light .detailbar{background:rgba(255,255,255,.92);border-color:#d1d5db;color:#1f2937}
+.db-name{display:flex;align-items:baseline;gap:8px;cursor:pointer;min-height:26px}
+.db-name .cn{font-size:19px;font-weight:800}
+.db-name .en{font-size:13px;color:#9ca3af}
+.db-name .open{margin-left:auto;font-size:13px;color:#fbbf24;font-weight:700;white-space:nowrap}
+body.light .db-name .en{color:#6b7280}
+.db-empty{font-size:14px;color:#9ca3af}
+.db-actions{display:flex;gap:6px;margin-top:8px;overflow-x:auto;padding-bottom:2px}
+.abtn{flex:0 0 auto;padding:7px 13px;font-size:13px;font-weight:700;border-radius:99px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#e8eaed;cursor:pointer}
+body.light .abtn{border-color:#9ca3af;color:#1f2937}
+.abtn:disabled{opacity:.35;cursor:default}
+.abtn.warn{border-color:#f59e0b;color:#fbbf24}
+body.light .abtn.warn{color:#b45309}
+/* 详情展开面板 */
+.sheet{position:absolute;left:10px;right:10px;bottom:86px;z-index:7;max-height:46%;overflow:auto;display:none;background:rgba(24,24,28,.97);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:14px 16px;color:#f3f4f6;backdrop-filter:blur(8px)}
+body.light .sheet{background:rgba(255,255,255,.97);border-color:#d1d5db;color:#1f2937}
+.sheet.open{display:block}
+.sheet h3{font-size:19px;margin:0 0 2px}
+.sheet .en2{font-size:13px;color:#9ca3af;margin-bottom:8px}
+.badge{display:inline-block;font-size:12px;font-weight:800;border-radius:99px;padding:2px 10px;margin-bottom:6px}
+.badge.muscle{background:#7f1d1d;color:#fecaca}
+.badge.bone{background:#1e3a8a;color:#bfdbfe}
+.badge.group{background:#78350f;color:#fde68a}
+.badge.extra{background:#374151;color:#e5e7eb}
+.kv{margin:9px 0;font-size:15px}
+.kv b{display:block;font-size:12px;color:#9ca3af;font-weight:700}
+.gnote{margin:9px 0;padding:8px 10px;border-radius:10px;background:rgba(250,204,21,.12);border:1px solid rgba(250,204,21,.35);font-size:13px;color:#fde68a}
+body.light .gnote{background:#fefce8;border-color:#fde68a;color:#713f12}
+.warn{color:#f59e0b;font-weight:700}
+.chips2{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.tag2{font-size:12px;background:#374151;border-radius:99px;padding:2px 9px;color:#e5e7eb}
+body.light .tag2{background:#e5e7eb;color:#374151}
+.sheet .close{margin-top:10px;width:100%;padding:9px;border-radius:99px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#e8eaed;font-size:14px;font-weight:700;cursor:pointer}
+body.light .sheet .close{border-color:#9ca3af;color:#1f2937}
+/* 列表抽屉 */
+.drawer{position:absolute;top:0;right:0;bottom:0;width:min(330px,88%);z-index:8;background:rgba(20,20,24,.97);border-left:1px solid rgba(255,255,255,.12);transform:translateX(105%);transition:transform .22s ease;display:flex;flex-direction:column}
+body.light .drawer{background:rgba(255,255,255,.97);border-left-color:#d1d5db}
+.drawer.open{transform:translateX(0)}
+.drawer header{display:flex;align-items:center;padding:14px 16px 8px}
+.drawer h2{font-size:17px;margin:0}
+.drawer .x{margin-left:auto;border:1px solid rgba(255,255,255,.25);background:transparent;color:inherit;border-radius:99px;width:30px;height:30px;font-size:16px;cursor:pointer}
+#muscleSearch{margin:4px 16px 10px;padding:10px 14px;font-size:15px;border-radius:99px;border:1.5px solid #4b5563;background:rgba(255,255,255,.06);color:inherit;outline:none}
+body.light #muscleSearch{border-color:#d1d5db;background:#fff}
+#muscleSearch:focus{border-color:var(--amber)}
+.mlist{flex:1;overflow:auto;padding:0 12px 12px;display:flex;flex-direction:column;gap:6px}
+.mitem{text-align:left;padding:8px 12px;font-size:15px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:transparent;color:inherit;cursor:pointer}
+body.light .mitem{border-color:#d1d5db}
+.mitem small{color:#9ca3af;display:block;font-size:12px}
+.mitem.on{background:#78350f;border-color:var(--amber);font-weight:700}
+body.light .mitem.on{background:#fef3c7}
+.drawer .foot{padding:10px 16px 16px;font-size:12px;color:#9ca3af;border-top:1px solid rgba(255,255,255,.1)}
+/* 标签（z-index 低于所有面板，展开详情时整层隐藏） */
+.muscle-label{font-size:12px;font-weight:700;color:#7f1d1d;background:rgba(255,255,255,.9);border:1px solid #fca5a5;border-radius:99px;padding:1px 7px;white-space:nowrap;pointer-events:auto;cursor:pointer}
+.muscle-label.sel{background:var(--amber);color:#111827;border-color:var(--amber)}
+/* 说明弹窗 */
+.notepop{position:absolute;left:10px;right:10px;top:56px;z-index:9;display:none;background:rgba(24,24,28,.97);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:12px 14px;font-size:13px;color:#fde68a}
+body.light .notepop{background:#fffbeb;border-color:#fde68a;color:#713f12}
+.notepop.open{display:block}
+#error{display:none;position:absolute;top:56px;left:10px;right:10px;z-index:10;background:#7f1d1d;color:#fecaca;border-radius:12px;padding:12px 14px;font-size:14px}
+/* 加载遮罩 */
+#loader{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(16,17,18,.92);color:#e8eaed;text-align:center;padding:0 24px}
+#loader .bar{width:min(260px,70vw);height:8px;border-radius:99px;background:#374151;overflow:hidden}
+#loader .bar i{display:block;height:100%;width:0%;background:#facc15;border-radius:99px;transition:width .2s}
+#loader .txt{font-size:14px;color:#d1d5db}
+#loader button{padding:9px 20px;border-radius:99px;border:1px solid #f59e0b;background:transparent;color:#fbbf24;font-size:14px;font-weight:700;cursor:pointer}
+
+/* v8: reserved model stage, side-by-side detail, immersive fullscreen */
+.viewer{--stage-top:64px;--stage-left:72px;--stage-right:76px;--stage-bottom:96px;--detail-w:340px}
+#stage{position:absolute;top:var(--stage-top);left:var(--stage-left);right:var(--stage-right);bottom:var(--stage-bottom);overflow:hidden}
+#stage canvas{position:absolute;inset:0}
+#stage .label-layer{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2}
+.viewer.sheet-open{--stage-right:calc(var(--detail-w) + 88px)}
+.viewer.drawer-open{--stage-right:342px}
+.viewer.sheet-open.drawer-open{--stage-right:calc(var(--detail-w) + 88px)}
+.topbar{height:52px;padding:8px 12px;z-index:12}
+.hint{top:58px}
+.rail{left:10px;top:64px;bottom:96px;transform:none;overflow-y:auto;scrollbar-width:none;z-index:12}
+.rail::-webkit-scrollbar{display:none}
+.rbtn{flex:0 0 auto}
+.chips{right:10px;top:64px;bottom:96px;transform:none;justify-content:center;z-index:12}
+.chip.exam{width:56px;height:56px;padding:4px;border-radius:18px;font-size:11px;line-height:1.25;white-space:normal}
+.detailbar{left:72px;right:76px;bottom:10px;height:76px;overflow:hidden;z-index:12}
+.viewer.sheet-open .detailbar{right:calc(var(--detail-w) + 88px)}
+.viewer.drawer-open .detailbar{right:342px}
+.viewer.sheet-open.drawer-open .detailbar{right:calc(var(--detail-w) + 88px)}
+.db-actions{margin-top:6px}
+.abtn{padding:6px 11px}
+.sheet{left:auto;right:76px;top:64px;bottom:96px;width:var(--detail-w);max-height:none;z-index:13}
+.drawer{z-index:14}
+.notepop{left:72px;right:76px;top:64px;z-index:15}
+#error{left:72px;right:76px;top:64px}
+.model-fullscreen-button{display:inline-flex;align-items:center;gap:6px}
+.model-exit-fullscreen{display:none;position:absolute;top:74px;left:82px;z-index:30;align-items:center;gap:7px;min-height:42px;padding:0 14px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:rgba(20,20,24,.88);color:#f3f4f6;box-shadow:0 8px 28px rgba(0,0,0,.28);font:700 13px/1 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;cursor:pointer}
+body.light .model-exit-fullscreen{background:rgba(255,255,255,.94);color:#1f2937;border-color:#d1d5db}
+.viewer.model-immersive{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;z-index:2147483000}
+.viewer:fullscreen{width:100%!important;height:100%!important}
+.viewer.model-immersive .model-exit-fullscreen{display:flex}
+@media (max-width:1100px) and (min-width:901px){.viewer{--detail-w:300px}}
+@media (max-width:900px) and (orientation:portrait){
+  .viewer{--stage-top:60px;--stage-left:68px;--stage-right:70px;--stage-bottom:92px}
+  .viewer.sheet-open{--stage-right:70px;--stage-bottom:calc(42dvh + 102px)}
+  .viewer.drawer-open{--stage-right:70px}
+  .title{font-size:14px;white-space:nowrap}
+  .title .pill{display:none}
+  .views{overflow-x:auto;scrollbar-width:none}
+  .views::-webkit-scrollbar{display:none}
+  .vbtn,#btnList,.model-fullscreen-button{padding:6px 8px;font-size:12px;white-space:nowrap}
+  .rail{left:6px;top:60px;bottom:92px}
+  .chips{right:6px;top:60px;bottom:92px}
+  .chip,.chip.exam{width:52px;height:52px}
+  .sheet{left:10px;right:10px;top:auto;bottom:92px;width:auto;height:42dvh}
+  .detailbar{left:10px;right:10px;height:72px}
+  .viewer.sheet-open .detailbar,.viewer.drawer-open .detailbar{right:10px}
+  .notepop,#error{left:10px;right:10px;top:60px}
+  .model-exit-fullscreen{top:70px;left:76px}
+}
+@media (max-width:700px){.hint{display:none}.model-fullscreen-button span{display:none}}
+@media (max-width:520px){.title{display:none}.views{margin-left:0}}
+@media (max-height:600px) and (orientation:landscape){
+  .viewer{--stage-top:122px;--stage-left:10px;--stage-right:10px;--stage-bottom:82px;--detail-w:300px}
+  .viewer.sheet-open{--stage-right:322px}
+  .viewer.drawer-open{--stage-right:312px}
+  .topbar{height:48px}
+  .hint{display:none}
+  .rail{top:56px;left:10px;right:auto;bottom:auto;flex-direction:row;max-width:calc(100% - 330px);overflow-x:auto;overflow-y:hidden}
+  .rbtn{width:52px;padding:5px 0 4px}
+  .rbtn .ic{font-size:16px}
+  .chips{top:56px;right:10px;bottom:auto;flex-direction:row}
+  .chip{width:48px;height:48px}
+  .chip.exam{width:86px;height:48px;border-radius:24px;font-size:12px;white-space:nowrap}
+  .sheet{top:122px;right:10px;bottom:82px;width:300px}
+  .detailbar{left:10px;right:10px;bottom:8px;height:64px}
+  .viewer.sheet-open .detailbar,.viewer.drawer-open .detailbar{right:10px}
+  .drawer{width:300px}
+  .notepop,#error{left:10px;right:10px;top:122px}
+  .model-exit-fullscreen{top:130px;left:18px}
+}
+/* v9: iPad portrait embedded side-by-side; percent heights on phones */
+@media (max-width:900px) and (orientation:portrait) and (min-width:600px){
+  .viewer{--detail-w:260px;--stage-bottom:96px}
+  .viewer.sheet-open{--stage-right:348px;--stage-bottom:96px}
+  .viewer.drawer-open{--stage-right:342px}
+  .sheet{left:auto;right:70px;top:64px;bottom:96px;width:260px;height:auto}
+  .viewer.sheet-open .detailbar{right:348px}
+  .rail{bottom:96px}
+  .chips{bottom:96px}
+}
+@media (max-width:599px) and (orientation:portrait){
+  .viewer.sheet-open{--stage-bottom:calc(42% + 102px)}
+  .sheet{height:42%}
+}
+
+.model-fullscreen-fab{display:flex;position:absolute;top:64px;left:76px;z-index:30;align-items:center;gap:7px;min-height:42px;padding:0 14px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:rgba(20,20,24,.88);color:#f3f4f6;box-shadow:0 8px 28px rgba(0,0,0,.28);font:700 13px/1 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;cursor:pointer}
+body.light .model-fullscreen-fab{background:rgba(255,255,255,.94);color:#1f2937;border-color:#d1d5db}
+.viewer.model-immersive .model-fullscreen-fab{display:none}
+.model-exit-fullscreen{top:64px;left:76px}
+@media (max-height:600px) and (orientation:landscape){.model-fullscreen-fab{top:130px;left:18px}.model-exit-fullscreen{top:130px;left:18px}}
+
+
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"./three/three.module.js",
+  "three/addons/":"./three/addons/"
+}}
+</script>
+</head><body>
+<div class="viewer" id="viewer">
+  <div id="stage"></div>
+  <div id="loader"><div style="font-size:17px;font-weight:800">正在加载真实解剖模型…</div><div class="bar"><i id="loadBar"></i></div><div class="txt" id="loadTxt">准备加载（约 7.6 MB）</div></div>
+  <div id="error"></div>
+  <div class="topbar">
+    <div class="title">人体肌肉骨骼<span class="pill">真实解剖模型</span></div>
+    <div class="views">
+      <button class="vbtn on" data-view="front">前视</button>
+      <button class="vbtn" data-view="back">后视</button>
+      <button class="vbtn" data-view="left">左侧</button>
+      <button class="vbtn" data-view="right">右侧</button>
+      <button class="vbtn" data-view="full">全身</button>
+    </div>
+    <button id="btnList">☰ 列表</button>
+    <button class="vbtn model-fullscreen-button" id="btnFullscreen" type="button" aria-label="全屏" title="全屏"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span>全屏</span></button>
+  </div>
+  <div class="hint" id="hint">拖动旋转 · 双指缩放 · 点结构看详情 · 点空白处收起</div>
+  <div class="rail">
+    <button class="rbtn" id="btnReset"><span class="ic">⟲</span>复位</button>
+    <button class="rbtn" id="btnPick"><span class="ic">◎</span>点选<span class="sub" id="pickModeSub">全部</span></button>
+    <button class="rbtn" id="btnHide" disabled><span class="ic">👁‍🗨</span>隐藏</button>
+    <button class="rbtn" id="btnGhost" disabled><span class="ic">◐</span>透明</button>
+    <button class="rbtn" id="btnSolo" disabled><span class="ic">◎</span>单独显示</button>
+    <button class="rbtn" id="btnGhostOthers" disabled><span class="ic">◑</span>透明其他</button>
+    <button class="rbtn" id="btnShot"><span class="ic">📷</span>截图</button>
+    <button class="rbtn" id="btnBg"><span class="ic">◑</span>背景</button>
+    <button class="rbtn" id="btnNote"><span class="ic">ⓘ</span>说明</button>
+  </div>
+  <div class="chips">
+    <button class="chip on" id="chipBone">骨骼</button>
+    <button class="chip on" id="chipMuscle">肌肉</button>
+    <button class="chip" id="chipSkin">皮肤</button>
+    <button class="chip exam" id="chipLabel" title="显示考试常见肌肉标注">常见考试内容</button>
+  </div>
+  <div class="notepop" id="notePop">真实解剖模型：open-anatomy-3d（CC BY 4.0），源自 Z-Anatomy / BodyParts3D（CC BY-SA 2.1 JP），男性全身模型。模型按肌群分组（如上臂肌含肱二头肌与肱三头肌），点选时按组高亮；起止点与功能文字按标准解剖学教材编写，考试以教材文字为准。点一块结构可选中，同一位置连点可切换到深层的结构；左侧「点选」可在全部 / 肌肉 / 骨骼之间切换。完整版人体图谱（2,234 个部件、15 个系统）见 <a href="/atlas/" style="color:inherit;text-decoration:underline;font-weight:700">人体图谱</a>。</div>
+  <div class="sheet" id="sheet"></div>
+  <button class="model-fullscreen-fab" id="btnFullscreenFab" type="button" aria-label="全屏" title="全屏"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span>全屏</span></button>
+  <button class="model-exit-fullscreen" id="btnExitFullscreen" type="button" aria-label="退出全屏"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg><span>退出全屏</span></button>
+  <div class="detailbar" id="detailbar"><div class="db-empty">模型加载中…加载完成后，点一下人体上任意一块肌肉或骨骼，名字和详情会出现在这里</div></div>
+  <div class="drawer" id="drawer">
+    <header><h2>肌肉 / 骨骼列表</h2><button class="x" id="btnCloseDrawer">✕</button></header>
+    <input id="muscleSearch" type="search" placeholder="搜索，如：股四头肌">
+    <div class="mlist" id="mlist"></div>
+    <div class="foot">3D 模型：open-anatomy-3d（CC BY 4.0），源自 Z-Anatomy / BodyParts3D。起止点与功能按标准解剖学教材编写，考试以教材文字为准。</div>
+  </div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {CSS2DRenderer, CSS2DObject} from 'three/addons/renderers/CSS2DRenderer.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+
+const errBox = document.getElementById('error');
+function showError(msg){ errBox.style.display='block'; errBox.textContent = msg; }
+
+let DATA;
+try{
+  const res = await fetch('./muscle-data.json');
+  if(!res.ok) throw new Error('HTTP '+res.status);
+  DATA = await res.json();
+}catch(e){
+  showError('肌肉数据加载失败：请通过服务器（或 Firebase 部署后）打开本页，直接双击文件打开时浏览器会拦截 muscle-data.json 的读取。错误：'+e.message);
+  throw e;
+}
+
+// ---- 我们的 19 肌肉 + 16 骨骼 → GLB 网格键（open-anatomy-3d / BodyParts3D，左右成对） ----
+const MAP = {
+  pectoralis_major:{keys:['chest_muscles_l','chest_muscles_r'], sys:'muscle'},
+  deltoid:{keys:['deltoid_l','deltoid_r'], sys:'muscle'},
+  biceps_brachii:{keys:['upper_arm_muscles_l','upper_arm_muscles_r'], sys:'muscle', groupNote:'模型中上臂肌为一组，包含肱二头肌与肱三头肌。'},
+  triceps_brachii:{keys:['upper_arm_muscles_l','upper_arm_muscles_r'], sys:'muscle', groupNote:'模型中上臂肌为一组，包含肱二头肌与肱三头肌。'},
+  serratus_anterior:{keys:['shoulder_muscles_l','shoulder_muscles_r'], sys:'muscle', groupNote:'模型中肩带肌群包含前锯肌、肩袖等结构。'},
+  latissimus_dorsi:{keys:['back_muscles_l','back_muscles_r'], sys:'muscle', groupNote:'模型中背部肌群包含背阔肌、竖脊肌等。'},
+  trapezius:{keys:['trapezius_l','trapezius_r'], sys:'muscle'},
+  erector_spinae:{keys:['back_muscles_l','back_muscles_r'], sys:'muscle', groupNote:'模型中背部肌群包含背阔肌、竖脊肌等。'},
+  rectus_abdominis:{keys:['abdominal_muscles'], sys:'muscle', groupNote:'模型中腹壁肌为一组，包含腹直肌与腹外斜肌。'},
+  external_oblique:{keys:['abdominal_muscles'], sys:'muscle', groupNote:'模型中腹壁肌为一组，包含腹直肌与腹外斜肌。'},
+  quadriceps_femoris:{keys:['quadriceps_l','quadriceps_r'], sys:'muscle'},
+  biceps_femoris:{keys:['hamstrings_l','hamstrings_r'], sys:'muscle', groupNote:'模型中大腿后群包含股二头肌、半腱肌、半膜肌。'},
+  gluteus_maximus:{keys:['gluteal_l','gluteal_r'], sys:'muscle'},
+  sartorius:{keys:['quadriceps_l','quadriceps_r'], sys:'muscle', groupNote:'模型中大腿前群包含股四头肌与缝匠肌。'},
+  gastrocnemius:{keys:['calf_l','calf_r'], sys:'muscle', groupNote:'模型中小腿后群包含腓肠肌与比目鱼肌。'},
+  soleus:{keys:['calf_l','calf_r'], sys:'muscle', groupNote:'模型中小腿后群包含腓肠肌与比目鱼肌。'},
+  tibialis_anterior:{keys:['shin_muscles_l','shin_muscles_r'], sys:'muscle', groupNote:'模型中小腿前群包含胫骨前肌等。'},
+  brachioradialis:{keys:['forearm_muscles_l','forearm_muscles_r'], sys:'muscle', groupNote:'模型中前臂肌为一组，包含肱桡肌等。'},
+  triceps_surae:{keys:['calf_l','calf_r'], sys:'muscle', groupNote:'小腿三头肌不是一块独立的肌肉，而是腓肠肌与比目鱼肌的合称；点选本条会同时高亮两者。'},
+  skull:{keys:['skull'], sys:'bone'},
+  spine:{keys:['spine_cervical','spine_thoracic','spine_lumbar'], sys:'bone'},
+  sternum:{keys:['sternum'], sys:'bone'},
+  ribs:{keys:['ribs_l','ribs_r'], sys:'bone'},
+  clavicle:{keys:['clavicle_l','clavicle_r'], sys:'bone'},
+  scapula:{keys:['scapula_l','scapula_r'], sys:'bone'},
+  humerus:{keys:['humerus_l','humerus_r'], sys:'bone'},
+  ulna:{keys:['forearm_l','forearm_r'], sys:'bone', groupNote:'模型中前臂骨为一组，包含尺骨与桡骨。'},
+  radius:{keys:['forearm_l','forearm_r'], sys:'bone', groupNote:'模型中前臂骨为一组，包含尺骨与桡骨。'},
+  pelvis:{keys:['pelvis'], sys:'bone'},
+  femur:{keys:['femur_l','femur_r'], sys:'bone'},
+  patella:{keys:['patella_l','patella_r'], sys:'bone'},
+  tibia:{keys:['lower_leg_l','lower_leg_r'], sys:'bone', groupNote:'模型中小腿骨为一组，包含胫骨与腓骨。'},
+  fibula:{keys:['lower_leg_l','lower_leg_r'], sys:'bone', groupNote:'模型中小腿骨为一组，包含胫骨与腓骨。'},
+  hand_bones:{keys:['hand_l','hand_r'], sys:'bone'},
+  foot_bones:{keys:['foot_l','foot_r'], sys:'bone'}
+};
+// 模型里有、但本复习资料未单独收录的结构：点中也能看到名字
+const EXTRAS = {
+  neck_muscles:{name:'颈部肌群', en:'Neck Muscles', sys:'muscle', note:'颈部浅层与深层肌群的总称。'},
+  iliopsoas_l:{name:'髂腰肌', en:'Iliopsoas', sys:'muscle', note:'髋关节最强屈肌，由髂肌与腰大肌组成。'},
+  iliopsoas_r:{name:'髂腰肌', en:'Iliopsoas', sys:'muscle', note:'髋关节最强屈肌，由髂肌与腰大肌组成。'},
+  adductors_l:{name:'大腿内收肌群', en:'Adductors', sys:'muscle', note:'使大腿内收，骑马、夹腿动作的主动肌。'},
+  adductors_r:{name:'大腿内收肌群', en:'Adductors', sys:'muscle', note:'使大腿内收，骑马、夹腿动作的主动肌。'},
+  rotator_cuff_l:{name:'肩袖肌群', en:'Rotator Cuff', sys:'muscle', note:'冈上肌、冈下肌、小圆肌、肩胛下肌，稳定肩关节。'},
+  rotator_cuff_r:{name:'肩袖肌群', en:'Rotator Cuff', sys:'muscle', note:'冈上肌、冈下肌、小圆肌、肩胛下肌，稳定肩关节。'},
+  intercostals_l:{name:'肋间肌', en:'Intercostal Muscles', sys:'muscle', note:'参与呼吸运动，吸气时提肋。'},
+  intercostals_r:{name:'肋间肌', en:'Intercostal Muscles', sys:'muscle', note:'参与呼吸运动，吸气时提肋。'},
+  diaphragm:{name:'膈', en:'Diaphragm', sys:'muscle', note:'主要呼吸肌，收缩时膈顶下降、吸气。'},
+  hand_muscles_l:{name:'手肌', en:'Hand Muscles', sys:'muscle', note:'手掌大小鱼际肌与骨间肌，负责精细动作。'},
+  hand_muscles_r:{name:'手肌', en:'Hand Muscles', sys:'muscle', note:'手掌大小鱼际肌与骨间肌，负责精细动作。'},
+  foot_muscles_l:{name:'足肌', en:'Foot Muscles', sys:'muscle', note:'维持足弓、足趾运动。'},
+  foot_muscles_r:{name:'足肌', en:'Foot Muscles', sys:'muscle', note:'维持足弓、足趾运动。'},
+  pelvic_floor:{name:'盆底肌', en:'Pelvic Floor', sys:'muscle', note:'承托盆腔脏器。'},
+  mandible:{name:'下颌骨', en:'Mandible', sys:'bone', note:'面颅唯一能活动的骨。'},
+  teeth:{name:'牙齿', en:'Teeth', sys:'bone', note:''},
+  skin:{name:'皮肤', en:'Skin', sys:'skin', note:'体表覆盖层；关掉皮肤图层可查看肌肉与骨骼。'}
+};
+const KEY_TO_ID = {};
+for(const [id, m] of Object.entries(MAP)) for(const k of m.keys) KEY_TO_ID[k] = KEY_TO_ID[k] || id;
+for(const k of Object.keys(EXTRAS)) KEY_TO_ID[k] = KEY_TO_ID[k] || ('x:'+k);
+
+const GLB_URL = './anatomy-male.glb'; // v2.9.0 本地打包：原 jsDelivr CDN 地址改包内相对路径（线上版未改）
+const SYS_COLOR = {muscle:0xb5463d, bone:0xefe6d2, skin:0xe9b596, organs:0xc9847a, vessels:0xc0392b, nerves:0xf2c14e};
+const SYSTEMS = ['skin','skeleton','muscles','organs','vessels','nerves'];
+const SYS_OF_KEY = {muscle:'muscles', bone:'skeleton', skin:'skin'};
+
+// ---- scene (dark studio like 3DBody) ----
+const viewer = document.getElementById('viewer');
+const stage = document.getElementById('stage');
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+const HOME = {pos:[0.6,1.0,2.35], target:[0,0.86,0]};
+camera.position.set(...HOME.pos);
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+stage.appendChild(renderer.domElement);
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.domElement.className='label-layer';
+labelRenderer.domElement.style.position='absolute';
+labelRenderer.domElement.style.top='0';
+labelRenderer.domElement.style.left='0';
+labelRenderer.domElement.style.pointerEvents='none';
+labelRenderer.domElement.style.zIndex='2'; // 压在详情面板、抽屉等所有覆盖层之下
+stage.appendChild(labelRenderer.domElement);
+let BASE_DIST = 2.43, lastFitDist = null, controlsReady = false;
+function fitDistance(){
+  const aspect = stage.clientWidth / Math.max(1, stage.clientHeight);
+  return Math.max(2.36, 1.30 / Math.max(.2, aspect));
+}
+function resize(){
+  const w = stage.clientWidth, h = stage.clientHeight;
+  if(!w || !h) return;
+  camera.aspect = w/h; camera.updateProjectionMatrix();
+  renderer.setSize(w,h); labelRenderer.setSize(w,h);
+  const fit = fitDistance();
+  BASE_DIST = fit;
+  if(controlsReady){
+    const target = controls.target;
+    const offset = camera.position.clone().sub(target);
+    const dist = offset.length();
+    const atHome = target.distanceTo(new THREE.Vector3(...HOME.target)) < .05;
+    if(atHome && (!lastFitDist || (dist > lastFitDist*.85 && dist < lastFitDist*1.18))){
+      camera.position.copy(target).add(offset.normalize().multiplyScalar(fit));
+      controls.update();
+    }
+  }
+  lastFitDist = fit;
+}
+new ResizeObserver(resize).observe(stage);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x3a3f4a, 0.75));
+const key = new THREE.DirectionalLight(0xfff2e0, 2.0); key.position.set(2,4,3); scene.add(key);
+const rim = new THREE.DirectionalLight(0x9db4ff, 1.6); rim.position.set(-2,3,-4); scene.add(rim);
+const fill = new THREE.DirectionalLight(0xffffff, 0.5); fill.position.set(-3,1,2); scene.add(fill);
+
+// soft ground shadow
+(function(){
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(128,128,10,128,128,128);
+  grad.addColorStop(0,'rgba(0,0,0,0.55)'); grad.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle = grad; g.fillRect(0,0,256,256);
+  const tex = new THREE.CanvasTexture(c);
+  const m = new THREE.Mesh(new THREE.CircleGeometry(0.55, 40),
+    new THREE.MeshBasicMaterial({map:tex, transparent:true, depthWrite:false}));
+  m.rotation.x = -Math.PI/2; m.position.y = 0.002; scene.add(m);
+})();
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(...HOME.target);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.minDistance = 0.6; controls.maxDistance = 6;
+controlsReady = true; resize(); // 按当前模型舞台尺寸取景，BASE_DIST 随舞台更新
+
+const labelGroup = new THREE.Group(); labelGroup.name='labels'; labelGroup.visible = false; // 标签默认隐藏，点“常见考试内容”才显示考试肌肉标注
+scene.add(labelGroup);
+
+// ---- state ----
+const detailbar = document.getElementById('detailbar');
+const sheet = document.getElementById('sheet');
+const mlist = document.getElementById('mlist');
+const byId = {};
+for(const m of DATA.muscles) byId[m.id] = {kind: m.shape==='group' ? 'group' : 'muscle', data:m};
+for(const b of DATA.bones) byId[b.id] = {kind:'bone', data:b};
+let selectedId = null;
+let pickMode = 'all'; // all | muscle | bone
+let chromeHidden = false; // 放大沉浸
+let currentView = 'front';
+let focusKey = '', focusDelay = 0, focusOffX = 0, focusOffY = 0; // 详情不挡模型（投影偏移）
+let modelLoaded = false;
+let modelCenter = new THREE.Vector3(0, 0.86, 0);
+const meshesById = {};
+const meshByKey = {};
+const systemGroups = {};
+const labelEls = {};
+let allMeshes = [];
+
+function esc(s){ return String(s??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+// ---- labels: 展开详情时整层隐藏（修遮挡 bug） ----
+function syncLabelLayer(){
+  const show = labelGroup.visible && !sheet.classList.contains('open');
+  labelRenderer.domElement.style.display = show ? '' : 'none';
+}
+function setDrawerOpen(open){
+  document.getElementById('drawer').classList.toggle('open', open);
+  viewer.classList.toggle('drawer-open', open);
+}
+function setSheetOpen(open){
+  sheet.classList.toggle('open', open);
+  viewer.classList.toggle('sheet-open', open);
+  if(open) setDrawerOpen(false);
+  syncLabelLayer();
+}
+// 考试常见标注开关：buildLabels 只给带 labelAt 的考试肌肉贴标签，这里只开关这一层
+function setExamLabels(show){
+  labelGroup.visible = show;
+  chipLabel.classList.toggle('on', show);
+  syncLabelLayer();
+}
+
+// ---- load GLB ----
+const loaderEl = document.getElementById('loader');
+const loadBar = document.getElementById('loadBar');
+const loadTxt = document.getElementById('loadTxt');
+const gltfLoader = new GLTFLoader();
+gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+gltfLoader.load(GLB_URL, (gltf)=>{
+  const root = gltf.scene;
+  scene.add(root);
+  // 按祖先分组节点判定系统，并给每个网格换独立材质（GLB 本身不带材质）
+  const stack = [{node: root, sys: null}];
+  while(stack.length){
+    const {node, sys} = stack.pop();
+    let cur = sys;
+    if(SYSTEMS.includes(node.name)) { cur = node.name; systemGroups[node.name] = node; }
+    if(node.isMesh){
+      const sysKey = cur === 'skeleton' ? 'bone' : cur === 'muscles' ? 'muscle' : (cur || 'organs');
+      const mat = new THREE.MeshStandardMaterial({color: SYS_COLOR[sysKey] ?? 0xcccccc, roughness:0.5, metalness:0.05});
+      node.material = mat;
+      node.userData.glbKey = node.name;
+      node.userData.sys = sysKey;
+      node.userData.baseColor = mat.color.getHex();
+      meshByKey[node.name] = node;
+      allMeshes.push(node);
+    }
+    for(const ch of (node.children||[])) stack.push({node: ch, sys: cur});
+  }
+  // 图层：默认只显示骨骼 + 肌肉
+  if(systemGroups.skin) systemGroups.skin.visible = false;
+  if(systemGroups.organs) systemGroups.organs.visible = false;
+  if(systemGroups.vessels) systemGroups.vessels.visible = false;
+  if(systemGroups.nerves) systemGroups.nerves.visible = false;
+  if(systemGroups.skeleton) systemGroups.skeleton.visible = true;
+  if(systemGroups.muscles) systemGroups.muscles.visible = true;
+  // 模型中心（用于标签朝向判断）
+  const bbox = new THREE.Box3();
+  for(const m of allMeshes) bbox.expandByObject(m);
+  if(!bbox.isEmpty()) modelCenter = bbox.getCenter(new THREE.Vector3());
+  // 我们的条目 → GLB 网格
+  for(const [id, m] of Object.entries(MAP)){
+    meshesById[id] = m.keys.map(k=>meshByKey[k]).filter(Boolean);
+  }
+  buildLabels();
+  syncLabelLayer(); // 标签默认隐藏，确保刚加载完标签层也不显示
+  modelLoaded = true;
+  loaderEl.style.display = 'none';
+  detailbar.innerHTML = '<div class="db-empty">点一下人体上任意一块肌肉或骨骼，名字和详情会出现在这里</div>';
+}, (xhr)=>{
+  if(xhr.total){
+    const p = Math.round(xhr.loaded / xhr.total * 100);
+    loadBar.style.width = p + '%';
+    loadTxt.textContent = `正在下载模型… ${p}%（${(xhr.loaded/1048576).toFixed(1)} / ${(xhr.total/1048576).toFixed(1)} MB）`;
+  }
+}, (err)=>{
+  loadBar.style.width = '0%';
+  loadTxt.innerHTML = '模型加载失败：网络可能打不开 jsDelivr。请检查网络后重试。';
+  const btn = document.createElement('button');
+  btn.textContent = '重新加载';
+  btn.addEventListener('click', ()=>location.reload());
+  loaderEl.appendChild(btn);
+  showError('3D 模型加载失败：' + (err && err.message ? err.message : '网络错误'));
+});
+
+// ---- labels from mesh bounding boxes ----
+function buildLabels(){
+  const tmp = new THREE.Box3();
+  for(const m of DATA.muscles){
+    if(!m.labelAt) continue; // 小腿三头肌是合称，不单独贴标签
+    const meshes = meshesById[m.id] || [];
+    if(!meshes.length) continue;
+    tmp.makeEmpty();
+    const anchorMeshes = meshes.filter(x=>x.name.endsWith('_l'));
+    for(const x of (anchorMeshes.length ? anchorMeshes : meshes)) tmp.expandByObject(x);
+    if(tmp.isEmpty()) continue;
+    const c = tmp.getCenter(new THREE.Vector3());
+    const div = document.createElement('div');
+    div.className = 'muscle-label'; div.textContent = m.name;
+    const obj = new CSS2DObject(div);
+    obj.position.copy(c);
+    obj.userData = {muscleId:m.id, anchor:c.clone()};
+    labelGroup.add(obj); labelEls[m.id] = div;
+    div.addEventListener('click', ()=>selectItem(m.id));
+  }
+}
+
+// ---- selection / detail ----
+function renderBar(id){
+  if(!id){
+    detailbar.innerHTML = '<div class="db-empty">点一下人体上任意一块肌肉或骨骼，名字和详情会出现在这里</div>';
+    return;
+  }
+  const item = byId[id];
+  if(item){
+    const d = item.data;
+    detailbar.innerHTML = `<div class="db-name" id="dbName"><span class="cn">${esc(d.name)}</span><span class="en">${esc(d.en||'')}</span><span class="open">详情 ⌃</span></div>
+    <div class="db-actions">
+      <button class="abtn" data-act="hide">隐藏</button>
+      <button class="abtn" data-act="ghost">透明</button>
+      <button class="abtn" data-act="solo">单独显示</button>
+      <button class="abtn" data-act="ghostOthers">透明其他</button>
+      <button class="abtn warn" data-act="restore">恢复全部</button>
+    </div>`;
+    document.getElementById('dbName').addEventListener('click', ()=>{ renderSheet(id); setSheetOpen(true); });
+  }else if(id.startsWith('x:')){
+    const ex = EXTRAS[id.slice(2)];
+    if(!ex) return;
+    detailbar.innerHTML = `<div class="db-name" id="dbName"><span class="cn">${esc(ex.name)}</span><span class="en">${esc(ex.en||'')}</span><span class="open">详情 ⌃</span></div>
+    <div class="db-actions">
+      <button class="abtn" data-act="hide">隐藏</button>
+      <button class="abtn" data-act="ghost">透明</button>
+      <button class="abtn" data-act="solo">单独显示</button>
+      <button class="abtn" data-act="ghostOthers">透明其他</button>
+      <button class="abtn warn" data-act="restore">恢复全部</button>
+    </div>`;
+    document.getElementById('dbName').addEventListener('click', ()=>{ renderSheet(id); setSheetOpen(true); });
+  }
+  detailbar.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click', ()=>doAction(b.dataset.act)));
+}
+function renderSheet(id){
+  const item = byId[id];
+  let html = '';
+  if(item){
+    const d = item.data;
+    const badge = item.kind==='bone' ? '<span class="badge bone">骨骼</span>'
+      : item.kind==='group' ? '<span class="badge group">肌群</span>' : '<span class="badge muscle">肌肉</span>';
+    html = `${badge}<h3>${esc(d.name)}</h3><div class="en2">${esc(d.en||'')}</div>`;
+    if(MAP[id] && MAP[id].groupNote) html += `<div class="gnote">模型说明：${esc(MAP[id].groupNote)}</div>`;
+    if(item.kind === 'bone'){
+      html += `<div class="kv"><b>说明</b>${esc(d.note||'')}</div>`;
+    }else{
+      html += `<div class="kv"><b>起点</b>${esc(d.origin)}</div>
+      <div class="kv"><b>止点</b>${esc(d.insertion)}</div>
+      <div class="kv"><b>主要功能</b>${esc(d.function)}</div>
+      <div class="kv"><b>相关动作 / 运动示例</b>${esc(d.examples||'')}</div>`;
+      if(d.notes) html += `<div class="kv"><b>说明</b>${d.notes.includes('待核对') ? '<span class="warn">待核对：</span>' : ''}${esc(d.notes.replace(/^待核对：/,''))}</div>`;
+    }
+    if(d.related && d.related.length){
+      html += `<div class="kv"><b>对应资料题号</b><div class="chips2">${d.related.map(r=>`<span class="tag2">${esc(r)}</span>`).join('')}</div></div>`;
+    }
+  }else if(id.startsWith('x:')){
+    const ex = EXTRAS[id.slice(2)];
+    if(!ex) return;
+    html = `<span class="badge extra">模型结构</span><h3>${esc(ex.name)}</h3><div class="en2">${esc(ex.en||'')}</div>
+    <div class="kv"><b>说明</b>${esc(ex.note||'')}</div>
+    <div class="kv"><b>对应资料</b>本复习资料未单独收录该结构，可对照《运动解剖学》相关章节。</div>`;
+  }
+  html += `<button class="close" id="sheetClose">收起</button>`;
+  sheet.innerHTML = html;
+  document.getElementById('sheetClose').addEventListener('click', ()=>setSheetOpen(false));
+}
+function uniqueMeshes(list){ return [...new Set(list)]; }
+function selectedMeshes(){
+  if(!selectedId) return [];
+  if(selectedId.startsWith('x:')) return [meshByKey[selectedId.slice(2)]].filter(Boolean);
+  return meshesById[selectedId] || [];
+}
+function paintSelection(){
+  // 先全部复位，再只给选中项上色（小腿三头肌与腓肠肌/比目鱼肌共用网格，顺序遍历会互相覆盖）
+  for(const mesh of allMeshes){
+    mesh.material.color.setHex(mesh.userData.baseColor);
+    mesh.material.emissive.setHex(0x000000); mesh.material.emissiveIntensity = 0;
+  }
+  for(const mesh of selectedMeshes()){
+    mesh.material.color.setHex(0xf59e0b);
+    mesh.material.emissive.setHex(0x92400e); mesh.material.emissiveIntensity = 0.5;
+  }
+  for(const [id, el] of Object.entries(labelEls)) el.classList.toggle('sel', id === selectedId);
+  document.querySelectorAll('.mitem').forEach(el=>el.classList.toggle('on', el.dataset.id === selectedId));
+  const hasSel = !!selectedId;
+  ['btnHide','btnGhost','btnSolo','btnGhostOthers'].forEach(bid=>{ document.getElementById(bid).disabled = !hasSel; });
+}
+function selectItem(id){
+  selectedId = id;
+  renderBar(id);
+  paintSelection();
+  setSheetOpen(false);
+  detailbar.animate([{transform:'translateY(4px)'},{transform:'translateY(0)'}],{duration:180, easing:'ease-out'});
+  const el = document.querySelector(`.mitem[data-id="${id}"]`);
+  if(el && mlist) mlist.scrollTop = el.offsetTop - mlist.clientHeight/2 + el.clientHeight/2;
+  if(window.innerWidth < 820) setDrawerOpen(false);
+}
+function clearSelection(){
+  // 取消选中：详情条回提示文字、选中高亮清除、视图偏移清除（回到初始取景）
+  if(!selectedId) return;
+  selectedId = null;
+  renderBar(null);
+  paintSelection();
+  setSheetOpen(false);
+}
+// ---- actions ----
+function setOpacity(meshes, op){
+  for(const mesh of meshes){
+    mesh.material.transparent = op < 1;
+    mesh.material.opacity = op;
+    mesh.material.needsUpdate = true;
+  }
+}
+function doAction(act){
+  if(!selectedId) return;
+  const sel = uniqueMeshes(selectedMeshes());
+  const all = uniqueMeshes(allMeshes);
+  const others = all.filter(m => !sel.includes(m));
+  if(act === 'hide'){ sel.forEach(m=>{ m.visible = false; }); }
+  if(act === 'ghost'){ setOpacity(sel, 0.35); }
+  if(act === 'solo'){ others.forEach(m=>{ m.visible = false; }); sel.forEach(m=>{ m.visible = true; }); }
+  if(act === 'ghostOthers'){ setOpacity(others, 0.18); }
+  if(act === 'restore'){ restoreAll(); }
+}
+function restoreAll(){
+  for(const mesh of allMeshes){ mesh.visible = true; }
+  setOpacity(uniqueMeshes(allMeshes), 1);
+  applyLayerVisibility();
+  paintSelection();
+}
+// ---- list drawer ----
+function buildList(filter=''){
+  const q = filter.trim();
+  mlist.innerHTML = '';
+  const items = [...DATA.muscles.map(m=>({id:m.id, name:m.name, en:m.en, sub: m.shape==='group' ? '肌群 · 腓肠肌+比目鱼肌' : '肌肉'})), ...DATA.bones.map(b=>({id:b.id, name:b.name, en:b.en, sub:'骨骼'}))];
+  for(const it of items){
+    if(q && !(it.name.includes(q) || (it.en||'').toLowerCase().includes(q.toLowerCase()))) continue;
+    const btn = document.createElement('button');
+    btn.className = 'mitem'; btn.dataset.id = it.id;
+    btn.innerHTML = `${esc(it.name)} <small>${esc(it.en||'')} · ${esc(it.sub)}</small>`;
+    btn.addEventListener('click', ()=>selectItem(it.id));
+    mlist.appendChild(btn);
+  }
+  if(!mlist.children.length) mlist.innerHTML = '<p style="color:#9ca3af">没有匹配的肌肉或骨骼。</p>';
+  paintSelection();
+}
+document.getElementById('muscleSearch').addEventListener('input', e=>buildList(e.target.value));
+buildList();
+document.getElementById('btnList').addEventListener('click', ()=>setDrawerOpen(true));
+document.getElementById('btnCloseDrawer').addEventListener('click', ()=>setDrawerOpen(false));
+document.getElementById('btnNote').addEventListener('click', ()=>document.getElementById('notePop').classList.toggle('open'));
+
+// ---- picking: tap 循环切换重叠结构 + 点选模式（修“点骨骼出肌肉”） ----
+const ray = new THREE.Raycaster();
+const ptr = new THREE.Vector2();
+let downPos = null;
+renderer.domElement.addEventListener('pointerdown', e=>{ downPos = [e.clientX, e.clientY]; if(sheet.classList.contains('open')) setSheetOpen(false); });
+renderer.domElement.addEventListener('pointerup', e=>{
+  if(!downPos) return;
+  const moved = Math.hypot(e.clientX-downPos[0], e.clientY-downPos[1]);
+  downPos = null;
+  if(moved > 8) return; // 拖动旋转，不是点击
+  pickAt(e.clientX, e.clientY);
+});
+function pickCandidates(cx, cy){
+  const rect = renderer.domElement.getBoundingClientRect();
+  ptr.x = ((cx-rect.left)/rect.width)*2 - 1;
+  ptr.y = -((cy-rect.top)/rect.height)*2 + 1;
+  ray.setFromCamera(ptr, camera);
+  const hits = ray.intersectObjects(allMeshes.filter(m=>m.visible), false);
+  const ids = [];
+  for(const h of hits){
+    const mesh = h.object;
+    // 跳过被图层关掉的系统（visible  false 的父级组已在 filter 中排除，但组隐藏时子 mesh.visible 仍为 true，需再查祖先）
+    let p = mesh.parent, hidden = false;
+    while(p){ if(p.visible === false){ hidden = true; break; } p = p.parent; }
+    if(hidden) continue;
+    const id = KEY_TO_ID[mesh.name];
+    if(!id) continue;
+    if(pickMode === 'muscle' && (MAP[id] ? MAP[id].sys !== 'muscle' : !(id.startsWith('x:') && EXTRAS[id.slice(2)] && EXTRAS[id.slice(2)].sys === 'muscle'))) continue;
+    if(pickMode === 'bone' && (MAP[id] ? MAP[id].sys !== 'bone' : !(id.startsWith('x:') && EXTRAS[id.slice(2)] && EXTRAS[id.slice(2)].sys === 'bone'))) continue;
+    if(!ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+function pickAt(cx, cy){
+  if(!modelLoaded) return;
+  const ids = pickCandidates(cx, cy);
+  if(!ids.length){ setExamLabels(false); clearSelection(); return; } // 点空白处：收起标签 + 取消选中（详情条回提示、视图回初始取景）
+  // 同一位置连点：在重叠的结构之间循环切换（肌肉→骨骼→更深层）
+  if(selectedId && ids.includes(selectedId) && ids.length > 1){
+    const next = ids[(ids.indexOf(selectedId) + 1) % ids.length];
+    selectItem(next);
+  }else{
+    selectItem(ids[0]);
+  }
+}
+renderer.domElement.addEventListener('pointermove', e=>{
+  if(e.pointerType !== 'mouse' || !modelLoaded) return;
+  renderer.domElement.style.cursor = pickCandidates(e.clientX, e.clientY).length ? 'pointer' : 'grab';
+});
+
+// 点选模式按钮：全部 → 肌肉 → 骨骼 循环
+const pickModes = ['all','muscle','bone'];
+const pickLabels = {all:'全部', muscle:'肌肉', bone:'骨骼'};
+document.getElementById('btnPick').addEventListener('click', ()=>{
+  pickMode = pickModes[(pickModes.indexOf(pickMode) + 1) % pickModes.length];
+  document.getElementById('pickModeSub').textContent = pickLabels[pickMode];
+});
+
+// ---- views / layers / rail ----
+const VIEWS = {
+  front:{dir:[0.6,0.14,2.35], target:[0,0.86,0]},
+  back:{dir:[-0.6,0.14,-2.35], target:[0,0.86,0]},
+  left:{dir:[-2.35,0.14,0.15], target:[0,0.86,0]},
+  right:{dir:[2.35,0.14,0.15], target:[0,0.86,0]},
+  full:{dir:[0.85,0.19,3.0], target:[0,0.86,0], scale:1.18}
+};
+function setView(name){
+  const v = VIEWS[name]; if(!v) return;
+  currentView = name;
+  controls.target.set(...v.target);
+  const dir = new THREE.Vector3(...v.dir).normalize();
+  camera.position.copy(controls.target).addScaledVector(dir, fitDistance() * (v.scale || 1));
+  controls.update();
+  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on', b.dataset.view===name));
+}
+document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click', ()=>setView(b.dataset.view)));
+document.getElementById('btnReset').addEventListener('click', ()=>{
+  clearSelection();
+  setView('front');
+  restoreAll();
+});
+document.getElementById('btnHide').addEventListener('click', ()=>doAction('hide'));
+document.getElementById('btnGhost').addEventListener('click', ()=>doAction('ghost'));
+document.getElementById('btnSolo').addEventListener('click', ()=>doAction('solo'));
+document.getElementById('btnGhostOthers').addEventListener('click', ()=>doAction('ghostOthers'));
+document.getElementById('btnShot').addEventListener('click', ()=>{
+  renderer.render(scene, camera);
+  const a = document.createElement('a');
+  a.href = renderer.domElement.toDataURL('image/png');
+  a.download = 'muscle-3d.png'; a.click();
+});
+document.getElementById('btnBg').addEventListener('click', ()=>{
+  document.body.classList.toggle('light');
+});
+// 图层
+function applyLayerVisibility(){
+  if(systemGroups.skeleton) systemGroups.skeleton.visible = document.getElementById('chipBone').classList.contains('on');
+  if(systemGroups.muscles) systemGroups.muscles.visible = document.getElementById('chipMuscle').classList.contains('on');
+  if(systemGroups.skin) systemGroups.skin.visible = document.getElementById('chipSkin').classList.contains('on');
+}
+const chipBone = document.getElementById('chipBone');
+const chipMuscle = document.getElementById('chipMuscle');
+const chipSkin = document.getElementById('chipSkin');
+const chipLabel = document.getElementById('chipLabel');
+chipBone.addEventListener('click', ()=>{ chipBone.classList.toggle('on'); applyLayerVisibility(); });
+chipMuscle.addEventListener('click', ()=>{ chipMuscle.classList.toggle('on'); applyLayerVisibility(); });
+chipSkin.addEventListener('click', ()=>{ chipSkin.classList.toggle('on'); applyLayerVisibility(); });
+chipLabel.addEventListener('click', ()=>setExamLabels(!labelGroup.visible));
+
+// ---- 详情不挡模型：舞台本身已避开详情/底栏，不再靠投影偏移挪选中部位 ----
+function applyFocus(){
+  if(focusOffX || focusOffY){ focusOffX=0; focusOffY=0; camera.clearViewOffset(); }
+}
+
+// ---- render loop ----
+const _camDir = new THREE.Vector3(), _anchorDir = new THREE.Vector3();
+function updateLabelVisibility(){
+  if(!labelGroup.visible || sheet.classList.contains('open')) return;
+  _camDir.copy(camera.position).sub(modelCenter).normalize();
+  const muscleOn = !systemGroups.muscles || systemGroups.muscles.visible;
+  for(const obj of labelGroup.children){
+    if(!muscleOn){ obj.visible = false; continue; }
+    _anchorDir.copy(obj.userData.anchor).sub(modelCenter).normalize();
+    obj.visible = _anchorDir.dot(_camDir) > -0.12; // 只显示朝向相机一侧的标签
+  }
+}
+function animate(){
+  requestAnimationFrame(animate);
+  controls.update();
+  // 放大沉浸：相机拉近到模型撑满屏幕时，先把周围 UI 淡出；缩回适当比例再显示（与图谱 v7 同款阈值 0.55 / 0.85）
+  const camDist = camera.position.distanceTo(controls.target);
+  if(!chromeHidden && camDist < BASE_DIST*0.55){ chromeHidden = true; viewer.classList.add('chrome-hidden'); }
+  else if(chromeHidden && camDist > BASE_DIST*0.85){ chromeHidden = false; viewer.classList.remove('chrome-hidden'); }
+  // 详情不挡模型：选中/开详情/换视角/改尺寸时，隔两帧再算一次偏移（等详情页布局落定）
+  const fk = (selectedId ? selectedId + '|' : '') + (sheet.classList.contains('open') ? 'sheet' : 'bar') + '|' + currentView + '|' + camera.aspect.toFixed(3);
+  if(fk !== focusKey){ focusKey = fk; focusDelay = 2; }
+  if(focusDelay > 0 && --focusDelay === 0) applyFocus();
+  updateLabelVisibility();
+  renderer.render(scene, camera);
+  labelRenderer.render(scene, camera);
+}
+animate();
+
+
+// ---- 全屏沉浸：优先原生 Fullscreen，App WebView 不支持时页面内 fixed 铺满兜底 ----
+let modelImmersive = false, modelNativeFullscreen = false;
+const btnFullscreen = document.getElementById('btnFullscreen');
+const btnExitFullscreen = document.getElementById('btnExitFullscreen');
+const btnFullscreenFab = document.getElementById('btnFullscreenFab');
+function setModelImmersive(on){
+  modelImmersive = on;
+  viewer.classList.toggle('model-immersive', on);
+  btnFullscreen.setAttribute('aria-label', on ? '退出全屏' : '全屏');
+  btnFullscreen.title = on ? '退出全屏' : '全屏';
+  const label = btnFullscreen.querySelector('span');
+  if(label) label.textContent = on ? '退出全屏' : '全屏';
+  requestAnimationFrame(()=>window.dispatchEvent(new Event('resize')));
+}
+async function toggleModelFullscreen(){
+  if(modelImmersive){
+    modelNativeFullscreen = false;
+    setModelImmersive(false);
+    if(document.fullscreenElement){ try{ document.exitFullscreen(); }catch(e){} }
+    return;
+  }
+  setModelImmersive(true);
+  if(viewer.requestFullscreen){
+    try{ await viewer.requestFullscreen({navigationUI:'hide'}); modelNativeFullscreen = true; }
+    catch(e){
+      try{ await viewer.requestFullscreen(); modelNativeFullscreen = true; }
+      catch(e2){ modelNativeFullscreen = false; }
+    }
+  }
+}
+btnFullscreen.addEventListener('click', toggleModelFullscreen);
+btnExitFullscreen.addEventListener('click', toggleModelFullscreen);
+if(btnFullscreenFab) btnFullscreenFab.addEventListener('click', toggleModelFullscreen);
+document.addEventListener('fullscreenchange', ()=>{
+  if(document.fullscreenElement){ modelNativeFullscreen = true; if(!modelImmersive) setModelImmersive(true); }
+  else if(modelNativeFullscreen && modelImmersive){ modelNativeFullscreen = false; setModelImmersive(false); }
+});
+document.addEventListener('keydown', e=>{
+  if(e.key === 'Escape' && modelImmersive && !document.fullscreenElement) setModelImmersive(false);
+});
+
+// test hooks
+window.__muscleApp = {
+  selectMuscle: selectItem, setView, doAction,
+  setPickMode(m){ if(pickModes.includes(m)){ pickMode = m; document.getElementById('pickModeSub').textContent = pickLabels[pickMode]; } },
+  get pickMode(){ return pickMode; },
+  get selectedId(){ return selectedId; },
+  get modelLoaded(){ return modelLoaded; },
+  get counts(){ return {muscles: DATA.muscles.length, bones: DATA.bones.length, glbMeshes: allMeshes.length, labels: labelGroup.children.length}; },
+  get muscleIds(){ return DATA.muscles.map(m=>m.id); },
+  get boneIds(){ return DATA.bones.map(b=>b.id); },
+  get mappedIds(){ return Object.keys(meshesById).filter(id=>(meshesById[id]||[]).length>0); },
+  detailText(){ return detailbar.innerText + '\n' + sheet.innerText; },
+  cameraPos(){ return [camera.position.x, camera.position.y, camera.position.z]; },
+  layerVisible(kind){ return kind==='muscle' ? (systemGroups.muscles ? systemGroups.muscles.visible : true) : (systemGroups.skeleton ? systemGroups.skeleton.visible : true); },
+  meshState(id){ return (meshesById[id]||[]).map(m=>({visible:m.visible, opacity:m.material.opacity})); },
+  pickAtClient(x, y){ return pickCandidates(x, y); },
+  get focusOffset(){ return [focusOffX, focusOffY]; },
+  get isChromeHidden(){ return chromeHidden; },
+  get examLabelsOn(){ return labelGroup.visible; },
+  get sheetOpen(){ return sheet.classList.contains('open'); },
+  get isImmersive(){ return modelImmersive; },
+  stageRect(){ const r=stage.getBoundingClientRect(); return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}; }
+};
+</script>
+</body></html>

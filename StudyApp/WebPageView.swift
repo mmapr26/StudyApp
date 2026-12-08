@@ -15,6 +15,16 @@ import WebKit
 //    内容（正文文本 / canvas / #root 子节点全为空 = 白屏），白屏则亮出错误层，
 //    不再让用户对着白屏干等；
 // 4. 配置补强：允许 JS 自动开窗、内容 JS、媒体免手势播放。
+//
+// v2.9.0（用户要求全离线）：图谱与肌肉图整套打包进 App 本体
+// （StudyApp/Web3D/：图谱页 v11 + /models 全部数据约 96MB、肌肉页本地
+// 副本 + three.js 库 + GLB 模型 + muscle-data.json），打开时经自定义
+// scheme `study3d://` 从包内加载，断网可用。页面里的绝对路径
+// （/models/atlas.json、/atlas/assets/...）原样保留，由
+// LocalWeb3DSchemeHandler 按路径映射到包内 Web3D 目录，不改页面文件。
+// 肌肉页仅打包副本改了三处 CDN 地址为包内相对路径，线上版一字未动。
+// 入口仍传线上 https 地址（「用 Safari 打开」也用它），WebPageView 内部
+// 把这两个已知地址换成本地 scheme 地址加载。
 
 struct WebPageScreen: View {
     let url: URL
@@ -84,12 +94,29 @@ struct WebPageView: UIViewRepresentable {
         URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
     }
 
+    /// v2.9.0：已知 3D 页地址 → 包内本地地址；其他地址原样。
+    static func resolvedURL(for url: URL) -> URL {
+        Study3DPages.localURL(for: url) ?? url
+    }
+
+    /// 统一加载请求：本地 scheme 地址直连（无缓存策略可言），
+    /// 线上地址沿用 v2.8.5 的绕缓存策略。
+    static func loadRequest(for url: URL) -> URLRequest {
+        let resolved = resolvedURL(for: url)
+        if resolved.scheme == LocalWeb3DSchemeHandler.scheme {
+            return URLRequest(url: resolved)
+        }
+        return modelPageRequest(url: resolved)
+    }
+
     func makeCoordinator() -> Coordinator {
         Coordinator(isLoading: $isLoading, loadError: $loadError)
     }
 
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
+        config.setURLSchemeHandler(LocalWeb3DSchemeHandler.shared,
+                                   forURLScheme: LocalWeb3DSchemeHandler.scheme)
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         config.preferences.javaScriptCanOpenWindowsAutomatically = true
@@ -102,14 +129,14 @@ struct WebPageView: UIViewRepresentable {
             webView.isInspectable = true
         }
 #endif
-        webView.load(Self.modelPageRequest(url: url))
+        webView.load(Self.loadRequest(for: url))
         return webView
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
         if context.coordinator.lastReloadToken != reloadToken {
             context.coordinator.lastReloadToken = reloadToken
-            uiView.load(Self.modelPageRequest(url: url))
+            uiView.load(Self.loadRequest(for: url))
         }
     }
 
@@ -151,7 +178,7 @@ struct WebPageView: UIViewRepresentable {
             didAutoReloadAfterTerminate = true
             isLoading.wrappedValue = true
             if let currentURL = webView.url {
-                webView.load(WebPageView.modelPageRequest(url: currentURL))
+                webView.load(WebPageView.loadRequest(for: currentURL))
             } else {
                 webView.reload()
             }
@@ -215,4 +242,129 @@ struct WebPageView: UIViewRepresentable {
 enum Study3DPages {
     static let muscle = URL(string: "https://mmapr26.loc.cc/muscle-3d.html")!
     static let atlas = URL(string: "https://mmapr26.loc.cc/atlas/")!
+
+    // v2.9.0 本地打包地址（study3d://local/...），路径与线上保持一致，
+    // 页面内的绝对路径引用（/models/...、/atlas/assets/...）无需改动。
+    static let localMuscle = URL(string: "\(LocalWeb3DSchemeHandler.scheme)://local/muscle/muscle-3d.html")!
+    static let localAtlas = URL(string: "\(LocalWeb3DSchemeHandler.scheme)://local/atlas/index.html")!
+
+    /// 线上地址 → 本地地址；不认识的地址返回 nil（按线上加载）。
+    static func localURL(for url: URL) -> URL? {
+        if url.scheme == LocalWeb3DSchemeHandler.scheme { return url }
+        guard url.host == "mmapr26.loc.cc" else { return nil }
+        if url.path == "/muscle-3d.html" { return localMuscle }
+        if url.path == "/atlas" || url.path == "/atlas/" { return localAtlas }
+        return nil
+    }
+}
+
+// MARK: - v2.9.0 本地 3D 资源 scheme 处理器
+//
+// 把 study3d://local/<path> 映射到 App 包内 Web3D/<path> 文件：
+//   /atlas/index.html、/atlas/assets/*  → Web3D/atlas/...
+//   /models/atlas.json、/models/body-*  → Web3D/models/...
+//   /muscle/muscle-3d.html、/muscle/*   → Web3D/muscle/...
+// 资源缺失时回 404 空页，由既有空白看门狗亮出错误层（与线上失败同路）。
+// servedCount / missingPaths 是本地加载的命中证据（调试与自查用）。
+final class LocalWeb3DSchemeHandler: NSObject, WKURLSchemeHandler {
+    static let scheme = "study3d"
+    static let shared = LocalWeb3DSchemeHandler()
+
+    static private(set) var servedCount = 0
+    static private(set) var missingPaths: [String] = []
+    private static let stateLock = NSLock()
+
+    private static let mimeTypes: [String: String] = [
+        "html": "text/html; charset=utf-8",
+        "js": "text/javascript; charset=utf-8",
+        "mjs": "text/javascript; charset=utf-8",
+        "css": "text/css; charset=utf-8",
+        "json": "application/json",
+        "bin": "application/octet-stream",
+        // .gz 是页面自己用 DecompressionStream 解的原始字节，绝不能标
+        // Content-Encoding，否则 WebKit 会透明解压把字节数弄错。
+        "gz": "application/gzip",
+        "glb": "model/gltf-binary",
+        "svg": "image/svg+xml",
+        "png": "image/png",
+        "jpg": "image/jpeg",
+        "jpeg": "image/jpeg",
+        "wasm": "application/wasm",
+    ]
+
+    /// 包内 Web3D 根目录（构建时由同步文件夹组原样拷入，结构不变）。
+    private static let rootURL: URL? =
+        Bundle.main.resourceURL?.appendingPathComponent("Web3D", isDirectory: true)
+
+    func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
+        guard let requestURL = urlSchemeTask.request.url else {
+            urlSchemeTask.didFailWithError(NSError(domain: "study3d", code: -1))
+            return
+        }
+        // 文件读取放到后台队列，不堵主线程；4MB 级分片整读整发足够快。
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard let fileURL = Self.fileURL(for: requestURL) else {
+                Self.noteMissing(requestURL.path)
+                let response = HTTPURLResponse(url: requestURL, statusCode: 404,
+                                               httpVersion: "HTTP/1.1",
+                                               headerFields: ["Content-Length": "0"])!
+                urlSchemeTask.didReceive(response)
+                urlSchemeTask.didFinish()
+                return
+            }
+            do {
+                let data = try Data(contentsOf: fileURL)
+                let ext = fileURL.pathExtension.lowercased()
+                let headers: [String: String] = [
+                    "Content-Type": Self.mimeTypes[ext] ?? "application/octet-stream",
+                    "Content-Length": "\(data.count)",
+                    "Access-Control-Allow-Origin": "*",
+                    "Cache-Control": "no-cache",
+                ]
+                let response = HTTPURLResponse(url: requestURL, statusCode: 200,
+                                               httpVersion: "HTTP/1.1",
+                                               headerFields: headers)!
+                Self.noteServed()
+                urlSchemeTask.didReceive(response)
+                urlSchemeTask.didReceive(data)
+                urlSchemeTask.didFinish()
+            } catch {
+                Self.noteMissing(requestURL.path)
+                urlSchemeTask.didFailWithError(NSError(domain: "study3d", code: -1))
+            }
+        }
+    }
+
+    func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {
+        // 响应在后台队列整发，停止时无在途状态需要清理。
+    }
+
+    private static func noteServed() {
+        stateLock.lock(); servedCount += 1; stateLock.unlock()
+    }
+
+    private static func noteMissing(_ path: String) {
+        stateLock.lock(); missingPaths.append(path); stateLock.unlock()
+        print("[Web3D] 包内缺失资源: \(path)")
+    }
+
+    /// study3d://local/<path> → 包内 Web3D/<path>；目录路径补 index.html；
+    /// 归一化后必须仍在 Web3D 目录内，防路径逃逸。
+    private static func fileURL(for url: URL) -> URL? {
+        guard let root = rootURL else { return nil }
+        var path = url.path
+        if path.isEmpty || path == "/" { path = "/atlas/index.html" }
+        if path.hasSuffix("/") { path += "index.html" }
+        if path == "/atlas" { path = "/atlas/index.html" }
+        let relative = path.hasPrefix("/") ? String(path.dropFirst()) : path
+        let candidate = root.appendingPathComponent(relative).standardizedFileURL
+        let rootPath = root.standardizedFileURL.path
+        guard candidate.path == rootPath || candidate.path.hasPrefix(rootPath + "/") else {
+            return nil
+        }
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: candidate.path, isDirectory: &isDirectory),
+              !isDirectory.boolValue else { return nil }
+        return candidate
+    }
 }

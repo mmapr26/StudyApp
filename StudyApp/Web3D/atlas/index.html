@@ -1,0 +1,72 @@
+<!doctype html><html lang="zh-CN" ><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/><meta name="theme-color" content="#f3f4f4"/><meta name="description" content="人体交互解剖图谱：查看已命名的解剖结构，展开各器官系统，在 3D 中检查每个部件。"/><title>人体图谱</title><link rel="icon" href="/atlas/favicon.svg"/>  <script type="module" crossorigin src="/atlas/assets/index-CmEjb49d-v11.js"></script>
+  <link rel="stylesheet" crossorigin href="/atlas/assets/index-LpN3mP8X-v9.css">
+</head><body><div id="root"></div>
+<script>
+(function(){
+  var immersive=false, nativeActive=false;
+  var expandIcon='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>';
+  var shrinkIcon='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg>';
+  function studio(){return document.querySelector('.studio');}
+  function syncLabels(){
+    document.querySelectorAll('.model-fullscreen-button').forEach(function(b){
+      b.setAttribute('aria-label', immersive?'退出全屏':'全屏');
+      b.title=immersive?'退出全屏':'全屏';
+      var s=b.querySelector('span'); if(s)s.textContent=immersive?'退出全屏':'全屏';
+    });
+  }
+  function setImmersive(on){
+    immersive=on;
+    var st=studio();
+    if(st)st.classList.toggle('model-immersive',on);
+    document.body.classList.toggle('model-immersive',on);
+    syncLabels();
+    requestAnimationFrame(function(){window.dispatchEvent(new Event('resize'));});
+  }
+  async function toggleFullscreen(){
+    var st=studio(); if(!st)return;
+    if(immersive){
+      nativeActive=false; setImmersive(false);
+      if(document.fullscreenElement){try{document.exitFullscreen();}catch(e){}}
+      return;
+    }
+    setImmersive(true);
+    if(st.requestFullscreen){
+      try{await st.requestFullscreen({navigationUI:'hide'}); nativeActive=true;}
+      catch(e){try{await st.requestFullscreen(); nativeActive=true;}catch(e2){nativeActive=false;}}
+    }
+  }
+  function bindToggle(el){
+    el.addEventListener('pointerdown',function(){toggleFullscreen();});
+    el.addEventListener('click',function(e){if(e.detail===0)toggleFullscreen();});
+  }
+  function ensureControls(){
+    var st=studio();
+    if(st && !st.querySelector('.model-fullscreen-fab')){
+      var b=document.createElement('button');
+      b.type='button'; b.className='model-fullscreen-button model-fullscreen-fab'; b.innerHTML=expandIcon+'<span>全屏</span>';
+      b.setAttribute('aria-label','全屏'); b.title='全屏';
+      bindToggle(b); st.appendChild(b);
+    }
+    if(st && !st.querySelector('.model-exit-fullscreen')){
+      var x=document.createElement('button');
+      x.type='button'; x.className='model-exit-fullscreen'; x.innerHTML=shrinkIcon+'<span>退出全屏</span>';
+      x.setAttribute('aria-label','退出全屏'); bindToggle(x); st.appendChild(x);
+    }
+    if(st && immersive)st.classList.add('model-immersive');
+    document.body.classList.toggle('atlas-detail-open',!!document.querySelector('.detail-sheet'));
+    document.body.classList.toggle('atlas-search-open',!!document.querySelector('.search-panel'));
+    syncLabels();
+  }
+  document.addEventListener('fullscreenchange',function(){
+    if(document.fullscreenElement){nativeActive=true; if(!immersive)setImmersive(true);}
+    else if(nativeActive&&immersive){nativeActive=false; setImmersive(false);}
+  });
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'&&immersive&&!document.fullscreenElement)setImmersive(false);
+  });
+  new MutationObserver(ensureControls).observe(document.documentElement,{childList:true,subtree:true});
+  document.addEventListener('DOMContentLoaded',ensureControls);
+  ensureControls();
+})();
+</script>
+</body></html>

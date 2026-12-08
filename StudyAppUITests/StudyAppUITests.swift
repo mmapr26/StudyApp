@@ -534,6 +534,27 @@ final class StudyAppUITests: XCTestCase {
                        "人体图谱落到错误层（白屏/加载失败被看门狗拦下）")
     }
 
+    // ㉓ v2.9.0：三维肌肉图改为包内本地加载（study3d:// scheme），与图谱
+    // 同一断言口径：点开后静等 20 秒，只查原生错误层不在 + App 还活着
+    //（WebGL 持续渲染页不能做元素查询/截图，理由同 ㉒）。
+    func testMusclePageRendersContent() {
+        app.buttons["学科体育"].firstMatch.tap()
+        let row = app.staticTexts["三维肌肉图"]
+        var swipes = 0
+        while !row.exists && swipes < 10 {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.75))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.35))
+            start.press(forDuration: 0.1, thenDragTo: end)
+            swipes += 1
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有三维肌肉图入口")
+        row.tap()
+        Thread.sleep(forTimeInterval: 20)
+        XCTAssertEqual(app.state, .runningForeground, "打开三维肌肉图后 App 不在前台（疑似崩溃）")
+        XCTAssertFalse(app.buttons["webpage.retry"].exists,
+                       "三维肌肉图落到错误层（本地资源缺失/脚本异常被看门狗拦下）")
+    }
+
     // 注意（v2.4.6）：文本框编辑器“关掉再点能重开”的回归测试本想放这里，但它在模拟器里
     // 跑不通——前置步骤“点『插入』开菜单”在 XCTest 下 5 轮都打不开（元素点按、坐标点按、
     // 重试 3 次、等 1 秒、insertRow 加 accessibilityLabel、拖动手势加 >10pt 阈值全试过）。
