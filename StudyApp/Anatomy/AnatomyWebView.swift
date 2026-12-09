@@ -33,8 +33,12 @@ import WebKit
 
 struct AnatomyWebViewScreen: View {
     @ObservedObject private var session = AnatomySession.shared
-
-    private var store: AnatomyStatusStore { session.store }
+    // 必须直接观察 store：SwiftUI 不传递观察嵌套 ObservableObject——只观察
+    // session 时 store.note/fail 改了 @Published 也不会触发本视图重渲染，
+    // 状态条标签会永远停在首帧 "loading"、失败视图永远不出现
+    // （v2.12.0 CI 两条解剖 UI 测试实测：240 秒标签恒 loading、无重试按钮）。
+    // v2.11 及以前本视图以 @StateObject 直接持有 store，观察链是通的。
+    @ObservedObject private var store = AnatomySession.shared.store
 
     var body: some View {
         VStack(spacing: 0) {
