@@ -83,14 +83,18 @@ struct AnatomyWebViewScreen: View {
                 .foregroundColor(AppTheme.secondaryText)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
+            // 标识必须紧贴 Button 本体：隔着 background/cornerRadius 等
+            // 容器型修饰符再挂，标识会落到外层包装视图（非无障碍元素）上丢失，
+            // UI 测试按 anatomy.retry 永远找不到（v2.13.0 CI 实测：失败视图
+            // 已渲染、标题文字可查，唯独重试按钮按标识查不到）。
             Button("重试") { session.retry() }
+                .accessibilityIdentifier("anatomy.retry")
                 .appFont(15, .semibold)
                 .foregroundColor(.white)
                 .padding(.horizontal, 28)
                 .padding(.vertical, 10)
                 .background(AppTheme.blue)
                 .cornerRadius(10)
-                .accessibilityIdentifier("anatomy.retry")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityIdentifier("anatomy.failed")
