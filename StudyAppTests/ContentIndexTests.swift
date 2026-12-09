@@ -5,7 +5,7 @@
 // 查不到返回 nil。fixture 是仓库真实 content.json（revision 7）的裁剪样本：
 // 教基第 1 章前 2 卡 + 体育首学科首小节前 2 卡 + 全部 4 个 parts，共 9.3KB。
 import XCTest
-@testable import StudyApp
+@testable import Study
 
 final class ContentIndexTests: XCTestCase {
 

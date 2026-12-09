@@ -4,7 +4,7 @@
 // 须在错题重练（shuffledRetry，选项重排）中连对 2 次才置 mastered 移出错题本；
 // QuizStats 只统计 attempts>0 的记录，mastered 含「从未答错且最近一次答对」。
 import XCTest
-@testable import StudyApp
+@testable import Study
 
 final class QuizWrongBookTests: XCTestCase {
 

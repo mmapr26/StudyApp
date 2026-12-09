@@ -3,7 +3,7 @@
 // （不是字符串比大小，所以 2.10.0 > 2.9.0）；缺段按 0 补齐（2.9 与 2.9.0 相等）；
 // 全部段相等返回 false（不算有新版）。
 import XCTest
-@testable import StudyApp
+@testable import Study
 
 final class UpdateCheckerTests: XCTestCase {
 

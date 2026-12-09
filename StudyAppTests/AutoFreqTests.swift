@@ -6,7 +6,7 @@
 // secondary 只进 secondaryFrequency（按 知识点×题 去重、与同题 primary 冲突
 // 时以 primary 为准），不计考频、不进高频判定。
 import XCTest
-@testable import StudyApp
+@testable import Study
 
 final class AutoFreqTests: XCTestCase {
 

@@ -3,7 +3,7 @@
 // （favorites.json）；增删为 toggle（有则删、无则加）；文件缺失/损坏读回 nil、
 // 调用方保持空收藏。落盘测试一律用临时目录注入路径，不碰真实 Documents。
 import XCTest
-@testable import StudyApp
+@testable import Study
 
 final class FavoritesPersistenceTests: XCTestCase {
 
