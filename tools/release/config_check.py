@@ -76,7 +76,7 @@ def main() -> int:
     else:
         fail(f"部署目标异常：{targets}")
 
-    fb = (ROOT / "StudyApp" / "FirebaseConfig.swift").read_text(encoding="utf-8")
+    fb = (ROOT / "StudyApp" / "Cloud" / "FirebaseConfig.swift").read_text(encoding="utf-8")
     if re.search(r'projectId\s*=\s*"[^"]+"', fb):
         ok("FirebaseConfig 含 projectId（仅核对存在性）")
     else:

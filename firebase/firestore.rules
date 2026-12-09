@@ -1,0 +1,37 @@
+// Firestore 安全规则：教基背诵清单（v17 起拆为 6 个文档）
+// 用途：所有人可读背诵内容；只有管理员帐号（mmmapr26@gmail.com，
+// UID 5y7OsHZ1ZfOB4Eo8AGbUlZEo9SI2）登录后才能写（改标题/级别/题型/
+// 正文/口诀/易混、新增、删除）。其他登录用户、未登录用户一律不能写。
+// 部署：firebase deploy --only firestore:rules --project mmapr26-site，
+// 或 Firebase 控制台 → Firestore Database → 规则 → 粘贴本文件 → 发布。
+// 注意：规则只认 UID，不认邮箱；如果以后换管理员帐号，改下面那行 UID 即可。
+// v17（2026-11-27）：内容从单文档 beisong/v1 拆成 6 个文档（meta、edu-a、
+// edu-b、psy、edpsy、xiaosimen），因单文档超 1 MiB 上限；v1 保留只读
+// （回滚参考），不再接受写入。
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 背诵内容文档：公开读，仅管理员 UID 可写新版 6 文档
+    match /beisong/{docId} {
+      allow read: if docId in ['meta', 'edu-a', 'edu-b', 'psy', 'edpsy', 'xiaosimen', 'v1'];
+      allow write: if request.auth != null
+        && request.auth.uid == '5y7OsHZ1ZfOB4Eo8AGbUlZEo9SI2'
+        && docId in ['meta', 'edu-a', 'edu-b', 'psy', 'edpsy', 'xiaosimen'];
+    }
+
+    // 体育内容文档：公开读，仅管理员 UID 可写 22 个文档（2026-12-01 追加，与 beisong 同款写法）
+    match /tiyu/{docId} {
+      allow read: if docId in ['meta', 'sub-01-anatomy', 'sub-02-physiology', 'sub-03-health', 'sub-04-track', 'sub-05-football', 'sub-06-basketball', 'sub-07-volleyball', 'sub-08-pingpong', 'sub-09-gymnastics', 'sub-10-wushu', 'sub-11-swim', 'sub-12-intro', 'sub-13-school', 'sub-14-teaching', 'sub-15-games', 'sub-16-std-2022', 'sub-17-std-hs', 'sub-18-psych', 'sub-19-training', 'sub-20-olympic', 'sub-21-practice'];
+      allow write: if request.auth != null
+        && request.auth.uid == '5y7OsHZ1ZfOB4Eo8AGbUlZEo9SI2'
+        && docId in ['meta', 'sub-01-anatomy', 'sub-02-physiology', 'sub-03-health', 'sub-04-track', 'sub-05-football', 'sub-06-basketball', 'sub-07-volleyball', 'sub-08-pingpong', 'sub-09-gymnastics', 'sub-10-wushu', 'sub-11-swim', 'sub-12-intro', 'sub-13-school', 'sub-14-teaching', 'sub-15-games', 'sub-16-std-2022', 'sub-17-std-hs', 'sub-18-psych', 'sub-19-training', 'sub-20-olympic', 'sub-21-practice'];
+    }
+
+    // 其余所有文档：默认拒绝读写
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

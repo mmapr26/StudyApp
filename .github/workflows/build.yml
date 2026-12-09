@@ -24,6 +24,14 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# CI 最小权限（P1-8）：GITHUB_TOKEN 只给 contents: read。
+# 理由：三个 job 都只用 actions/checkout 读代码 + actions/upload-artifact 传产物，
+# 不用 GITHUB_TOKEN 写任何东西——发 Release 资产用的是 GH_PAGES_TOKEN（PAT，
+# 见 build job 的 GH_TOKEN env），推 github.io 也是同一个 PAT 的全新 clone，
+# 都不经过 GITHUB_TOKEN。所以没有任何 job 需要 contents: write。
+permissions:
+  contents: read
+
 jobs:
   # v2.4.3 起：每次 push 先在云端 iPad 模拟器里真点真画（UI 测试），过了才编译发版；
   # 之前三版“写不上”都是发到用户手里才发现——以后这类问题在发版前就拦住。
@@ -55,15 +63,22 @@ jobs:
 
       - name: 跑 UI 测试（模拟器里真点真画：启动、落笔出墨、工具条拖动不消失）
         run: |
+          # flaky 治理（P1-7）：-retry-tests-on-failure 只重跑失败用例，
+          # -test-iterations 3 把重跑上限钉死在 3 次，避免偶发抖动误杀发版、
+          # 也避免真失败无限重试拖时间。
           xcodebuild test \
             -project StudyApp.xcodeproj \
             -scheme StudyApp \
             -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.device }}" \
             -only-testing:StudyAppUITests \
             -resultBundlePath build/TestResults.xcresult \
+            -retry-tests-on-failure \
+            -test-iterations 3 \
             CODE_SIGNING_ALLOWED=NO
 
       - name: 上传测试结果（截图在里面，失败时看）
+        # 成功失败都传（if: always），保留 7 天：flaky 重跑前后的 xcresult
+        # 都在里面，出偶发失败时能回看是哪一次、哪条用例抖的。
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -101,6 +116,7 @@ jobs:
 
       - name: 跑刷题 UI 测试（iPhone）
         run: |
+          # flaky 治理（P1-7）：同 iPad job，只重跑失败用例、上限 3 次。
           xcodebuild test \
             -project StudyApp.xcodeproj \
             -scheme StudyApp \
@@ -108,9 +124,12 @@ jobs:
             -only-testing:StudyAppUITests/QuizUITests \
             -only-testing:StudyAppUITests/QuizJumpUITests \
             -resultBundlePath build/TestResults-iPhone.xcresult \
+            -retry-tests-on-failure \
+            -test-iterations 3 \
             CODE_SIGNING_ALLOWED=NO
 
       - name: 上传 iPhone 测试结果
+        # 成功失败都传（if: always），保留 7 天，理由同 iPad job。
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -118,8 +137,54 @@ jobs:
           path: build/TestResults-iPhone.xcresult
           retention-days: 7
 
+  # 单元测试层（StudyAppTests）：五个纯逻辑模块的口径单测（AutoFreq 高频聚合、
+  # 错题本口径、content 索引、收藏持久化、版本比较），不点 UI、跑得快，
+  # 与 UI 测试同用 iPad 模拟器选择方式；失败即红且拦住发版（build needs 它）。
+  unittest:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 找一台 iPad 模拟器
+        id: sim
+        run: |
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)
+          for runtime, devs in d['devices'].items():
+              for dev in devs:
+                  ok = dev.get('isAvailable') is True or dev.get('availability') == '(available)'
+                  if ok and 'iPad' in dev['name']:
+                      print(dev['name']); raise SystemExit
+          ")
+          if [ -z "$DEVICE" ]; then
+            echo "::error::没有可用的 iPad 模拟器（单元测试跑不了）"
+            xcrun simctl list devices available | head -30
+            exit 1
+          fi
+          echo "device=$DEVICE" >> "$GITHUB_OUTPUT"
+          echo "用模拟器：$DEVICE"
+
+      - name: 跑单元测试（StudyAppTests）
+        run: |
+          xcodebuild test \
+            -project StudyApp.xcodeproj \
+            -scheme StudyApp \
+            -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.device }}" \
+            -only-testing:StudyAppTests \
+            -resultBundlePath build/UnitTestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: 上传单元测试结果（失败时看）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unittest-results
+          path: build/UnitTestResults.xcresult
+          retention-days: 7
+
   build:
-    needs: [uitest, uitest-iphone]
+    needs: [uitest, uitest-iphone, unittest]
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4

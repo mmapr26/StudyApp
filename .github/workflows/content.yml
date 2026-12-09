@@ -17,6 +17,7 @@ on:
     paths:
       - 'tools/sources/**'
       - 'tools/build_content.py'
+      - 'tools/check_content_ssot.py'
       - '.github/workflows/content.yml'
   workflow_dispatch:
 
@@ -24,11 +25,28 @@ concurrency:
   group: content-sync
   cancel-in-progress: false
 
+# CI 最小权限（P1-8）：GITHUB_TOKEN 只给 contents: read。
+# 理由：本 job 对本仓的写操作（提交 revision+1 回 main）走的是
+# GH_PAGES_TOKEN（PAT）拼的 push URL（见下方提交步骤，checkout 默认的
+# GITHUB_TOKEN 鉴权头还被特意摘掉）；推 github.io 同样用 PAT。
+# GITHUB_TOKEN 本身只被 actions/checkout 用来读代码，给 read 即可。
+permissions:
+  contents: read
+
 jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: SSOT 硬校验（P0-3，只查确定性、漂移即红）
+        # 只接 check_content_ssot.py 的确定性部分：用 tools/sources 重新
+        # 生成 content.json，与仓库已提交的 content.json 规范化比对
+        # （忽略 revision / updatedAt），不一致 exit 1、job 直接红。
+        # 故意加 --skip-cloud：脚本的云端比对（Firestore meta version vs
+        # 本地源 version）不进这个门禁——「云端版本领先源数据」是内容线
+        # 正在处理的事，塞进来会误红；且脚本对云端不可达只警告、口径不稳。
+        run: python3 tools/check_content_ssot.py --skip-cloud
 
       - name: 拉取线上已发布的 content.json
         run: |

@@ -1,0 +1,1 @@
+{"description":"Firestore 安全规则越权用例测试（@firebase/rules-unit-testing + jest，针对同目录 firestore.rules 副本）","devDependencies":{"@firebase/rules-unit-testing":"^3.0.3","firebase":"^10.14.1","jest":"^29.7.0"},"name":"studyapp-firestore-rules-tests","private":true,"scripts":{"test":"jest --runInBand"},"version":"1.0.0"}
