@@ -417,6 +417,79 @@ var mastered: Bool = false
 var lastAnsweredAt: Date?
 }
 
+extension QuizAttemptRecord {
+/// 错题本口径（单测层钉死，见 StudyAppTests/QuizWrongBookTests.swift）：
+/// wrongCount > 0 且未 mastered 才进错题本（与 QuizFilter.wrong、
+/// QuizStore.wrongQuestions、QuizStats.wrong 共用同一判断，不另起记账）。
+var isInWrongBook: Bool { wrongCount > 0 && !mastered }
+
+/// 一次作答的纯状态转移（原 QuizStore.recordAnswer 的记录更新部分逐行下沉，
+/// 调用点行为不变：首次作答记 first*；曾答错的题普通重做对不算掌握，
+/// 须在错题重练 shuffledRetry 中连对 2 次（correctStreak >= 2）才置 mastered）。
+mutating func applyAnswer(correct: Bool, selected: [String], shuffledRetry: Bool, now: Date) {
+if attempts == 0 {
+firstSelected = selected
+firstCorrect = correct
+firstAnsweredAt = now
+mastered = correct
+}
+lastSelected = selected
+lastCorrect = correct
+attempts += 1
+lastAnsweredAt = now
+if correct {
+if wrongCount == 0 {
+correctStreak += 1
+mastered = true
+} else if shuffledRetry {
+correctStreak += 1
+if correctStreak >= 2 {
+mastered = true
+}
+} else {
+// 普通练习里紧接着重做对，不直接移出错题；要到错题重练里
+// 选项重排后连对 2 次，避免只记住选项位置。
+correctStreak = 0
+}
+} else {
+wrongCount += 1
+correctStreak = 0
+mastered = false
+}
+}
+}
+
+/// QuizStats 的纯计算（原 QuizStore.stats(for:) 逐行下沉，调用点行为不变）：
+/// 只统计 attempts > 0 的记录；wrong 与错题本同口径；
+/// mastered 计 mastered 标记，或从未答错且最近一次答对。
+enum QuizStatsCalculator {
+static func stats(questions: [QuizQuestion], records: [String: QuizAttemptRecord]) -> QuizStats {
+var attempted = 0
+var firstCorrect = 0
+var currentCorrect = 0
+var wrong = 0
+var mastered = 0
+for q in questions {
+guard let record = records[q.id], record.attempts > 0 else { continue }
+attempted += 1
+if record.firstCorrect == true { firstCorrect += 1 }
+if record.lastCorrect == true { currentCorrect += 1 }
+if record.isInWrongBook { wrong += 1 }
+if record.mastered || (record.wrongCount == 0 && record.lastCorrect == true) {
+mastered += 1
+}
+}
+return QuizStats(
+total: questions.count,
+attempted: attempted,
+firstCorrect: firstCorrect,
+currentCorrect: currentCorrect,
+wrong: wrong,
+mastered: mastered
+)
+}
+}
+
 struct QuizStats {
 let total: Int
 let attempted: Int
@@ -607,9 +680,8 @@ if let data = try? Data(contentsOf: recordsURL),
 let loaded = try? decoder.decode([String: QuizAttemptRecord].self, from: data) {
 records = loaded
 }
-if let data = try? Data(contentsOf: favoritesURL),
-let loaded = try? decoder.decode([String].self, from: data) {
-favoriteIds = Set(loaded)
+if let loaded = QuizFavoritesFile.load(from: favoritesURL) {
+favoriteIds = loaded
 }
 if let data = try? Data(contentsOf: sessionURL),
 let loaded = try? decoder.decode(QuizSessionState.self, from: data) {
@@ -656,7 +728,7 @@ case .all:
 return true
 case .wrong:
 guard let record = records[q.id] else { return false}
-return record.wrongCount > 0 && !record.mastered
+return record.isInWrongBook
 case .unanswered:
 return (records[q.id]?.attempts ?? 0) == 0
 }
@@ -677,7 +749,7 @@ if let wrongQuestionsCache { return wrongQuestionsCache }
 let result = questions
 .filter { q in
 guard let record = records[q.id] else { return false }
-return record.wrongCount > 0 && !record.mastered
+return record.isInWrongBook
 }
 .sorted { a, b in
 let da = records[a.id]?.lastAnsweredAt ?? .distantPast
@@ -694,11 +766,7 @@ favoriteIds.contains(questionId)
 }
 
 func toggleFavorite(_ questionId: String) {
-if favoriteIds.contains(questionId) {
-favoriteIds.remove(questionId)
-} else {
-favoriteIds.insert(questionId)
-}
+favoriteIds = QuizFavoritesFile.toggled(favoriteIds, questionId: questionId)
 favoriteQuestionsCache = nil
 saveFavorites()
 }
@@ -799,29 +867,7 @@ return total
 }
 
 func stats(for questions: [QuizQuestion]) -> QuizStats {
-var attempted = 0
-var firstCorrect = 0
-var currentCorrect = 0
-var wrong = 0
-var mastered = 0
-for q in questions {
-guard let record = records[q.id], record.attempts > 0 else { continue}
-attempted += 1
-if record.firstCorrect == true { firstCorrect += 1}
-if record.lastCorrect == true { currentCorrect += 1}
-if record.wrongCount > 0 && !record.mastered { wrong += 1}
-if record.mastered || (record.wrongCount == 0 && record.lastCorrect == true) {
-mastered += 1
-}
-}
-return QuizStats(
-total: questions.count,
-attempted: attempted,
-firstCorrect: firstCorrect,
-currentCorrect: currentCorrect,
-wrong: wrong,
-mastered: mastered
-)
+QuizStatsCalculator.stats(questions: questions, records: records)
 }
 
 // MARK: 会话
@@ -912,36 +958,7 @@ return keys
 func recordAnswer(question: QuizQuestion, selected: [String], shuffledRetry: Bool) {
 let correct = question.isCorrect(selected: selected)
 var record = records[question.id] ?? QuizAttemptRecord()
-let now = Date()
-if record.attempts == 0 {
-record.firstSelected = selected
-record.firstCorrect = correct
-record.firstAnsweredAt = now
-record.mastered = correct
-}
-record.lastSelected = selected
-record.lastCorrect = correct
-record.attempts += 1
-record.lastAnsweredAt = now
-if correct {
-if record.wrongCount == 0 {
-record.correctStreak += 1
-record.mastered = true
-} else if shuffledRetry {
-record.correctStreak += 1
-if record.correctStreak >= 2 {
-record.mastered = true
-}
-} else {
-// 普通练习里紧接着重做对，不直接移出错题；要到错题重练里
-// 选项重排后连对 2 次，避免只记住选项位置。
-record.correctStreak = 0
-}
-} else {
-record.wrongCount += 1
-record.correctStreak = 0
-record.mastered = false
-}
+record.applyAnswer(correct: correct, selected: selected, shuffledRetry: shuffledRetry, now: Date())
 records[question.id] = record
 invalidateRecordCaches()
 saveRecords()
@@ -1273,9 +1290,7 @@ try data.write(to: recordsURL, options:.atomic)
 
 private func saveFavorites() {
 do {
-try ensureQuizDirectory()
-let data = try encoder.encode(favoriteIds.sorted())
-try data.write(to: favoritesURL, options:.atomic)
+try QuizFavoritesFile.save(ids: favoriteIds, to: favoritesURL)
 } catch {
 // 收藏落盘失败不打断答题；内存集合仍在。
 }

@@ -335,11 +335,11 @@ final class ContentStore: ObservableObject {
     }
 
     func beisongCard(id: String) -> BeisongCard? {
-        content?.beisong.chapters.lazy.flatMap { $0.cards }.first { $0.id == id }
+        content?.beisongCard(id: id)
     }
 
     func tiyuCard(id: String) -> TiyuCard? {
-        content?.tiyu.cards.first { $0.id == id }
+        content?.tiyuCard(id: id)
     }
 
     func tiyuCards(ids: [String]) -> [TiyuCard] {
@@ -364,6 +364,22 @@ final class ContentStore: ObservableObject {
             default: return $0.name < $1.name
             }
         }
+    }
+}
+
+// MARK: - 按 id 查卡（纯函数，ContentStore 委托此处，单测直调）
+///
+/// 与原 ContentStore.beisongCard / tiyuCard 逐行一致：教基跨全部章节
+/// 按文件顺序找第一张同 id 卡；体育在全量卡里找第一张同 id 卡；
+/// 找不到返回 nil，不做模糊匹配。
+
+extension StudyContent {
+    func beisongCard(id: String) -> BeisongCard? {
+        beisong.chapters.lazy.flatMap { $0.cards }.first { $0.id == id }
+    }
+
+    func tiyuCard(id: String) -> TiyuCard? {
+        tiyu.cards.first { $0.id == id }
     }
 }
 

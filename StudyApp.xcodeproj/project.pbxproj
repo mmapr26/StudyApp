@@ -8,6 +8,7 @@
 
 /* Begin PBXFileReference section */
 		AA0000000000000000000020 /* StudyAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = StudyAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA0000000000000000000040 /* StudyAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = StudyAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000000000000000000004 /* StudyApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = StudyApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000000000000000000030 /* AnatomyModule */ = {isa = PBXFileReference; lastKnownFileType = folder; path = StudyApp/AnatomyModule; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -33,6 +34,11 @@
 			path = StudyAppUITests;
 			sourceTree = "<group>";
 		};
+		AA0000000000000000000041 /* StudyAppTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = StudyAppTests;
+			sourceTree = "<group>";
+		};
 		AA0000000000000000000003 /* StudyApp */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -45,6 +51,13 @@
 
 /* Begin PBXFrameworksBuildPhase section */
 		AA0000000000000000000024 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000044 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -67,6 +80,7 @@
 				AA0000000000000000000003 /* StudyApp */,
 				AA0000000000000000000006 /* Products */,
 				AA0000000000000000000021 /* StudyAppUITests */,
+				AA0000000000000000000041 /* StudyAppTests */,
 				AA0000000000000000000030 /* AnatomyModule */,
 			);
 			sourceTree = "<group>";
@@ -76,6 +90,7 @@
 			children = (
 				AA0000000000000000000004 /* StudyApp.app */,
 				AA0000000000000000000020 /* StudyAppUITests.xctest */,
+				AA0000000000000000000040 /* StudyAppTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -128,11 +143,41 @@ AA0000000000000000000022 /* StudyAppUITests */ = {
 			productReference = AA0000000000000000000020 /* StudyAppUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		AA0000000000000000000042 /* StudyAppTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA0000000000000000000046 /* Build configuration list for PBXNativeTarget "StudyAppTests" */;
+			buildPhases = (
+				AA0000000000000000000043 /* Sources */,
+				AA0000000000000000000044 /* Frameworks */,
+				AA0000000000000000000045 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AA0000000000000000000049 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				AA0000000000000000000041 /* StudyAppTests */,
+			);
+			name = StudyAppTests;
+			packageProductDependencies = (
+			);
+			productName = StudyAppTests;
+			productReference = AA0000000000000000000040 /* StudyAppTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 
 /* Begin PBXProject section *//* Begin PBXContainerItemProxy section */
 		AA000000000000000000002A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AA0000000000000000000002;
+			remoteInfo = StudyApp;
+		};
+		AA000000000000000000004A /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = AA0000000000000000000001 /* Project object */;
 			proxyType = 1;
@@ -146,6 +191,11 @@ AA0000000000000000000022 /* StudyAppUITests */ = {
 			isa = PBXTargetDependency;
 			target = AA0000000000000000000002 /* StudyApp */;
 			targetProxy = AA000000000000000000002A /* PBXContainerItemProxy */;
+		};
+		AA0000000000000000000049 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AA0000000000000000000002 /* StudyApp */;
+			targetProxy = AA000000000000000000004A /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -161,6 +211,9 @@ AA0000000000000000000022 /* StudyAppUITests */ = {
 						CreatedOnToolsVersion = 16.0;
 					};
 					AA0000000000000000000022 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					AA0000000000000000000042 = {
 						CreatedOnToolsVersion = 16.0;
 					};
 				};
@@ -182,12 +235,20 @@ AA0000000000000000000022 /* StudyAppUITests */ = {
 			targets = (
 				AA0000000000000000000002 /* StudyApp */,
 				AA0000000000000000000022 /* StudyAppUITests */,
+				AA0000000000000000000042 /* StudyAppTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		AA0000000000000000000025 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000045 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -206,6 +267,13 @@ AA0000000000000000000022 /* StudyAppUITests */ = {
 
 /* Begin PBXSourcesBuildPhase section */
 		AA0000000000000000000023 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000043 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -254,6 +322,46 @@ AA0000000000000000000022 /* StudyAppUITests */ = {
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = StudyApp;
+			};
+			name = Release;
+		};
+		AA0000000000000000000047 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.workbuddy.studyapp.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Study.app/Study";
+				TEST_TARGET_NAME = StudyApp;
+			};
+			name = Debug;
+		};
+		AA0000000000000000000048 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.workbuddy.studyapp.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Study.app/Study";
 				TEST_TARGET_NAME = StudyApp;
 			};
 			name = Release;
@@ -398,6 +506,15 @@ AA0000000000000000000022 /* StudyAppUITests */ = {
 			buildConfigurations = (
 				AA0000000000000000000027 /* Debug */,
 				AA0000000000000000000028 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA0000000000000000000046 /* Build configuration list for PBXNativeTarget "StudyAppTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA0000000000000000000047 /* Debug */,
+				AA0000000000000000000048 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

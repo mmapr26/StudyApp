@@ -34,6 +34,20 @@
                ReferencedContainer = "container:StudyApp.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "AA0000000000000000000042"
+               BuildableName = "StudyAppTests.xctest"
+               BlueprintName = "StudyAppTests"
+               ReferencedContainer = "container:StudyApp.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
@@ -49,6 +63,16 @@
                BlueprintIdentifier = "AA0000000000000000000022"
                BuildableName = "StudyAppUITests.xctest"
                BlueprintName = "StudyAppUITests"
+               ReferencedContainer = "container:StudyApp.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "AA0000000000000000000042"
+               BuildableName = "StudyAppTests.xctest"
+               BlueprintName = "StudyAppTests"
                ReferencedContainer = "container:StudyApp.xcodeproj">
             </BuildableReference>
          </TestableReference>

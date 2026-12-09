@@ -57,7 +57,7 @@ final class UpdateChecker: ObservableObject {
                 throw URLError(.badServerResponse)
             }
             let manifest = try JSONDecoder().decode(Manifest.self, from: data)
-            if isNewer(manifest.version, than: currentVersion),
+            if Self.isNewer(manifest.version, than: currentVersion),
                let ipaURL = URL(string: manifest.ipa_url) {
                 state = .updateAvailable(version: manifest.version, notes: manifest.notes, ipaURL: ipaURL)
             } else {
@@ -86,7 +86,9 @@ final class UpdateChecker: ObservableObject {
         UIApplication.shared.open(url)
     }
 
-    private func isNewer(_ remote: String, than local: String) -> Bool {
+    /// 纯函数版本比较（单测层钉死，见 StudyAppTests/UpdateCheckerTests.swift）：
+    /// 按 "." 分段比整数，缺段按 0；全等返回 false。nonisolated 供单测直调。
+    nonisolated static func isNewer(_ remote: String, than local: String) -> Bool {
         let r = remote.split(separator: ".").compactMap { Int($0) }
         let l = local.split(separator: ".").compactMap { Int($0) }
         for i in 0..<max(r.count, l.count) {
