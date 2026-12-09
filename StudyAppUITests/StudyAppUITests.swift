@@ -647,7 +647,23 @@ final class StudyAppUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有「3D 解剖与训练」入口")
         row.tap()
         let retry = app.descendants(matching: .any)["anatomy.retry"].firstMatch
-        XCTAssertTrue(retry.waitForExistence(timeout: 60), "3D 页没进失败态（没有「重试」按钮），可能无限加载中")
+        // TEMP-DIAG2（诊断后删除）：枚举失败屏上全部按钮/带标识元素的
+        // (label|identifier)，写进断言消息从 job 日志判读标识到底落在哪。
+        if !retry.waitForExistence(timeout: 60) {
+            var info: [String] = []
+            info.append("btnByLabel=\(app.buttons["重试"].exists)")
+            info.append("failedID=\(app.descendants(matching: .any)["anatomy.failed"].firstMatch.exists)")
+            let btns = app.buttons.allElementsBoundByIndex
+            info.append("btnCount=\(btns.count)")
+            for b in btns.prefix(14) {
+                info.append("B[\(String(b.label.prefix(24)))|\(b.identifier)]")
+            }
+            let others = app.otherElements.allElementsBoundByIndex
+            for o in others.prefix(24) where !o.identifier.isEmpty {
+                info.append("O[\(String(o.label.prefix(24)))|\(o.identifier)]")
+            }
+            XCTFail("TEMP-DIAG2 " + info.joined(separator: " ; "))
+        }
         XCTAssertTrue(app.staticTexts["3D 模型加载失败"].exists, "失败态没有中文说明")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
