@@ -607,4 +607,49 @@ final class StudyAppUITests: XCTestCase {
                       "刷题页上没有「学科体育」tab（tab 栏不完整）")
     }
 
+    // MARK: - P0-2 懒解析（W1-4）与 P1-5 失败态
+
+    /// ㉓ 冷启动只解索引就能进教基目录（索引路径）；点进章节/卡片后
+    /// 完整内容物化，卡片详情页能打开（物化路径）。
+    /// 详情页的标志是「编辑」按钮（打开卡片详情才有）。
+    func testLazyIndexDirectoryThenMaterializedCardBody() {
+        let chapter = waitForChapterList()
+        chapter.tap()
+        let firstCard = app.descendants(matching: .any)["beisong.card.bs-ch-edu-1-001"].firstMatch
+        XCTAssertTrue(firstCard.waitForExistence(timeout: 10), "点进章节后第一张卡没出现（物化没走通）")
+        firstCard.tap()
+        XCTAssertTrue(app.buttons["编辑"].waitForExistence(timeout: 10), "卡片详情页没打开（没有「编辑」按钮）")
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
+    /// ㉔ P1-5：3D 页失败态可达——用测试参数让入口指向不存在的页面
+    /// 并把加载超时缩到 3 秒，页面必须进失败态并给出「重试」（重建 WebView），
+    /// 不允许无限停在“加载中”。
+    func testAnatomyFailureStateIsReachable() {
+        app.terminate()
+        app = XCUIApplication()
+        app.launchArguments = ["-uitest-anatomy-broken", "-uitest-anatomy-failfast"]
+        app.launch()
+        dismissUpdateAlertIfNeeded()
+
+        let tiyuTab = app.buttons["学科体育"]
+        XCTAssertTrue(tiyuTab.waitForExistence(timeout: 15), "没有「学科体育」入口")
+        tiyuTab.firstMatch.tap()
+        let row = app.staticTexts["3D 解剖与训练"]
+        var swipes = 0
+        while !row.exists && swipes < 10 {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.75))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.35))
+            start.press(forDuration: 0.1, thenDragTo: end)
+            swipes += 1
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有「3D 解剖与训练」入口")
+        row.tap()
+        let retry = app.descendants(matching: .any)["anatomy.retry"].firstMatch
+        XCTAssertTrue(retry.waitForExistence(timeout: 60), "3D 页没进失败态（没有「重试」按钮），可能无限加载中")
+        XCTAssertTrue(app.staticTexts["3D 模型加载失败"].exists, "失败态没有中文说明")
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
 }

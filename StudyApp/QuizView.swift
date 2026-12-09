@@ -90,6 +90,8 @@ struct QuizView: View {
             }
             .pageListStyle()
             .navigationTitle("刷题")
+            // P0-2 懒解析：刷题分类要读完整章节/学科数据，进刷题 Tab 时物化。
+            .onAppear { contentStore.ensureFullContent() }
             .accessibilityIdentifier("quiz.home")
             .navigationDestination(isPresented: $showNavCategory) {
                 if let navCategory {

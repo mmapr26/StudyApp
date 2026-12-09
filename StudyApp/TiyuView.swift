@@ -115,6 +115,15 @@ struct TiyuView: View {
         .sheet(isPresented: $showDirEditor) {
             TiyuDirectoryEditorView()
         }
+        // P2-12 预热：体育 Tab 生命周期内在层级底部挂 1pt 不可见宿主，
+        // 空闲时预创建 3D WebView 并预加载（必须在真实窗口层级里，离窗会停摆；
+        // 详见 AnatomyWebView.swift 的 AnatomySession 注释）。
+        .background(alignment: .bottomLeading) {
+            AnatomyPrewarmHost()
+                .frame(width: 1, height: 1)
+                .opacity(0.01)
+                .allowsHitTesting(false)
+        }
     }
 
     // v2.8.4：同教基侧栏——去掉 NavigationStack + searchable 的顶部占位空白，
@@ -193,6 +202,7 @@ struct TiyuView: View {
                     SearchHitGroupRow(group: group, chipLabel: { occ in
                         occ.locationId
                     }) { occ in
+                        contentStore.ensureFullContent()
                         if let card = contentStore.tiyuCard(id: occ.cardId) {
                             selectedSubjectName = card.subject
                             selectedSubchapterName = card.subchapter
@@ -304,6 +314,8 @@ struct TiyuView: View {
 
     /// 点学科名：进小节列表； iPhone 上走编程式导航推详情
     private func selectSubject(_ subject: TiyuSubject) {
+        // P0-2 懒解析：点进学科才物化完整内容（目录本身走索引骨架）。
+        contentStore.ensureFullContent()
         selectedSubjectName = subject.name
         selectedSubchapterName = nil
         navTiyu = TiyuNavTarget(subjectName: subject.name, subchapterName: nil)
@@ -312,6 +324,7 @@ struct TiyuView: View {
 
     /// 点小节：直接进该小节的卡片列表
     private func selectSubchapter(subject: TiyuSubject, subchapter: TiyuSubchapter) {
+        contentStore.ensureFullContent()
         selectedSubjectName = subject.name
         selectedSubchapterName = subchapter.name
         navTiyu = TiyuNavTarget(subjectName: subject.name, subchapterName: subchapter.name)
@@ -421,6 +434,7 @@ struct TiyuView: View {
                     SearchHitGroupRow(group: group, chipLabel: { occ in
                         occ.locationId
                     }) { occ in
+                        contentStore.ensureFullContent()
                         selectedSearchCard = TiyuSearchDestination(cardId: occ.cardId)
                         showSearchCard = true
                     }

@@ -1,1 +1,5 @@
-{"ipa_url":"https://mmapr26.github.io/study-app/StudyApp-v2.2.1.ipa","notes":"v2.2.1：人物详情加左右切换（时间线/分类/流派/iPad网格四入口，复用翻页器：上一张/下一张+左右滑，120Hz原生转场，返回回列表原位置，列表高亮当前人物）；教基/体育翻页器自查无同类缺口。内容仍为 revision 3。","version":"2.2.1"}
+{
+  "version": "2.12.0",
+  "notes": "v2.12.0：3D 解剖界面全面优化与汉化（单套中文控件、模型贴合取景、信息卡三段式、竖屏底部抽屉同屏）；动作动画骨骼轨道化，包体 393MB→约 66MB；内容改为索引+懒解析，启动更快；3D 页加载失败有兜底提示与重试。",
+  "ipa_url": "https://github.com/mmapr26/StudyApp/releases/download/v2.12.0/StudyApp-v2.12.0.ipa"
+}

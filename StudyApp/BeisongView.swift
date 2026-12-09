@@ -211,6 +211,7 @@ struct BeisongView: View {
                     SearchHitGroupRow(group: group, chipLabel: { occ in
                         chapterChipLabel(chapterId: occ.locationId)
                     }) { occ in
+                        contentStore.ensureFullContent()
                         selectedChapterId = occ.locationId
                         jumpToCardId = occ.cardId
                         jumpToken += 1
@@ -380,6 +381,8 @@ struct BeisongView: View {
 
     /// 点章名：进整章（章顶）；iPhone 上走编程式导航推详情
     private func selectChapter(_ chapter: BeisongChapter) {
+        // P0-2 懒解析：点进章节才物化完整内容（目录本身走索引骨架）。
+        contentStore.ensureFullContent()
         selectedChapterId = chapter.id
         jumpToCardId = nil
         jumpToken += 1
@@ -389,6 +392,7 @@ struct BeisongView: View {
 
     /// 点板块：进该章并滚到该板块首卡
     private func selectSection(chapter: BeisongChapter, section: BeisongSection) {
+        contentStore.ensureFullContent()
         selectedChapterId = chapter.id
         jumpToCardId = section.cards.first?.id
         jumpToken += 1
@@ -496,6 +500,7 @@ struct BeisongView: View {
                     SearchHitGroupRow(group: group, chipLabel: { occ in
                         chapterChipLabel(chapterId: occ.locationId)
                     }) { occ in
+                        contentStore.ensureFullContent()
                         selectedSearchCard = BeisongSearchDestination(chapterId: occ.locationId, cardId: occ.cardId)
                         showSearchCard = true
                     }

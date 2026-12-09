@@ -246,6 +246,7 @@ struct FiguresView: View {
     }
 
     var body: some View {
+        // P0-2 懒解析：人物是重数据，进人物总表时才物化完整内容。
         VStack(spacing: 0) {
             // 视图切换方式按设置来：只滑动时不显示分段选择器
             if display.switchMode != .swipe {
@@ -279,7 +280,7 @@ struct FiguresView: View {
         .navigationTitle("人物总表 · \(visibleCount) 位")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $dirState.searchText, prompt: "搜人物姓名或关键词")
-        .onAppear { dirState.figuresVisible = true }
+        .onAppear { dirState.figuresVisible = true; contentStore.ensureFullContent() }
         .onDisappear { dirState.figuresVisible = false }
         .onChange(of: dirState.jumpNonce) { _ in
             // 目录点行：不在分类视图时先切分类视图，跳转等列表出现后在 onAppear 里做

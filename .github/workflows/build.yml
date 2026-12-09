@@ -186,12 +186,16 @@ jobs:
           test -d "$MOD" || { echo "::error::包里没有 AnatomyModule 目录（文件夹引用没生效？）"; exit 1; }
           test -f "$MOD/index.html" || { echo "::error::AnatomyModule 里没有 index.html"; exit 1; }
           test -f "$MOD/NOTICE.txt" || { echo "::error::AnatomyModule 里没有 NOTICE.txt"; exit 1; }
-          NA=$(find "$MOD/animations" -name "*.glb" | wc -l | tr -d ' ')
-          echo "AnatomyModule animations GLB 数量：$NA（应 64）"
-          test "$NA" -eq 64 || { echo "::error::animations GLB 不齐"; exit 1; }
+          # P0-1 骨骼轨道化后：旧整包 animations/ 不再进包（367MB），改为
+          # models/shared-human.glb（共享人体+道具）+ animation-tracks/ 64 条纯轨道。
+          if [ -d "$MOD/animations" ]; then echo "::error::旧整包 animations 目录回潮进包（应已被轨道化替代）"; exit 1; fi
+          NT=$(find "$MOD/animation-tracks" -name "*.track.glb" | wc -l | tr -d ' ')
+          echo "AnatomyModule animation-tracks 数量：$NT（应 64）"
+          test "$NT" -eq 64 || { echo "::error::animation-tracks 不齐"; exit 1; }
+          test -f "$MOD/models/shared-human.glb" || { echo "::error::缺共享人体 shared-human.glb"; exit 1; }
           NM=$(find "$MOD/models" -name "*.glb" | wc -l | tr -d ' ')
-          echo "AnatomyModule models GLB 数量：$NM（应 2）"
-          test "$NM" -eq 2 || { echo "::error::models GLB 不齐"; exit 1; }
+          echo "AnatomyModule models GLB 数量：$NM（应 3：男女解剖模型 + shared-human）"
+          test "$NM" -eq 3 || { echo "::error::models GLB 不齐"; exit 1; }
           echo "AnatomyModule 资源齐全，OK"
           echo "== 内容校验 =="
           python3 - "$APP" <<'EOF'

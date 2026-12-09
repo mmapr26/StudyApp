@@ -23,6 +23,7 @@ struct ProfileView: View {
     }
     @State private var activeSheet: ActiveSheet?
     @State private var showClearAllAlert = false
+    @State private var showLogShare = false
     /// 直接观察 auth + cloudSync（登录/同步状态变化后账号卡要立即刷新；
     /// 只读 contentStore.cloudSync 不会触发视图更新）。
     @ObservedObject private var auth = FirebaseAuthStore.shared
@@ -43,6 +44,7 @@ struct ProfileView: View {
                 editAnnotationCard
                 toolsCard
                 versionCard
+                diagnosticsCard
             }
             .frame(maxWidth: contentMaxWidth)
             .frame(maxWidth: .infinity)
@@ -606,4 +608,41 @@ struct ProfileView: View {
         .padding(16)
         .studyCard()
     }
+}
+
+// MARK: - P1-6 诊断日志（导出本进程的结构化事件，供排查问题时发给开发者）
+
+extension ProfileView {
+    fileprivate var diagnosticsCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("诊断日志")
+                .appFont(isPad ? 19 : 17, .bold)
+            Text("只记录事件与耗时（内容加载、同步、3D 页面状态），不含卡片正文和账号信息；仅保存在本进程内存里，关掉 App 即清空。")
+                .appFont(12, .medium)
+                .foregroundColor(AppTheme.secondaryText)
+            Button("导出诊断日志") {
+                AppLog.event(.ui, "diagnosticLogExported")
+                showLogShare = true
+            }
+            .appFont(15, .semibold)
+            .foregroundColor(AppTheme.blue)
+            .accessibilityIdentifier("profile.exportDiagnostics")
+        }
+        .padding(16)
+        .studyCard()
+        .sheet(isPresented: $showLogShare) {
+            LogShareSheet(text: AppLog.exportText())
+        }
+    }
+}
+
+/// 系统分享面板（纯文本）：不引入第三方依赖。
+struct LogShareSheet: UIViewControllerRepresentable {
+    let text: String
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [text], applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
