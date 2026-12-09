@@ -1,5 +1,5 @@
 {
-  "version": "2.12.0",
-  "notes": "v2.12.0：3D 解剖界面全面优化与汉化（单套中文控件、模型贴合取景、信息卡三段式、竖屏底部抽屉同屏）；动作动画骨骼轨道化，包体 393MB→约 66MB；内容改为索引+懒解析，启动更快；3D 页加载失败有兜底提示与重试。",
-  "ipa_url": "https://github.com/mmapr26/StudyApp/releases/download/v2.12.0/StudyApp-v2.12.0.ipa"
+  "version": "2.13.0",
+  "notes": "界面汉化与同屏抽屉、启动懒解析、3D动作轨道化瘦身；新增错题本口径等37条单元测试与防回归CI",
+  "ipa_url": "https://github.com/mmapr26/StudyApp/releases/download/v2.13.0/StudyApp-v2.13.0.ipa"
 }
