@@ -647,20 +647,7 @@ final class StudyAppUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有「3D 解剖与训练」入口")
         row.tap()
         let retry = app.descendants(matching: .any)["anatomy.retry"].firstMatch
-        // TEMP-DIAG3（诊断后删除）：直读「重试」按钮的真实标识 + 全量枚举。
-        if !retry.waitForExistence(timeout: 60) {
-            var info: [String] = []
-            let byLabel = app.buttons["重试"].firstMatch
-            info.append("btnID=\(byLabel.exists ? byLabel.identifier : "<none>")")
-            info.append("matchBtnID=\(app.buttons.matching(identifier: "anatomy.retry").count)")
-            info.append("matchAnyID=\(app.descendants(matching: .any).matching(identifier: "anatomy.retry").count)")
-            let btns = app.buttons.allElementsBoundByIndex
-            info.append("btnCount=\(btns.count)")
-            for b in btns {
-                info.append("B[\(String(b.label.prefix(24)))|\(b.identifier)]")
-            }
-            XCTFail("TEMP-DIAG3 " + info.joined(separator: " ; "))
-        }
+        XCTAssertTrue(retry.waitForExistence(timeout: 60), "3D 页没进失败态（没有「重试」按钮），可能无限加载中")
         XCTAssertTrue(app.staticTexts["3D 模型加载失败"].exists, "失败态没有中文说明")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
