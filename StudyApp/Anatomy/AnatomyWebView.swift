@@ -70,7 +70,12 @@ struct AnatomyWebViewScreen: View {
         .onDisappear { session.endScreenPresentation() }
     }
 
-    /// P1-5 失败态：说明 + 重试（重建 WebView）。标识 anatomy.failed / anatomy.retry 供 UI 测试定位。
+    /// P1-5 失败态：说明 + 重试（重建 WebView）。标识 anatomy.retry 供 UI 测试定位。
+    /// 构造注意（v2.13.0 CI 三轮实测教训）：标题式 Button("重试") + 默认样式
+    /// + 外层 VStack 挂容器标识的组合下，按钮按标识 anatomy.retry 永远查不到
+    ///（按钮按文字标签可查、失败视图确定已渲染）。改为本 App 内已验证可查的
+    /// 构造：label 视图承载全部视觉样式 + .buttonStyle(.plain) + 标识挂
+    /// Button 本体最后；容器不再挂标识。视觉与行为与原构造一致。
     private func failureView(message: String) -> some View {
         VStack(spacing: 14) {
             Image(systemName: "exclamationmark.triangle")
@@ -83,21 +88,19 @@ struct AnatomyWebViewScreen: View {
                 .foregroundColor(AppTheme.secondaryText)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
-            // 标识必须紧贴 Button 本体：隔着 background/cornerRadius 等
-            // 容器型修饰符再挂，标识会落到外层包装视图（非无障碍元素）上丢失，
-            // UI 测试按 anatomy.retry 永远找不到（v2.13.0 CI 实测：失败视图
-            // 已渲染、标题文字可查，唯独重试按钮按标识查不到）。
-            Button("重试") { session.retry() }
-                .accessibilityIdentifier("anatomy.retry")
-                .appFont(15, .semibold)
-                .foregroundColor(.white)
-                .padding(.horizontal, 28)
-                .padding(.vertical, 10)
-                .background(AppTheme.blue)
-                .cornerRadius(10)
+            Button { session.retry() } label: {
+                Text("重试")
+                    .appFont(15, .semibold)
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 28)
+                    .padding(.vertical, 10)
+                    .background(AppTheme.blue)
+                    .cornerRadius(10)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("anatomy.retry")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .accessibilityIdentifier("anatomy.failed")
     }
 }
 
