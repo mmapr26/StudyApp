@@ -1,7 +1,7 @@
 // 字体自定义（v2.13.x）：「Aa」按钮 → 小面板（字号 5 档 + 颜色 5 档预设），
 // 点完即生效即关；目录与卡片（教基/体育各一处）改前改后截图留证；
 // 深色模式用启动参数喂设置（参数域不落盘，不污染其他用例），截图验可读。
-// 面板写入的真实 UserDefaults（颜色）会在用例结尾改回默认黑，不给后续用例留状态。
+// 面板写入的真实 UserDefaults（颜色+字号）会在用例结尾改回默认（默认黑+跟随系统），不给后续用例留状态。
 
 import XCTest
 
@@ -100,11 +100,13 @@ final class FontSettingsUITests: XCTestCase {
                       "运动解剖学子章节/单元没出现")
         shot("08-体育子章节-墨蓝特大")
 
-        // 收尾：颜色改回默认黑，不给后续用例留状态（字号特大本来就是现行默认档，不动）
+        // 收尾：颜色与字号都改回默认（默认黑 + 跟随系统），不给后续用例留状态
         app.buttons["教基"].firstMatch.tap()
         XCTAssertTrue(chapter.waitForExistence(timeout: 10), "切回教基目录失败")
         openPanel()
         pickInPanel("fontSettings.color.default", label: "默认黑圆点")
+        openPanel()
+        pickInPanel("fontSettings.size.system", label: "跟随系统档")
     }
 
     // MARK: - 深色模式：墨蓝在深底上仍可读（启动参数喂设置，不落盘）
