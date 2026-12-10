@@ -18,6 +18,57 @@ final class DisplaySettings: ObservableObject {
             case .extraLarge: return "特大"
             }
         }
+        /// 字体面板里的短标签（5 档并排一排，长标签放不下）
+        var shortLabel: String {
+            switch self {
+            case .system: return "系统"
+            case .small: return "小"
+            case .standard: return "标准"
+            case .large: return "大"
+            case .extraLarge: return "特大"
+            }
+        }
+    }
+
+    /// 字体颜色预设（v2.13.x 新增，用户点名要）：只给适合长时间阅读的墨色，
+    /// 不做取色器。作用于目录与卡片的正文主色（标题/正文）；次要文字与强调蓝不受影响。
+    /// 每档都是动态色：浅色模式用深墨色，深色模式自动换成对应的浅色版，
+    /// 保证深底上也可读（面板里的圆点也用这个动态色，所见即所得）。
+    enum TextColorPreset: String, CaseIterable {
+        case `default`, darkGray, inkBlue, darkBrown, inkGreen
+        var label: String {
+            switch self {
+            case .default: return "默认黑"
+            case .darkGray: return "深灰"
+            case .inkBlue: return "墨蓝"
+            case .darkBrown: return "深棕"
+            case .inkGreen: return "墨绿"
+            }
+        }
+        /// 动态色本体（单测直接验它在深/浅色下的对比度，见 DisplaySettingsTests）
+        var uiColor: UIColor {
+            UIColor { trait in
+                let dark = trait.userInterfaceStyle == .dark
+                switch self {
+                case .default:
+                    return dark ? UIColor(red: 0.94, green: 0.94, blue: 0.96, alpha: 1)
+                                : UIColor(red: 0.08, green: 0.08, blue: 0.09, alpha: 1)
+                case .darkGray:
+                    return dark ? UIColor(red: 0.76, green: 0.77, blue: 0.80, alpha: 1)
+                                : UIColor(red: 0.26, green: 0.27, blue: 0.30, alpha: 1)
+                case .inkBlue:
+                    return dark ? UIColor(red: 0.60, green: 0.75, blue: 0.96, alpha: 1)
+                                : UIColor(red: 0.07, green: 0.19, blue: 0.38, alpha: 1)
+                case .darkBrown:
+                    return dark ? UIColor(red: 0.87, green: 0.71, blue: 0.55, alpha: 1)
+                                : UIColor(red: 0.29, green: 0.18, blue: 0.09, alpha: 1)
+                case .inkGreen:
+                    return dark ? UIColor(red: 0.62, green: 0.83, blue: 0.66, alpha: 1)
+                                : UIColor(red: 0.10, green: 0.26, blue: 0.16, alpha: 1)
+                }
+            }
+        }
+        var color: Color { Color(uiColor: uiColor) }
     }
 
     enum Density: String, CaseIterable {
@@ -62,6 +113,10 @@ final class DisplaySettings: ObservableObject {
     @Published var fontSizeRaw: String = UserDefaults.standard.string(forKey: "display.fontSize") ?? FontSizeOption.system.rawValue {
         didSet { UserDefaults.standard.set(fontSizeRaw, forKey: "display.fontSize") }
     }
+    /// 字体颜色预设（本机 UserDefaults，与字号同处保存；改完即时生效）
+    @Published var textColorRaw: String = UserDefaults.standard.string(forKey: "display.textColor") ?? TextColorPreset.default.rawValue {
+        didSet { UserDefaults.standard.set(textColorRaw, forKey: "display.textColor") }
+    }
     @Published var densityRaw: String = UserDefaults.standard.string(forKey: "display.density") ?? Density.comfortable.rawValue {
         didSet { UserDefaults.standard.set(densityRaw, forKey: "display.density") }
     }
@@ -79,6 +134,9 @@ final class DisplaySettings: ObservableObject {
     @Published private(set) var systemScale: CGFloat = 1.0
 
     var fontSize: FontSizeOption { FontSizeOption(rawValue: fontSizeRaw) ?? .system }
+    var textColorPreset: TextColorPreset { TextColorPreset(rawValue: textColorRaw) ?? .default }
+    /// 目录与卡片正文的主色（动态色，深色模式自动换浅色版）
+    var textColor: Color { textColorPreset.color }
     var density: Density { Density(rawValue: densityRaw) ?? .comfortable }
     var padLayout: PadLayout { PadLayout(rawValue: padLayoutRaw) ?? .grid2 }
     var switchMode: SwitchMode { SwitchMode(rawValue: switchModeRaw) ?? .both }
@@ -146,6 +204,7 @@ final class DisplaySettings: ObservableObject {
 
     func restoreDefaults() {
         fontSizeRaw = FontSizeOption.system.rawValue
+        textColorRaw = TextColorPreset.default.rawValue
         densityRaw = Density.comfortable.rawValue
         padLayoutRaw = PadLayout.grid2.rawValue
         switchModeRaw = SwitchMode.both.rawValue
@@ -192,10 +251,26 @@ struct AppFontModifier: ViewModifier {
     }
 }
 
+// MARK: - 正文主色（字体颜色预设）
+///
+/// 挂在目录列表 / 卡片容器上：容器内没有显式指定颜色的文字（目录名、卡片标题、
+/// 正文）统一走用户选的预设色；显式写了次要色/强调蓝的文字不受影响。
+struct AppTextColorModifier: ViewModifier {
+    @EnvironmentObject var display: DisplaySettings
+    func body(content: Content) -> some View {
+        content.foregroundColor(display.textColor)
+    }
+}
+
 extension View {
     /// 默认字重 medium（正文 400→500 定版）：未显式给字重的文字不再用 regular。
     func appFont(_ base: CGFloat, _ weight: Font.Weight = .medium) -> some View {
         modifier(AppFontModifier(base: base, weight: weight, serif: false))
+    }
+
+    /// 目录与卡片的正文主色 = 「字体」面板里选的颜色预设（见 DisplaySettings.TextColorPreset）。
+    func appTextColor() -> some View {
+        modifier(AppTextColorModifier())
     }
 
     /// 正文专用：宋体（方案 A，v2.4.2）。只用在详情页正文，标题/标签/按钮保持黑体。

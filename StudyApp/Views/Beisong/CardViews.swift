@@ -169,6 +169,7 @@ struct NoteBlock: View {
 /// 行里不用 NavigationLink，全部走按钮 + 调用方的选择态，避免一行里两个链接互相抢点。
 
 struct SearchHitGroupRow: View {
+    @EnvironmentObject var display: DisplaySettings
     let group: SearchHitGroup
     let chipLabel: (SearchHit) -> String
     let onSelect: (SearchHit) -> Void
@@ -188,7 +189,7 @@ struct SearchHitGroupRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(group.best.title)
                         .appFont(15, .semibold)
-                        .foregroundColor(.primary)
+                        .foregroundColor(display.textColor)
                         .multilineTextAlignment(.leading)
                     Text(group.best.subtitle)
                         .appFont(12, .medium)

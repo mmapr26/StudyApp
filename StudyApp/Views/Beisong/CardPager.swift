@@ -170,6 +170,7 @@ struct BeisongCardPagerView: View {
                                     header
                                     answerBody
                                 }
+                                .appTextColor()
                                 .padding(16)
                                 .background(
                                     GeometryReader { g in
@@ -606,6 +607,7 @@ struct TiyuCardPagerView: View {
                                     header
                                     answerBody
                                 }
+                                .appTextColor()
                                 .padding(16)
                                 .background(
                                     GeometryReader { g in

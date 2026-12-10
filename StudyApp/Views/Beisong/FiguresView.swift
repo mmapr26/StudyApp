@@ -132,6 +132,7 @@ func figureSchoolGroups(content: StudyContent?, query: String, starFilter: Int =
 /// iPhone 上是分类视图顶部的可折叠区块；iPad 上放在教基左栏人物条目之下。
 /// 搜人物 / 星级过滤时跟随过滤：无匹配的类/子类不显示。
 struct FiguresDirectoryView: View {
+    @EnvironmentObject var display: DisplaySettings
     let groups: [FigureDirectoryGroup]
     @ObservedObject var dirState: FiguresDirectoryState
     let onJump: (FigureJumpTarget) -> Void
@@ -186,7 +187,7 @@ struct FiguresDirectoryView: View {
                                 HStack(spacing: 6) {
                                     Text(sub.name)
                                         .appFont(13, .medium)
-                                        .foregroundColor(.primary)
+                                        .foregroundColor(display.textColor)
                                     Spacer()
                                     Text("\(sub.count) 人")
                                         .appFont(12, .medium)
@@ -348,6 +349,7 @@ struct FiguresView: View {
                     }
                 }
                 .pageListStyle()
+                .appTextColor()
                 .listStyle(.plain)
             }
         }
@@ -444,6 +446,7 @@ struct FiguresView: View {
             }
         }
         .pageListStyle()
+        .appTextColor()
         .listStyle(.plain)
     }
 
@@ -563,6 +566,7 @@ struct FiguresView: View {
                     }
                 }
                 .pageListStyle()
+                .appTextColor()
                 .listStyle(.plain)
             }
         }

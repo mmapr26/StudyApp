@@ -96,6 +96,7 @@ struct MindmapUnitsView: View {
             }
         }
         .pageListStyle()
+        .appTextColor()
         .navigationTitle("体育思维导图")
         // P0-2 懒解析：导图单元是重数据，进导图列表时才物化完整内容。
         .onAppear { contentStore.ensureFullContent() }
@@ -123,6 +124,7 @@ struct MindmapUnitDetailView: View {
                 }
                 treeSection
             }
+            .appTextColor()
             .padding(16)
         }
         .background(AppTheme.pageBackground)
