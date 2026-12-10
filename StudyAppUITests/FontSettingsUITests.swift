@@ -59,8 +59,12 @@ final class FontSettingsUITests: XCTestCase {
         let el = app.descendants(matching: .any)[identifier].firstMatch
         XCTAssertTrue(el.waitForExistence(timeout: 5), "面板里没有\(label)")
         el.tap()
-        // 点完即关：预览行应随面板一起消失
-        waitGone(app.descendants(matching: .any)["fontSettings.preview"].firstMatch)
+        // 点完即关：预览行应随面板一起消失（慢 runner 上首点可能被吞，补点一次）
+        let preview = app.descendants(matching: .any)["fontSettings.preview"].firstMatch
+        let deadline = Date().addingTimeInterval(2)
+        while Date() < deadline, preview.exists { Thread.sleep(forTimeInterval: 0.2) }
+        if preview.exists, el.exists { el.tap() }
+        waitGone(preview)
     }
 
     // MARK: - 主流程：面板改字号+颜色，教基目录→卡片→详情、体育目录逐处截图

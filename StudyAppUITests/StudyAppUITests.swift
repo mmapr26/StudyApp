@@ -30,7 +30,7 @@ final class StudyAppUITests: XCTestCase {
         // v2.5.0 起正式版手指不能书写（只滚卡）；模拟器合成的全是手指触摸，
         // 绘制类测试带 -uitest-finger-draw 放行参数启动，才能继续验落笔出墨。
         // 正式版的分流行为由测试 ⑬ 用不带参数的启动单独验。
-        app.launchArguments = ["-uitest-finger-draw"]
+        app.launchArguments = ["-uitest-finger-draw", "-display.fontSize", "system", "-display.textColor", "default"]
         app.launch()
         dismissUpdateAlertIfNeeded()
     }
@@ -109,6 +109,19 @@ final class StudyAppUITests: XCTestCase {
     /// press-drag 可能整段被吞、偏移恒 0，连重试 3 次都栽在同一处；断言不变，
     /// 只是给合成手势多次机会并换按压时长/落点，滚不动仍如实失败）。
     private func dragUntilScrolled(x: CGFloat = 0.6) -> Int {
+        // 先对详情 ScrollView 本体 swipeUp（元素级手势比窗口坐标拖更稳）
+        let scroll = app.scrollViews["beisong.detailScroll"].firstMatch
+        if scroll.waitForExistence(timeout: 5) {
+            for _ in 0..<2 {
+                scroll.swipeUp()
+                let deadline = Date().addingTimeInterval(3)
+                while Date() < deadline {
+                    let after = scrollOffset()
+                    if after < -20 { return after }
+                    Thread.sleep(forTimeInterval: 0.2)
+                }
+            }
+        }
         let window = app.windows.firstMatch
         for (press, fromY, toY) in [(0.1, 0.75, 0.25), (0.3, 0.7, 0.3), (0.05, 0.8, 0.2)] {
             let start = window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: fromY))
@@ -121,6 +134,15 @@ final class StudyAppUITests: XCTestCase {
                 Thread.sleep(forTimeInterval: 0.2)
             }
         }
+        // 诊断留证：滚不动时把现场截图+几何打进日志，下一轮不用猜
+        let att = XCTAttachment(screenshot: app.screenshot())
+        att.name = "scroll-diag"
+        att.lifetime = .keepAlways
+        add(att)
+        NSLog("SCROLL-DIAG window=%@ scrollExists=%@ scrollFrame=%@ offset=%d",
+              NSStringFromCGRect(window.frame),
+              scroll.exists ? "yes" : "no",
+              NSStringFromCGRect(scroll.frame), scrollOffset())
         return scrollOffset()
     }
 
@@ -355,6 +377,7 @@ final class StudyAppUITests: XCTestCase {
     func testFingerDragScrollsCardWithoutDrawing() {
         app.terminate()
         app = XCUIApplication()
+        app.launchArguments = ["-display.fontSize", "system", "-display.textColor", "default"]
         app.launch()
         dismissUpdateAlertIfNeeded()
         openFirstBeisongCard()
@@ -390,6 +413,7 @@ final class StudyAppUITests: XCTestCase {
     func testSwipeInAnnotationModeFlipsCard() {
         app.terminate()
         app = XCUIApplication()
+        app.launchArguments = ["-display.fontSize", "system", "-display.textColor", "default"]
         app.launch()
         dismissUpdateAlertIfNeeded()
         openFirstBeisongCard()

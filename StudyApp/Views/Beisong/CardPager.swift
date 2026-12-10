@@ -182,6 +182,7 @@ struct BeisongCardPagerView: View {
                             }
                         }
                         .coordinateSpace(name: "cardScroll")
+                        .accessibilityIdentifier("beisong.detailScroll")
                         .id(index)
                         .transition(.asymmetric(insertion: .move(edge: slideEdge).combined(with: .opacity),
                                                 removal: .opacity))
@@ -619,6 +620,7 @@ struct TiyuCardPagerView: View {
                             }
                         }
                         .coordinateSpace(name: "cardScroll")
+                        .accessibilityIdentifier("tiyu.detailScroll")
                         .id(index)
                         .transition(.asymmetric(insertion: .move(edge: slideEdge).combined(with: .opacity),
                                                 removal: .opacity))
