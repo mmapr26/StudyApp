@@ -757,9 +757,11 @@ final class StudyAppUITests: XCTestCase {
         add(XCTAttachment(screenshot: app.screenshot()))
         playBtn.tap()
 
-        // 同屏播放：播放器「关闭」按钮出现，且人还在解剖页（没跳新页）
-        let closeBtn = webView.buttons["关闭"].firstMatch
-        XCTAssertTrue(closeBtn.waitForExistence(timeout: 90), "点播放后同屏播放器没出现（无「关闭」按钮）")
+        // 同屏播放：播放器「关闭播放器」按钮出现（模块 aria-label 实名；
+        // 查「关闭」会误中信息卡的 ×，点了整卡关闭、回不了动作列表——
+        // v2.13.2 第十轮实测），且人还在解剖页（没跳新页）
+        let closeBtn = webView.buttons.containing(NSPredicate(format: "label CONTAINS '关闭播放器'")).firstMatch
+        XCTAssertTrue(closeBtn.waitForExistence(timeout: 90), "点播放后同屏播放器没出现（无「关闭播放器」按钮）")
         XCTAssertTrue(app.navigationBars["3D 解剖与训练"].firstMatch.exists, "播放动画后离开了解剖页（不应跳页）")
         add(XCTAttachment(screenshot: app.screenshot()))
 
