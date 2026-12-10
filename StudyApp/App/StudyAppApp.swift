@@ -13,6 +13,8 @@ struct StudyAppApp: App {
     @StateObject private var updateChecker = UpdateChecker()
     @StateObject private var displaySettings = DisplaySettings()
     @StateObject private var overridesStore = CardOverridesStore()
+    @StateObject private var compareBasket = CompareBasketStore()
+    @StateObject private var savedCompares = SavedCompareStore()
 
     var body: some Scene {
         WindowGroup {
@@ -23,6 +25,8 @@ struct StudyAppApp: App {
                 .environmentObject(updateChecker)
                 .environmentObject(displaySettings)
                 .environmentObject(overridesStore)
+                .environmentObject(compareBasket)
+                .environmentObject(savedCompares)
                 .task {
                     // 启动时自动检查一次新版安装包（有新版且本版本没弹过，才弹轻提示）
                     await updateChecker.checkOnLaunch()

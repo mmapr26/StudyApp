@@ -269,6 +269,9 @@ struct BeisongCardPagerView: View {
                         }
                     }
                     ToolbarItem(placement: .navigationBarTrailing) {
+                        CompareToggleButton(ref: .beisong(card))
+                    }
+                    ToolbarItem(placement: .navigationBarTrailing) {
                         CheckButton(checked: progressStore.isChecked(card.id)) {
                             progressStore.toggle(card.id)
                         }
@@ -707,6 +710,9 @@ struct TiyuCardPagerView: View {
                         }
                     }
                     ToolbarItem(placement: .navigationBarTrailing) {
+                        CompareToggleButton(ref: .tiyu(card))
+                    }
+                    ToolbarItem(placement: .navigationBarTrailing) {
                         CheckButton(checked: progressStore.isChecked(card.id)) {
                             progressStore.toggle(card.id)
                         }
@@ -1035,6 +1041,11 @@ struct FigureDetailPagerView: View {
                     .simultaneousGesture(drag)
             }
             .background(AppTheme.pageBackground)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    CompareToggleButton(ref: .figure(figure))
+                }
+            }
             .onAppear { currentFigureId = figure.id }
             .onChange(of: index) { _ in
                 dragOffset = 0

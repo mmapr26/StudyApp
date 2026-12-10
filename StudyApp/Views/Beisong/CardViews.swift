@@ -173,6 +173,8 @@ struct SearchHitGroupRow: View {
     let group: SearchHitGroup
     let chipLabel: (SearchHit) -> String
     let onSelect: (SearchHit) -> Void
+    /// 卡片对比入口（搜索结果同样可加入对比篮）；nil = 不显示。
+    var compareRef: CompareItemRef? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -184,6 +186,9 @@ struct SearchHitGroupRow: View {
                                        accessibilityId: "autofreq.knowledge.\(group.best.cardId)",
                                        jumpTitle: group.best.title)
                 Spacer()
+                if let compareRef {
+                    CompareToggleButton(ref: compareRef)
+                }
             }
             Button { onSelect(group.best) } label: {
                 VStack(alignment: .leading, spacing: 4) {

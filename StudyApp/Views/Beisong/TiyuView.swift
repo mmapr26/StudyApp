@@ -137,6 +137,12 @@ struct TiyuView: View {
         VStack(spacing: 0) {
             sidebarHeader
             sidebarSearchField
+            if !searching {
+                // 「对比」目录入口：搜索框下方、学科列表上方（已保存对比，与教基共用）
+                SavedComparesEntry()
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+            }
             List(selection: $selectedSubjectName) {
             if searching {
                 sidebarSearchResults
@@ -206,13 +212,14 @@ struct TiyuView: View {
                 ForEach(groups) { group in
                     SearchHitGroupRow(group: group, chipLabel: { occ in
                         occ.locationId
-                    }) { occ in
+                    }, onSelect: { occ in
                         contentStore.ensureFullContent()
                         if let card = contentStore.tiyuCard(id: occ.cardId) {
                             selectedSubjectName = card.subject
                             selectedSubchapterName = card.subchapter
                         }
-                    }
+                    }, compareRef: CompareItemRef(kind: .tiyu, cardId: group.best.cardId,
+                                                  title: group.best.title, stars: group.best.stars))
                 }
             }
         }
@@ -266,6 +273,10 @@ struct TiyuView: View {
             if searching {
                 searchResults
             } else {
+                // 「对比」目录入口：学科列表上方（已保存对比，与教基共用）
+                SavedComparesEntry()
+                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                    .listRowSeparator(.hidden)
                 ForEach(subjects) { subject in
                     subjectDirectoryRow(subject)
                 }
@@ -350,11 +361,11 @@ struct TiyuView: View {
                         Image(systemName: expanded ? "chevron.down" : "chevron.right")
                             .appFont(12, .semibold)
                             .foregroundColor(AppTheme.secondaryText)
-                            .frame(width: 20, height: 28)
+                            .frame(width: 20, height: 22)
                     }
                     .buttonStyle(.plain)
                 } else {
-                    Color.clear.frame(width: 20, height: 28)
+                    Color.clear.frame(width: 20, height: 22)
                 }
                 Button { selectSubject(subject) } label: {
                     subjectRow(subject)
@@ -368,6 +379,8 @@ struct TiyuView: View {
                 }
             }
         }
+        // 目录紧凑化：同教基目录，行上下 insets 收到 1pt
+        .listRowInsets(EdgeInsets(top: 1, leading: 16, bottom: 1, trailing: 16))
     }
 
     private func subchapterDirectoryRow(subject: TiyuSubject, subchapter: TiyuSubchapter) -> some View {
@@ -388,7 +401,7 @@ struct TiyuView: View {
                     .foregroundColor(AppTheme.blue)
             }
             .padding(.leading, 28)
-            .padding(.vertical, 5)
+            .padding(.vertical, 3)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -399,10 +412,11 @@ struct TiyuView: View {
         let cards = cards(of: subject.name)
         let hot = cards.filter { $0.kind == "zg" && $0.stars >= 3 }.count >= 15
         return HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 // v2.8.4：同教基目录行——名称独占一行，徽标挪到副行防挤窄竖排。
+                // 紧凑化（2026-12-10，与教基目录同批）：字号与行距收紧，元素不变。
                 Text(subject.name)
-                    .appFont(16, .semibold)
+                    .appFont(15, .semibold)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -425,7 +439,6 @@ struct TiyuView: View {
                 .appFont(13, .semibold)
                 .foregroundColor(AppTheme.blue)
         }
-        .padding(.vertical, 2)
     }
 
     // MARK: 搜索（标题命中在前，星级 / 高频优先；同一题跨小节合并成一条挂小节标签；最多 30 组）
@@ -441,11 +454,12 @@ struct TiyuView: View {
                 ForEach(groups) { group in
                     SearchHitGroupRow(group: group, chipLabel: { occ in
                         occ.locationId
-                    }) { occ in
+                    }, onSelect: { occ in
                         contentStore.ensureFullContent()
                         selectedSearchCard = TiyuSearchDestination(cardId: occ.cardId)
                         showSearchCard = true
-                    }
+                    }, compareRef: CompareItemRef(kind: .tiyu, cardId: group.best.cardId,
+                                                  title: group.best.title, stars: group.best.stars))
                 }
             }
         }
@@ -579,7 +593,7 @@ struct TiyuSubjectView: View {
                         let cards = cards(of: sub.name)
                         NavigationLink(destination: TiyuSubchapterCardsView(subject: subject, subchapterName: sub.name)) {
                             HStack(spacing: 10) {
-                                VStack(alignment: .leading, spacing: 3) {
+                                VStack(alignment: .leading, spacing: 2) {
                                     Text(sub.name)
                                         .appFont(15, .semibold)
                                     Text("\(cards.count) 卡")
@@ -591,7 +605,6 @@ struct TiyuSubjectView: View {
                                     .appFont(13, .semibold)
                                     .foregroundColor(AppTheme.blue)
                             }
-                            .padding(.vertical, 2)
                         }
                     }
                 }
@@ -864,6 +877,7 @@ struct TiyuCardRow: View {
                 .accessibilityIdentifier("tiyu.card.\(card.id)")
             }
             CardDragHandle(cardId: card.id, dragState: dragState)
+            CompareToggleButton(ref: .tiyu(card))
         }
         .padding(.vertical, 2)
     }

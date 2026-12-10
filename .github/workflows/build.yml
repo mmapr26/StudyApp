@@ -114,15 +114,17 @@ jobs:
           echo "device=$DEVICE" >> "$GITHUB_OUTPUT"
           echo "用模拟器：$DEVICE"
 
-      - name: 跑刷题 UI 测试（iPhone）
+      - name: 跑刷题+对比 UI 测试（iPhone）
         run: |
           # flaky 治理（P1-7）：同 iPad job，只重跑失败用例、上限 3 次。
+          # CompareUITests：类内按 idiom 自跳过，iPhone job 只实际跑竖屏页签用例。
           xcodebuild test \
             -project StudyApp.xcodeproj \
             -scheme StudyApp \
             -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.device }}" \
             -only-testing:StudyAppUITests/QuizUITests \
             -only-testing:StudyAppUITests/QuizJumpUITests \
+            -only-testing:StudyAppUITests/CompareUITests \
             -resultBundlePath build/TestResults-iPhone.xcresult \
             -retry-tests-on-failure \
             -test-iterations 3 \
