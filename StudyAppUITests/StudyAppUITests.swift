@@ -622,6 +622,79 @@ final class StudyAppUITests: XCTestCase {
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
+    /// ㉕ v2.13.2：解剖模块界面改造验收——点模型出信息卡 → 展开「训练与考点」
+    /// → 动作列表为中文名（带英文小字）且有「播放动画」→ 点播放后播放器
+    /// 同屏内嵌出现（以播放器「关闭」按钮为标志），关闭后回到动作列表；
+    /// 全程不离开解剖页（导航标题始终在）。
+    func testAnatomyExerciseChineseAndInlinePlayer() {
+        let tiyuTab = app.buttons["学科体育"]
+        XCTAssertTrue(tiyuTab.waitForExistence(timeout: 15), "没有「学科体育」入口")
+        tiyuTab.firstMatch.tap()
+
+        let row = app.staticTexts["3D 解剖与训练"]
+        var swipes = 0
+        while !row.exists && swipes < 10 {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.75))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.35))
+            start.press(forDuration: 0.1, thenDragTo: end)
+            swipes += 1
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有「3D 解剖与训练」入口")
+        row.tap()
+
+        // 等模型加载完成（与 ㉒ 同口径，轮询 anatomy.status 标记）
+        let status = app.descendants(matching: .any)["anatomy.status"].firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 60), "解剖页状态标记没出现")
+        let deadline = Date().addingTimeInterval(240)
+        var lastLabel = ""
+        while Date() < deadline {
+            let fresh = app.descendants(matching: .any)["anatomy.status"].firstMatch
+            if fresh.exists {
+                let label = fresh.label
+                if !label.isEmpty { lastLabel = label }
+                if lastLabel.contains("modelLoaded") { break }
+            }
+            Thread.sleep(forTimeInterval: 5)
+        }
+        XCTAssertTrue(lastLabel.contains("modelLoaded"), "解剖模块未上报 modelLoaded（最后状态：\(lastLabel)）")
+
+        let webView = app.webViews.firstMatch
+        XCTAssertTrue(webView.waitForExistence(timeout: 30), "解剖页 WebView 不存在")
+
+        // 在模型腹部/胸部区域多点尝试，直到信息卡（带「肌群」行）出现
+        let cardMarker = webView.staticTexts.containing(NSPredicate(format: "label CONTAINS '肌群'")).firstMatch
+        var cardShown = false
+        for (fx, fy) in [(0.30, 0.45), (0.30, 0.38), (0.28, 0.34), (0.32, 0.34), (0.30, 0.55), (0.26, 0.42)] {
+            webView.coordinate(withNormalizedOffset: CGVector(dx: fx, dy: fy)).tap()
+            if cardMarker.waitForExistence(timeout: 6) { cardShown = true; break }
+        }
+        XCTAssertTrue(cardShown, "点模型后信息卡没出现")
+
+        // 展开「训练与考点」
+        let trainingHead = webView.buttons.containing(NSPredicate(format: "label CONTAINS '训练与考点'")).firstMatch
+        XCTAssertTrue(trainingHead.waitForExistence(timeout: 10), "信息卡里没有「训练与考点」段")
+        trainingHead.tap()
+
+        // 动作列表：中文名主显示（腹肌群列表首项应含中文），且存在「播放动画」
+        let zhName = webView.staticTexts.containing(NSPredicate(format: "label CONTAINS '仰卧起坐' OR label CONTAINS '卷腹' OR label CONTAINS '蹬车'")).firstMatch
+        XCTAssertTrue(zhName.waitForExistence(timeout: 15), "动作列表里没找到中文动作名")
+        let playBtn = webView.buttons["播放动画"].firstMatch
+        XCTAssertTrue(playBtn.waitForExistence(timeout: 15), "动作列表里没有「播放动画」按钮")
+        add(XCTAttachment(screenshot: app.screenshot()))
+        playBtn.tap()
+
+        // 同屏播放：播放器「关闭」按钮出现，且人还在解剖页（没跳新页）
+        let closeBtn = webView.buttons["关闭"].firstMatch
+        XCTAssertTrue(closeBtn.waitForExistence(timeout: 90), "点播放后同屏播放器没出现（无「关闭」按钮）")
+        XCTAssertTrue(app.navigationBars["3D 解剖与训练"].firstMatch.exists, "播放动画后离开了解剖页（不应跳页）")
+        add(XCTAttachment(screenshot: app.screenshot()))
+
+        // 关闭播放器 → 回到动作列表
+        closeBtn.tap()
+        XCTAssertTrue(playBtn.waitForExistence(timeout: 10), "关闭播放器后没回到动作列表")
+    }
+
     /// ㉔ P1-5：3D 页失败态可达——用测试参数让入口指向不存在的页面
     /// 并把加载超时缩到 3 秒，页面必须进失败态并给出「重试」（重建 WebView），
     /// 不允许无限停在“加载中”。

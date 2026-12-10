@@ -52,6 +52,12 @@ StudyApp 内嵌包）分发时须保留本声明。
    - 许可：The Unlicense（公有领域）
    - 本项目已 fork 锁定：github.com/mmapr26/free-exercise-db
      （fork commit 1932bd844ae839ec2d9bcdc95be43f49636ee0d4）
+   - 动作示范图片（public/exercise-images/，2026-12-10 本地化）：同属
+     free-exercise-db 仓库资产（exercises/<动作 id>/0.jpg、1.jpg 起始/结束
+     姿势图），许可同为 The Unlicense；共 1,738 张，覆盖界面展示的 881 个
+     动作中的 869 个（其余 12 个条目在数据源中本身无图片字段，界面以
+     占位块展示）。由 scripts/fetch-exercise-images.mjs 一次性下载锁定，
+     运行时不依赖外链。
 
 4. 肌肉信息文本来源（src/data/muscleInfo.ts，逐条另有 source 字段）
    - 17 大肌群级信息：概述自 OpenStax《Anatomy and Physiology》2e，
