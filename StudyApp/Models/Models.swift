@@ -320,7 +320,8 @@ struct Figure: Decodable, Identifiable {
     let alsoSchool: [String]?
     /// 重要度（v18.8 新增；"★★★" / "★★" / "★"；旧缓存缺失时为 nil）。
     let importance: String?
-    /// 肖像文件名，如 img/001-老子.jpg；nil=无图（显示首字占位，绝不编图）
+    /// 肖像文件名，如 img/001.jpg（v2.13.1 起纯数字 ASCII 名，防侧载解压乱码；
+    /// 旧内容值 img/001-老子.jpg 由 PortraitLoader 按编号派生兼容）；nil=无图（显示首字占位，绝不编图）
     let portrait: String?
     /// 重要度换算成星数（0=未知，1–3）；星级过滤与行内星标共用。
     var importanceStars: Int { importance?.filter { $0 == "★" }.count ?? 0 }

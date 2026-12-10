@@ -246,12 +246,14 @@ struct PortraitImage: View {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
+                    .accessibilityIdentifier("portrait.image")
             } else {
                 ZStack {
                     AppTheme.noteBackground
                     Text(String(name.prefix(1)))
                         .font(.system(size: (size * 0.42).rounded(), weight: .bold))
                         .foregroundColor(AppTheme.blue)
+                        .accessibilityIdentifier("portrait.placeholder")
                 }
             }
         }
@@ -318,23 +320,53 @@ enum PortraitLoader {
         }
     }
 
-    /// 包内找肖像：Portraits 子目录 -> 包根目录 -> 枚举包内（兜底，只在首次缺失时跑一次）。
-    /// 按显示尺寸等比裁成缩略图（和界面上的 scaledToFill 裁法一致，不拉伸）。
-    private static func decode(fileName: String, pixelSize: CGFloat) -> UIImage? {
+    /// 候选文件名：原名 + 纯数字编号名（053-巴甫洛夫.jpg → 053.jpg）。
+    ///
+    /// v2.13.1 根因修复：包内肖像自本版起只用 ASCII 数字名（053.jpg）。
+    /// IPA 本质是 zip，旧中文名条目在 zip 里是「UTF-8 字节但无 UTF-8 标志位」，
+    /// 侧载安装的解压环节按 CP437 等传统编码解释就会落盘成乱码名——文件在包里、
+    /// 数量也对，但按正确名一个都找不到（v2.13.0 真机实锤：模拟器/Xcode 直装
+    /// 不走 zip 解压所以一切正常，真机侧载则 137 张全灭、只剩首字占位）。
+    /// ASCII 名在任何编码解释下字节不变，从根上免疫；这里再按编号派生候选名，
+    /// 是为了让已发布的旧内容值（img/053-巴甫洛夫.jpg）也能命中新文件名。
+    private static func candidateNames(for fileName: String) -> [String] {
+        var names = [fileName]
         let base = (fileName as NSString).deletingPathExtension
         let ext = (fileName as NSString).pathExtension
-        var url: URL?
-        if let u = Bundle.main.url(forResource: base, withExtension: ext, subdirectory: "Portraits") {
-            url = u
-        } else if let u = Bundle.main.url(forResource: base, withExtension: ext) {
-            url = u
-        } else if let resourceURL = Bundle.main.resourceURL {
-            let enumerator = FileManager.default.enumerator(at: resourceURL, includingPropertiesForKeys: nil)
-            while let file = enumerator?.nextObject() as? URL {
-                if file.lastPathComponent == fileName { url = file; break }
+        let digits = base.prefix { $0.isNumber }
+        if !digits.isEmpty {
+            let ascii = "\(digits).\(ext)"
+            if ascii != fileName { names.append(ascii) }
+        }
+        return names
+    }
+
+    /// 包内定位肖像文件：逐个候选名试 Portraits 子目录 -> 包根目录，最后枚举兜底。
+    private static func locate(fileName: String) -> URL? {
+        let candidates = candidateNames(for: fileName)
+        for name in candidates {
+            let base = (name as NSString).deletingPathExtension
+            let ext = (name as NSString).pathExtension
+            if let u = Bundle.main.url(forResource: base, withExtension: ext, subdirectory: "Portraits") {
+                return u
+            }
+            if let u = Bundle.main.url(forResource: base, withExtension: ext) {
+                return u
             }
         }
-        guard let u = url,
+        if let resourceURL = Bundle.main.resourceURL {
+            let wanted = Set(candidates)
+            let enumerator = FileManager.default.enumerator(at: resourceURL, includingPropertiesForKeys: nil)
+            while let file = enumerator?.nextObject() as? URL {
+                if wanted.contains(file.lastPathComponent) { return file }
+            }
+        }
+        return nil
+    }
+
+    /// 按显示尺寸等比裁成缩略图（和界面上的 scaledToFill 裁法一致，不拉伸）。
+    private static func decode(fileName: String, pixelSize: CGFloat) -> UIImage? {
+        guard let u = locate(fileName: fileName),
               let data = try? Data(contentsOf: u),
               let img = UIImage(data: data) else { return nil }
         let target = CGSize(width: pixelSize, height: pixelSize)
