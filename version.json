@@ -1,5 +1,5 @@
 {
-  "version": "2.13.3",
-  "notes": "v2.13.3：字体自定义——目录与卡片可调字号+5档墨色预设（Aa 面板，教基/体育目录与卡片页、我的→显示与布局）",
-  "ipa_url": "https://github.com/mmapr26/StudyApp/releases/download/v2.13.3/StudyApp-v2.13.3.ipa"
+  "version": "2.13.4",
+  "notes": "卡片对比（篮子上限6张/分栏横滑/网格/保存对比目录）+ 目录紧凑化",
+  "ipa_url": "https://github.com/mmapr26/StudyApp/releases/download/v2.13.4/StudyApp-v2.13.4.ipa"
 }
