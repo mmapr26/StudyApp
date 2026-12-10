@@ -27,17 +27,16 @@ final class PortraitDiagUITests: XCTestCase {
     }
 
     func testPortraitDiag() {
-        // 教基左栏/列表里的人物总表入口
-        let entry = app.staticTexts["人物总表 · 200 位"].firstMatch
-        if !entry.waitForExistence(timeout: 10) {
-            // iPad 左栏是 Label（可能落在 buttons 里），退而求其次按谓词找
-            let any = app.descendants(matching: .any)
-                .matching(NSPredicate(format: "label CONTAINS %@", "人物总表")).firstMatch
-            XCTAssertTrue(any.waitForExistence(timeout: 10), "找不到人物总表入口")
-            any.tap()
-        } else {
-            entry.tap()
+        // 教基左栏：人物总表入口在「附录」段，排在 32 章之后，必须先把左栏滚到底
+        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "人物总表")).firstMatch
+        let list = app.descendants(matching: .any)["beisong.chapterList"].firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 15), "教基左栏列表没出现")
+        for _ in 0..<25 where !entry.exists {
+            list.swipeUp()
+            _ = entry.waitForExistence(timeout: 1)
         }
+        XCTAssertTrue(entry.waitForExistence(timeout: 10), "滚到底也没找到人物总表入口")
+        entry.tap()
         // 等人物总表出来（标题含「人物总表」）
         let title = app.navigationBars.matching(NSPredicate(format: "identifier CONTAINS %@", "人物总表")).firstMatch
         _ = title.waitForExistence(timeout: 10)
