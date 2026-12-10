@@ -1,5 +1,5 @@
 {
-  "version": "2.13.2",
-  "notes": "v2.13.2：3D 解剖模块界面改造——动作名全汉化、示范图本地化、白底简洁化、右栏收窄、动画同屏内嵌播放",
-  "ipa_url": "https://github.com/mmapr26/StudyApp/releases/download/v2.13.2/StudyApp-v2.13.2.ipa"
+  "version": "2.13.3",
+  "notes": "v2.13.3：字体自定义——目录与卡片可调字号+5档墨色预设（Aa 面板，教基/体育目录与卡片页、我的→显示与布局）",
+  "ipa_url": "https://github.com/mmapr26/StudyApp/releases/download/v2.13.3/StudyApp-v2.13.3.ipa"
 }
