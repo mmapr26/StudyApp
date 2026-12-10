@@ -140,9 +140,9 @@ final class StudyAppUITests: XCTestCase {
         att.lifetime = .keepAlways
         add(att)
         NSLog("SCROLL-DIAG window=%@ scrollExists=%@ scrollFrame=%@ offset=%d",
-              NSStringFromCGRect(window.frame),
+              NSCoder.string(for: window.frame),
               scroll.exists ? "yes" : "no",
-              NSStringFromCGRect(scroll.frame), scrollOffset())
+              NSCoder.string(for: scroll.frame), scrollOffset())
         return scrollOffset()
     }
 
