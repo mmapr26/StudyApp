@@ -91,7 +91,13 @@ final class QuizJumpUITests: XCTestCase {
     private func openChapter1KnowledgeBadge() -> XCUIElement {
         // 稳定 identifier：List(selection:) 行元素类型会在 Button / Other 间漂移。
         let chapter1 = element("beisong.chapter.ch-edu-1")
-        XCTAssertTrue(chapter1.waitForExistence(timeout: 15), "教基章列表没出现")
+        if !chapter1.waitForExistence(timeout: 15) {
+            let att = XCTAttachment(screenshot: app.screenshot())
+            att.name = "diag-quizjump-noChapterList"
+            att.lifetime = .keepAlways
+            add(att)
+        }
+        XCTAssertTrue(chapter1.exists, "教基章列表没出现")
         XCTAssertTrue(scrollUntilHittable(chapter1, dragX: 0.14), "第 1 章行不可点")
         // 不能点行中心：跳转种子下第 1 章行内有「高频章」徽标，
         // 行中心正落在徽标上，点中徽标会打开跳转 sheet 而不是进

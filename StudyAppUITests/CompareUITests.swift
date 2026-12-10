@@ -16,6 +16,7 @@ final class CompareUITests: XCTestCase {
     override func setUp() {
         super.setUp()
         continueAfterFailure = false
+        XCUIDevice.shared.orientation = isPad ? .landscapeLeft : .portrait
         app = XCUIApplication()
         app.launch()
         dismissUpdateAlertIfNeeded()
@@ -103,8 +104,11 @@ final class CompareUITests: XCTestCase {
         } else {
             XCTAssertTrue(scrollUntilExists(entry, dragX: 0.5), "章节列表里找不到人物总表入口")
         }
+        shot("diag-openFigures-beforeTap")
         entry.tap()
-        XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 10), "人物总表搜索框没出现")
+        let found = app.searchFields.firstMatch.waitForExistence(timeout: 10)
+        if !found { shot("diag-openFigures-afterTap") }
+        XCTAssertTrue(found, "人物总表搜索框没出现")
     }
 
     /// 在人物总表里搜一个人并点他的对比小图标加入篮子。

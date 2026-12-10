@@ -78,6 +78,12 @@ final class AutoFreqUITests: XCTestCase {
             chapterList.swipeUp()
             _ = chapter6Badge.waitForExistence(timeout: 2)
         }
+        if !chapter6Badge.exists {
+            let att = XCTAttachment(screenshot: app.screenshot())
+            att.name = "diag-autofreq-noChapter6Badge"
+            att.lifetime = .keepAlways
+            add(att)
+        }
         XCTAssertTrue(chapter6Badge.exists,
                       "第 6 章压线进 Top 5，应有高频章徽标")
 
