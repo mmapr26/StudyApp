@@ -1,5 +1,5 @@
 {
-  "version": "2.13.0",
-  "notes": "界面汉化与同屏抽屉、启动懒解析、3D动作轨道化瘦身；新增错题本口径等37条单元测试与防回归CI",
-  "ipa_url": "https://github.com/mmapr26/StudyApp/releases/download/v2.13.0/StudyApp-v2.13.0.ipa"
+  "version": "2.13.1",
+  "notes": "修复人物肖像在真机侧载后全部显示占位的问题（肖像文件改纯数字名+加载兼容），其余同 v2.13.0",
+  "ipa_url": "https://github.com/mmapr26/StudyApp/releases/download/v2.13.1/StudyApp-v2.13.1.ipa"
 }
