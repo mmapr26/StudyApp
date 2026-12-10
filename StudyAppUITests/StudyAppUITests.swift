@@ -667,28 +667,26 @@ final class StudyAppUITests: XCTestCase {
         // 本页要 ~10 秒量级（WebGL 远程子树），拿 6 秒等待查页面元素判「点中
         // 没点中」会被快照延迟误杀（v2.13.2 第二轮 CI 实测：点位都送达了、
         // 判据却恒假）。选中确认后再查信息卡内容，等待都给足。
-        // 第三轮 CI 实测：18 次 XCUI 瞬时 .tap() 全部送达 WebView 却无一次
-        // 选中上报；而同构建在 Chromium 里 mouse.click 同链路可命中、真机
-        // 手指点选也已由用户截图实证（点开过信息卡）——瞬时合成触摸在
-        // WKWebView 的 WebGL 画布上不产生有效 click。改用带时长的 press
-        // 模拟真实手指接触（按下—停留—抬起、坐标不变）；先轻点画布左上
-        // 空角唤醒手势识别，再逐点 press。
+        // 第三/四轮 CI 实测：点位全按宽屏布局估的（模型中心 x≈0.30）连点
+        // 26 次零选中。本地探针（发版包原件 + Chromium，mouse/touch 双通道）
+        // 证明点选链路本身没问题、宽屏下模型中心确在页面 x≈0.30；但 App 里
+        // WebView 宽 <1100 时页面走窄屏抽屉布局、画布通宽、模型居中在
+        // x≈0.50——旧点位全落在模型左侧空白处。改法：点位先覆盖窄屏布局
+        // （x≈0.44–0.56），再覆盖宽屏布局；且躯干点位常先命中内脏（模块
+        // pick 对器官有优先级，器官卡无「肌群」行），所以判据直接看信息卡
+        // 的「肌群」标记逐点试，命中肌肉才算过。
         let cardMarker = webView.staticTexts.containing(NSPredicate(format: "label CONTAINS '肌群'")).firstMatch
-        webView.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.22)).tap()
-        Thread.sleep(forTimeInterval: 2)
         var selected = false
-        for (fx, fy) in [(0.30, 0.45), (0.30, 0.38), (0.28, 0.34), (0.32, 0.34), (0.30, 0.55), (0.26, 0.42), (0.30, 0.48), (0.34, 0.40)] {
+        let tapPoints: [(Double, Double)] = [
+            (0.44, 0.27), (0.56, 0.27), (0.50, 0.45), (0.47, 0.55), (0.53, 0.55),
+            (0.42, 0.40), (0.50, 0.38), (0.50, 0.50),
+            (0.24, 0.30), (0.36, 0.30), (0.30, 0.45), (0.28, 0.60), (0.30, 0.38),
+        ]
+        for (fx, fy) in tapPoints {
             webView.coordinate(withNormalizedOffset: CGVector(dx: fx, dy: fy)).press(forDuration: 0.35)
-            let dl = Date().addingTimeInterval(25)
-            while Date() < dl {
-                let s = app.descendants(matching: .any)["anatomy.status"].firstMatch
-                if s.exists, s.label.contains("structure") { selected = true; break }
-                Thread.sleep(forTimeInterval: 2)
-            }
-            if selected { break }
+            if cardMarker.waitForExistence(timeout: 15) { selected = true; break }
         }
-        XCTAssertTrue(selected, "点模型后页面没上报选中结构（宿主桥无 structure 状态）")
-        XCTAssertTrue(cardMarker.waitForExistence(timeout: 120), "选中后信息卡没出现（无「肌群」行）")
+        XCTAssertTrue(selected, "逐点点选后信息卡仍没出现「肌群」行（没选中肌肉）")
 
         // 展开「训练与考点」
         let trainingHead = webView.buttons.containing(NSPredicate(format: "label CONTAINS '训练与考点'")).firstMatch
