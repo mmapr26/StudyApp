@@ -105,6 +105,25 @@ final class StudyAppUITests: XCTestCase {
         return count
     }
 
+    /// 拖动滚卡直到 scrollOffset 变负（v2.13.3 轮实测：慢 runner 上单次合成
+    /// press-drag 可能整段被吞、偏移恒 0，连重试 3 次都栽在同一处；断言不变，
+    /// 只是给合成手势多次机会并换按压时长/落点，滚不动仍如实失败）。
+    private func dragUntilScrolled(x: CGFloat = 0.6) -> Int {
+        let window = app.windows.firstMatch
+        for (press, fromY, toY) in [(0.1, 0.75, 0.25), (0.3, 0.7, 0.3), (0.05, 0.8, 0.2)] {
+            let start = window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: fromY))
+            let end = window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: toY))
+            start.press(forDuration: press, thenDragTo: end)
+            let deadline = Date().addingTimeInterval(5)
+            while Date() < deadline {
+                let after = scrollOffset()
+                if after < -20 { return after }
+                Thread.sleep(forTimeInterval: 0.2)
+            }
+        }
+        return scrollOffset()
+    }
+
     // MARK: - 测试
 
     /// ① 启动后教基章列表能加载（第一章出现）。
@@ -258,17 +277,7 @@ final class StudyAppUITests: XCTestCase {
         let window = app.windows.firstMatch
         let top = scrollOffset()
         XCTAssertLessThan(abs(top), 20, "一进详情页 scrollMinY 就不是 0（起始偏移不对）")
-        let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.75))
-        let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.25))
-        start.press(forDuration: 0.1, thenDragTo: end)
-        // 等偏移同步：轮询等 scrollOffset 变负
-        var after = top
-        let deadline = Date().addingTimeInterval(5)
-        while Date() < deadline {
-            after = scrollOffset()
-            if after < -20 { break }
-            Thread.sleep(forTimeInterval: 0.2)
-        }
+        let after = dragUntilScrolled()
         XCTAssertLessThan(after, -20, "滚卡后 scrollMinY 没变负：偏移同步没跑，墨迹还是钉在屏幕上（v2.4.7 要修的就是这个）")
         // 滚回顶部，偏移要回来
         let backStart = window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.25))
@@ -351,18 +360,8 @@ final class StudyAppUITests: XCTestCase {
         openFirstBeisongCard()
         enterAnnotationMode()
         let c0 = strokeCount()
-        let window = app.windows.firstMatch
-        let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.68))
-        let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.32))
-        start.press(forDuration: 0.1, thenDragTo: end)
+        let after = dragUntilScrolled(x: 0.52)
         XCTAssertEqual(strokeCount(), c0, "手指拖动也出墨了：笔和手指没分开")
-        var after = scrollOffset()
-        let deadline = Date().addingTimeInterval(5)
-        while Date() < deadline {
-            after = scrollOffset()
-            if after < -20 { break }
-            Thread.sleep(forTimeInterval: 0.2)
-        }
         XCTAssertLessThan(after, -20, "手指拖动没滚卡：手指平移手势没驱动卡片滚动")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
