@@ -660,27 +660,38 @@ final class StudyAppUITests: XCTestCase {
         XCTAssertTrue(lastLabel.contains("modelLoaded"), "解剖模块未上报 modelLoaded（最后状态：\(lastLabel)）")
 
         let webView = app.webViews.firstMatch
-        XCTAssertTrue(webView.waitForExistence(timeout: 30), "解剖页 WebView 不存在")
+        XCTAssertTrue(webView.waitForExistence(timeout: 60), "解剖页 WebView 不存在")
 
-        // 在模型腹部/胸部区域多点尝试，直到信息卡（带「肌群」行）出现
+        // 点模型选中结构：先用原生状态通道确认选中——页面点中结构后经宿主桥
+        // 上报 "structure <key>"、写进 anatomy.status 标签。页面内 AX 快照在
+        // 本页要 ~10 秒量级（WebGL 远程子树），拿 6 秒等待查页面元素判「点中
+        // 没点中」会被快照延迟误杀（v2.13.2 第二轮 CI 实测：点位都送达了、
+        // 判据却恒假）。选中确认后再查信息卡内容，等待都给足。
         let cardMarker = webView.staticTexts.containing(NSPredicate(format: "label CONTAINS '肌群'")).firstMatch
-        var cardShown = false
+        var selected = false
         for (fx, fy) in [(0.30, 0.45), (0.30, 0.38), (0.28, 0.34), (0.32, 0.34), (0.30, 0.55), (0.26, 0.42)] {
             webView.coordinate(withNormalizedOffset: CGVector(dx: fx, dy: fy)).tap()
-            if cardMarker.waitForExistence(timeout: 6) { cardShown = true; break }
+            let dl = Date().addingTimeInterval(45)
+            while Date() < dl {
+                let s = app.descendants(matching: .any)["anatomy.status"].firstMatch
+                if s.exists, s.label.contains("structure") { selected = true; break }
+                Thread.sleep(forTimeInterval: 3)
+            }
+            if selected { break }
         }
-        XCTAssertTrue(cardShown, "点模型后信息卡没出现")
+        XCTAssertTrue(selected, "点模型后页面没上报选中结构（宿主桥无 structure 状态）")
+        XCTAssertTrue(cardMarker.waitForExistence(timeout: 120), "选中后信息卡没出现（无「肌群」行）")
 
         // 展开「训练与考点」
         let trainingHead = webView.buttons.containing(NSPredicate(format: "label CONTAINS '训练与考点'")).firstMatch
-        XCTAssertTrue(trainingHead.waitForExistence(timeout: 10), "信息卡里没有「训练与考点」段")
+        XCTAssertTrue(trainingHead.waitForExistence(timeout: 90), "信息卡里没有「训练与考点」段")
         trainingHead.tap()
 
         // 动作列表：中文名主显示（腹肌群列表首项应含中文），且存在「播放动画」
         let zhName = webView.staticTexts.containing(NSPredicate(format: "label CONTAINS '仰卧起坐' OR label CONTAINS '卷腹' OR label CONTAINS '蹬车'")).firstMatch
-        XCTAssertTrue(zhName.waitForExistence(timeout: 15), "动作列表里没找到中文动作名")
+        XCTAssertTrue(zhName.waitForExistence(timeout: 90), "动作列表里没找到中文动作名")
         let playBtn = webView.buttons["播放动画"].firstMatch
-        XCTAssertTrue(playBtn.waitForExistence(timeout: 15), "动作列表里没有「播放动画」按钮")
+        XCTAssertTrue(playBtn.waitForExistence(timeout: 90), "动作列表里没有「播放动画」按钮")
         add(XCTAttachment(screenshot: app.screenshot()))
         playBtn.tap()
 
@@ -692,7 +703,7 @@ final class StudyAppUITests: XCTestCase {
 
         // 关闭播放器 → 回到动作列表
         closeBtn.tap()
-        XCTAssertTrue(playBtn.waitForExistence(timeout: 10), "关闭播放器后没回到动作列表")
+        XCTAssertTrue(playBtn.waitForExistence(timeout: 60), "关闭播放器后没回到动作列表")
     }
 
     /// ㉔ P1-5：3D 页失败态可达——用测试参数让入口指向不存在的页面
