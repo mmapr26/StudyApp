@@ -673,38 +673,48 @@ final class StudyAppUITests: XCTestCase {
         // 本页要 ~10 秒量级（WebGL 远程子树），拿 6 秒等待查页面元素判「点中
         // 没点中」会被快照延迟误杀（v2.13.2 第二轮 CI 实测：点位都送达了、
         // 判据却恒假）。选中确认后再查信息卡内容，等待都给足。
-        // 第三/四轮 CI 实测：点位全按宽屏布局估的（模型中心 x≈0.30）连点
-        // 26 次零选中。本地探针（发版包原件 + Chromium，mouse/touch 双通道）
-        // 证明点选链路本身没问题、宽屏下模型中心确在页面 x≈0.30；但 App 里
-        // WebView 宽 <1100 时页面走窄屏抽屉布局、画布通宽、模型居中在
-        // x≈0.50——旧点位全落在模型左侧空白处。改法：点位先覆盖窄屏布局
-        // （x≈0.44–0.56），再覆盖宽屏布局；且躯干点位常先命中内脏（模块
-        // pick 对器官有优先级，器官卡无「肌群」行），所以判据直接看信息卡
-        // 的「肌群」标记逐点试，命中肌肉才算过。
-        let cardMarker = webView.staticTexts.containing(NSPredicate(format: "label CONTAINS '肌群'")).firstMatch
+        // 第六轮诊断截图实锤（xcresult 解压后亲眼看）：模拟器里模型取景
+        // 位置与桌面 Chromium 完全不同——只在画布一侧露出一截，旧点位全
+        // 落在空白处；且确有一次点选成功（小肠卡打开、原生状态「已选中
+        // 结构」），证明点选链路在模拟器里是通的，纯粹是点位问题。又：
+        // 模块 pick 对器官有优先级，躯干点常先中内脏（器官卡无训练段）。
+        // 改法：网格扫掠整个画布（21 点，肌肉密集的肩/臂/腿点优先），
+        // 每点后先看原生状态是否报 structure、再查信息卡是否出现
+        // 「肌群」或「训练与考点」（肌肉卡才有），命中即停。
+        let statusEl = app.descendants(matching: .any)["anatomy.status"].firstMatch
+        let muscleMarker = webView.descendants(matching: .any)
+            .containing(NSPredicate(format: "label CONTAINS '肌群' OR label CONTAINS '训练与考点'")).firstMatch
         var selected = false
         let tapPoints: [(Double, Double)] = [
-            (0.44, 0.27), (0.56, 0.27), (0.50, 0.45), (0.47, 0.55), (0.53, 0.55),
-            (0.42, 0.40), (0.50, 0.38), (0.50, 0.50),
-            (0.24, 0.30), (0.36, 0.30), (0.30, 0.45), (0.28, 0.60), (0.30, 0.38),
+            (0.42, 0.30), (0.58, 0.30), (0.50, 0.40), (0.38, 0.42), (0.62, 0.42),
+            (0.50, 0.32), (0.44, 0.58), (0.56, 0.58), (0.35, 0.55), (0.65, 0.55),
+            (0.50, 0.52), (0.30, 0.40), (0.70, 0.40), (0.50, 0.65), (0.40, 0.70),
+            (0.60, 0.70), (0.25, 0.35), (0.75, 0.35), (0.50, 0.25), (0.85, 0.50),
+            (0.15, 0.50),
         ]
         for (fx, fy) in tapPoints {
-            webView.coordinate(withNormalizedOffset: CGVector(dx: fx, dy: fy)).press(forDuration: 0.35)
-            if cardMarker.waitForExistence(timeout: 15) { selected = true; break }
+            webView.coordinate(withNormalizedOffset: CGVector(dx: fx, dy: fy)).press(forDuration: 0.3)
+            let dl = Date().addingTimeInterval(8)
+            while Date() < dl {
+                if statusEl.exists, statusEl.label.contains("structure") { break }
+                Thread.sleep(forTimeInterval: 1.5)
+            }
+            if muscleMarker.waitForExistence(timeout: 12) { selected = true; break }
         }
         let shot1 = XCTAttachment(screenshot: app.screenshot())
         shot1.name = "anatomy-after-taps"
         shot1.lifetime = .keepAlways
         add(shot1)
-        XCTAssertTrue(selected, "逐点点选后信息卡仍没出现「肌群」行（没选中肌肉）")
+        XCTAssertTrue(selected, "网格扫掠后仍没选中肌肉（信息卡无「肌群」/「训练与考点」）")
 
         // 展开「训练与考点」
         let trainingHead = webView.buttons.containing(NSPredicate(format: "label CONTAINS '训练与考点'")).firstMatch
         XCTAssertTrue(trainingHead.waitForExistence(timeout: 90), "信息卡里没有「训练与考点」段")
         trainingHead.tap()
 
-        // 动作列表：中文名主显示（腹肌群列表首项应含中文），且存在「播放动画」
-        let zhName = webView.staticTexts.containing(NSPredicate(format: "label CONTAINS '仰卧起坐' OR label CONTAINS '卷腹' OR label CONTAINS '蹬车'")).firstMatch
+        // 动作列表：中文名主显示（扫掠命中的肌肉不固定，按各肌群常见动作
+        // 中文名宽口径查——命中任一即证明列表是中文名主显示），且有「播放动画」
+        let zhName = webView.staticTexts.containing(NSPredicate(format: "label CONTAINS '仰卧起坐' OR label CONTAINS '卷腹' OR label CONTAINS '蹬车' OR label CONTAINS '深蹲' OR label CONTAINS '俯卧撑' OR label CONTAINS '哑铃' OR label CONTAINS '杠铃' OR label CONTAINS '推举' OR label CONTAINS '弯举' OR label CONTAINS '划船' OR label CONTAINS '硬拉' OR label CONTAINS '弓步' OR label CONTAINS '提踵' OR label CONTAINS '平举' OR label CONTAINS '卧推' OR label CONTAINS '飞鸟' OR label CONTAINS '引体' OR label CONTAINS '侧弯' OR label CONTAINS '转体' OR label CONTAINS '踢腿' OR label CONTAINS '伸展' OR label CONTAINS '下压' OR label CONTAINS '腿举'")).firstMatch
         XCTAssertTrue(zhName.waitForExistence(timeout: 90), "动作列表里没找到中文动作名")
         let playBtn = webView.buttons["播放动画"].firstMatch
         XCTAssertTrue(playBtn.waitForExistence(timeout: 90), "动作列表里没有「播放动画」按钮")
