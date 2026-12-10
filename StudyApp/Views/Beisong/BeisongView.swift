@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct BeisongView: View {
     @EnvironmentObject var contentStore: ContentStore
     @EnvironmentObject var progressStore: ProgressStore
+    @EnvironmentObject var display: DisplaySettings
 
     @State private var searchText = ""
     @State private var selectedChapterId: String?
@@ -98,6 +99,9 @@ struct BeisongView: View {
                         .searchable(text: $searchText, prompt: "搜卡片标题或正文")
                         .toolbar {
                             ToolbarItem(placement: .navigationBarTrailing) {
+                                FontSettingsButton()
+                            }
+                            ToolbarItem(placement: .navigationBarTrailing) {
                                 Button("编辑目录") { showDirEditor = true }
                             }
                         }
@@ -165,6 +169,7 @@ struct BeisongView: View {
                 }
             }
             .pageListStyle()
+            .appTextColor()
             .accessibilityIdentifier("beisong.chapterList")
         }
         .frame(width: 340)
@@ -231,6 +236,7 @@ struct BeisongView: View {
             }
             .accessibilityLabel("收起目录")
             Spacer()
+            FontSettingsButton()
             Button("编辑目录") { showDirEditor = true }
                 .appFont(14, .semibold)
                 .accessibilityLabel("教基编辑目录")
@@ -255,6 +261,7 @@ struct BeisongView: View {
                 Image(systemName: "square.and.pencil")
             }
             .accessibilityLabel("教基编辑目录")
+            FontSettingsButton()
             Spacer()
         }
         .padding(.top, 10)
@@ -288,6 +295,7 @@ struct BeisongView: View {
                 }
             }
             .pageListStyle()
+            .appTextColor()
             .accessibilityIdentifier("beisong.chapterList")
         }
         .navigationDestination(isPresented: $showSearchCard) {
@@ -437,7 +445,7 @@ struct BeisongView: View {
             HStack(spacing: 6) {
                 Text(section.title)
                     .appFont(14, isCurrent ? .semibold : .medium)
-                    .foregroundColor(isCurrent ? AppTheme.blue : .primary)
+                    .foregroundColor(isCurrent ? AppTheme.blue : display.textColor)
                     .lineLimit(1)
                 Text("· \(section.cards.count) 条")
                     .appFont(12, .medium)
@@ -654,6 +662,7 @@ struct BeisongChapterCardsView: View {
                             .padding(16)
                         }
                         .background(AppTheme.pageBackground)
+                        .appTextColor()
                         .onAppear {
                             // 目录跳转优先（点板块进该板块首卡），否则回列表定位到正在看的卡
                             if let jump = jumpToCardId {
@@ -716,7 +725,7 @@ struct BeisongChapterCardsView: View {
                                                 VStack(alignment: .leading, spacing: 4) {
                                                     Text(card.title)
                                                         .appFont(15, .semibold)
-                                                        .foregroundColor(.primary)
+                                                        .foregroundColor(display.textColor)
                                                         .multilineTextAlignment(.leading)
                                                     Text(overrides.effectiveBody(card))
                                                         .appFont(13, .medium)
@@ -750,6 +759,7 @@ struct BeisongChapterCardsView: View {
                         }
                     }
                     .pageListStyle()
+                    .appTextColor()
                     .onAppear {
                         if let jump = jumpToCardId {
                             proxy.scrollTo(jump, anchor: .top)
@@ -773,6 +783,9 @@ struct BeisongChapterCardsView: View {
             }
         }
         .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                FontSettingsButton()
+            }
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button {
                     activeSheet = .addCard
@@ -873,7 +886,7 @@ struct BeisongCardCell: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(card.title)
                         .appFont(15, .semibold)
-                        .foregroundColor(.primary)
+                        .foregroundColor(display.textColor)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                     Text(overrides.effectiveBody(card))
@@ -929,6 +942,7 @@ struct MindmapOutlineView: View {
             }
         }
         .pageListStyle()
+        .appTextColor()
         .navigationTitle("\(chapter.title) · 导图")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $showSelectedCard) {
@@ -940,6 +954,7 @@ struct MindmapOutlineView: View {
 }
 
 struct OutlineNodeView: View {
+    @EnvironmentObject var display: DisplaySettings
     let node: MindmapNode
     let chapter: BeisongChapter
     let onSelect: (BeisongCard) -> Void
@@ -1007,7 +1022,7 @@ struct OutlineNodeView: View {
             Text(node.title)
                 .appFont(node.kind == "item" ? 15 : 14,
                          node.kind == "item" ? .semibold : (node.kind == "group" ? .bold : .medium))
-                .foregroundColor(node.kind == "item" ? .primary : AppTheme.secondaryText)
+                .foregroundColor(node.kind == "item" ? display.textColor : AppTheme.secondaryText)
         }
     }
 }

@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct TiyuView: View {
     @EnvironmentObject var contentStore: ContentStore
     @EnvironmentObject var progressStore: ProgressStore
+    @EnvironmentObject var display: DisplaySettings
 
     @State private var searchText = ""
     @State private var selectedSubjectName: String?
@@ -106,6 +107,9 @@ struct TiyuView: View {
                         .searchable(text: $searchText, prompt: "搜卡片标题或正文")
                         .toolbar {
                             ToolbarItem(placement: .navigationBarTrailing) {
+                                FontSettingsButton()
+                            }
+                            ToolbarItem(placement: .navigationBarTrailing) {
                                 Button("编辑目录") { showDirEditor = true }
                             }
                         }
@@ -157,6 +161,7 @@ struct TiyuView: View {
             }
         }
         .pageListStyle()
+        .appTextColor()
             }
             .frame(width: 340)
             .background(AppTheme.pageBackground)
@@ -223,6 +228,7 @@ struct TiyuView: View {
             }
             .accessibilityLabel("收起目录")
             Spacer()
+            FontSettingsButton()
             Button("编辑目录") { showDirEditor = true }
                 .appFont(14, .semibold)
                 .accessibilityLabel("体育编辑目录")
@@ -247,6 +253,7 @@ struct TiyuView: View {
                 Image(systemName: "square.and.pencil")
             }
             .accessibilityLabel("体育编辑目录")
+            FontSettingsButton()
             Spacer()
         }
         .padding(.top, 10)
@@ -278,6 +285,7 @@ struct TiyuView: View {
             }
         }
         .pageListStyle()
+        .appTextColor()
         .navigationDestination(isPresented: $showSearchCard) {
             if let dest = selectedSearchCard,
                let card = contentStore.tiyuCard(id: dest.cardId) {
@@ -369,7 +377,7 @@ struct TiyuView: View {
             HStack(spacing: 6) {
                 Text(subchapter.name)
                     .appFont(14, isCurrent ? .semibold : .medium)
-                    .foregroundColor(isCurrent ? AppTheme.blue : .primary)
+                    .foregroundColor(isCurrent ? AppTheme.blue : display.textColor)
                     .lineLimit(1)
                 Text("· \(subchapter.cardIds.count) 卡")
                     .appFont(12, .medium)
@@ -554,6 +562,7 @@ struct TiyuSubjectView: View {
                         .padding(16)
                     }
                     .background(AppTheme.pageBackground)
+                    .appTextColor()
                 }
             } else {
                 List {
@@ -587,6 +596,7 @@ struct TiyuSubjectView: View {
                     }
                 }
                 .pageListStyle()
+                .appTextColor()
             }
         }
         .navigationTitle(subject.name)
@@ -723,6 +733,7 @@ struct TiyuSubchapterCardsView: View {
                             .padding(16)
                         }
                         .background(AppTheme.pageBackground)
+                        .appTextColor()
                         .onAppear {
                             if let id = currentCardId {
                                 proxy.scrollTo(id, anchor: .center)
@@ -738,6 +749,7 @@ struct TiyuSubchapterCardsView: View {
                     if !qa.isEmpty { section("问答", cards: qa) }
                 }
                 .pageListStyle()
+                .appTextColor()
             }
         }
         .navigationTitle(subchapterName)
@@ -748,6 +760,9 @@ struct TiyuSubchapterCardsView: View {
             }
         }
         .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                FontSettingsButton()
+            }
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button {
                     activeSheet = .addCard
@@ -785,6 +800,7 @@ struct TiyuSubchapterCardsView: View {
 struct TiyuCardRow: View {
     @EnvironmentObject var progressStore: ProgressStore
     @EnvironmentObject var overrides: CardOverridesStore
+    @EnvironmentObject var display: DisplaySettings
     let card: TiyuCard
     @ObservedObject var dragState: CardDragState
     let onSelect: () -> Void
@@ -823,7 +839,7 @@ struct TiyuCardRow: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(card.displayTitle)
                             .appFont(15, .semibold)
-                            .foregroundColor(.primary)
+                            .foregroundColor(display.textColor)
                             .multilineTextAlignment(.leading)
                         Text(overrides.effectivePreviewText(card))
                             .appFont(13, .medium)
