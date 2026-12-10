@@ -112,8 +112,8 @@ final class StudyAppUITests: XCTestCase {
         // 先对详情 ScrollView 本体 swipeUp（元素级手势比窗口坐标拖更稳）
         let scroll = app.scrollViews["beisong.detailScroll"].firstMatch
         if scroll.waitForExistence(timeout: 5) {
-            for _ in 0..<2 {
-                scroll.swipeUp()
+            for velocity in [XCUIGestureVelocity.slow, .fast, .default] {
+                scroll.swipeUp(velocity: velocity)
                 let deadline = Date().addingTimeInterval(3)
                 while Date() < deadline {
                     let after = scrollOffset()
@@ -126,7 +126,7 @@ final class StudyAppUITests: XCTestCase {
         for (press, fromY, toY) in [(0.1, 0.75, 0.25), (0.3, 0.7, 0.3), (0.05, 0.8, 0.2)] {
             let start = window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: fromY))
             let end = window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: toY))
-            start.press(forDuration: press, thenDragTo: end)
+            start.press(forDuration: press, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.5)
             let deadline = Date().addingTimeInterval(5)
             while Date() < deadline {
                 let after = scrollOffset()
