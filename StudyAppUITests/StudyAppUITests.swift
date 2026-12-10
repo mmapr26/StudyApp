@@ -667,15 +667,23 @@ final class StudyAppUITests: XCTestCase {
         // 本页要 ~10 秒量级（WebGL 远程子树），拿 6 秒等待查页面元素判「点中
         // 没点中」会被快照延迟误杀（v2.13.2 第二轮 CI 实测：点位都送达了、
         // 判据却恒假）。选中确认后再查信息卡内容，等待都给足。
+        // 第三轮 CI 实测：18 次 XCUI 瞬时 .tap() 全部送达 WebView 却无一次
+        // 选中上报；而同构建在 Chromium 里 mouse.click 同链路可命中、真机
+        // 手指点选也已由用户截图实证（点开过信息卡）——瞬时合成触摸在
+        // WKWebView 的 WebGL 画布上不产生有效 click。改用带时长的 press
+        // 模拟真实手指接触（按下—停留—抬起、坐标不变）；先轻点画布左上
+        // 空角唤醒手势识别，再逐点 press。
         let cardMarker = webView.staticTexts.containing(NSPredicate(format: "label CONTAINS '肌群'")).firstMatch
+        webView.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.22)).tap()
+        Thread.sleep(forTimeInterval: 2)
         var selected = false
-        for (fx, fy) in [(0.30, 0.45), (0.30, 0.38), (0.28, 0.34), (0.32, 0.34), (0.30, 0.55), (0.26, 0.42)] {
-            webView.coordinate(withNormalizedOffset: CGVector(dx: fx, dy: fy)).tap()
-            let dl = Date().addingTimeInterval(45)
+        for (fx, fy) in [(0.30, 0.45), (0.30, 0.38), (0.28, 0.34), (0.32, 0.34), (0.30, 0.55), (0.26, 0.42), (0.30, 0.48), (0.34, 0.40)] {
+            webView.coordinate(withNormalizedOffset: CGVector(dx: fx, dy: fy)).press(forDuration: 0.35)
+            let dl = Date().addingTimeInterval(25)
             while Date() < dl {
                 let s = app.descendants(matching: .any)["anatomy.status"].firstMatch
                 if s.exists, s.label.contains("structure") { selected = true; break }
-                Thread.sleep(forTimeInterval: 3)
+                Thread.sleep(forTimeInterval: 2)
             }
             if selected { break }
         }
