@@ -661,6 +661,12 @@ final class StudyAppUITests: XCTestCase {
 
         let webView = app.webViews.firstMatch
         XCTAssertTrue(webView.waitForExistence(timeout: 60), "解剖页 WebView 不存在")
+        // 诊断截图（v2.13.2 第六轮）：连红五轮后先看清模拟器里页面真容——
+        // 模型到底多大、在哪、什么布局，再谈点位。截图随 xcresult 留档。
+        let shot0 = XCTAttachment(screenshot: app.screenshot())
+        shot0.name = "anatomy-before-taps"
+        shot0.lifetime = .keepAlways
+        add(shot0)
 
         // 点模型选中结构：先用原生状态通道确认选中——页面点中结构后经宿主桥
         // 上报 "structure <key>"、写进 anatomy.status 标签。页面内 AX 快照在
@@ -686,6 +692,10 @@ final class StudyAppUITests: XCTestCase {
             webView.coordinate(withNormalizedOffset: CGVector(dx: fx, dy: fy)).press(forDuration: 0.35)
             if cardMarker.waitForExistence(timeout: 15) { selected = true; break }
         }
+        let shot1 = XCTAttachment(screenshot: app.screenshot())
+        shot1.name = "anatomy-after-taps"
+        shot1.lifetime = .keepAlways
+        add(shot1)
         XCTAssertTrue(selected, "逐点点选后信息卡仍没出现「肌群」行（没选中肌肉）")
 
         // 展开「训练与考点」
