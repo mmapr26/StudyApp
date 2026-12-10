@@ -15,23 +15,34 @@ import XCTest
 
 final class PortraitLoadingTests: XCTestCase {
 
-    private func bundleJpgNames() -> [String] {
+    /// 包内全部 jpg 的相对路径（递归，含 AnatomyModule/exercise-images 等子目录）。
+    private func bundleJpgRelativePaths() -> [String] {
         guard let resourceURL = Bundle.main.resourceURL,
               let en = FileManager.default.enumerator(at: resourceURL, includingPropertiesForKeys: nil)
         else { return [] }
-        var names: [String] = []
+        var paths: [String] = []
         while let f = en.nextObject() as? URL {
-            if f.pathExtension.lowercased() == "jpg" { names.append(f.lastPathComponent) }
+            if f.pathExtension.lowercased() == "jpg" {
+                paths.append(f.path.replacingOccurrences(of: resourceURL.path + "/", with: ""))
+            }
         }
-        return names
+        return paths
     }
 
     func testBundledPortraitFileNamesAreASCII() {
-        let names = bundleJpgNames()
-        XCTAssertEqual(names.count, 137, "包内肖像应为 137 张，实际 \(names.count)")
-        let nonASCII = names.filter { !$0.allSatisfy { $0.isASCII } }
+        let paths = bundleJpgRelativePaths()
+        // 不变式一（v2.13.1 乱码根因守则，范围扩到包内全部 jpg）：任何 jpg 的
+        // 路径都不许带非 ASCII 字符——解剖模块示范图（exercise-images）自
+        // v2.13.2 起同包，同样受侧载解压编码影响，一并守住。
+        let nonASCII = paths.filter { !$0.allSatisfy { $0.isASCII } }
         XCTAssertTrue(nonASCII.isEmpty,
-                      "肖像文件名必须纯 ASCII（防侧载解压乱码），违规：\(nonASCII.prefix(5))")
+                      "包内 jpg 路径必须纯 ASCII（防侧载解压乱码），违规：\(nonASCII.prefix(5))")
+        // 不变式二：肖像本体 137 张。肖像经同步组平铺在包根、名为纯数字
+        // NNN.jpg；示范图在 AnatomyModule/ 子目录里，不计入肖像数。
+        let portraits = paths.filter {
+            !$0.contains("/") && $0.dropLast(4).allSatisfy { $0.isNumber }
+        }
+        XCTAssertEqual(portraits.count, 137, "包内肖像应为 137 张，实际 \(portraits.count)")
     }
 
     private func loadImage(_ portrait: String) -> UIImage? {

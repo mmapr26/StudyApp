@@ -210,10 +210,12 @@ final class AnatomySession: ObservableObject {
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = coord
         webView.accessibilityIdentifier = "anatomy.webview"
-        // 测试不需要 WebView 内部的无障碍树，砍掉它让整屏快照变轻：
-        // WebView 重载（加载 16MB 模型）时其远程 AX 子树会拖垮快照、
-        // 让 anatomy.status 等原生标记在窗口内读不到（v2.9.0/v2.10.0 两次实测教训）。
-        webView.accessibilityElementsHidden = true
+        // 注意：不要再设 accessibilityElementsHidden——v2.10.0 当时为让整屏
+        // 快照变轻砍掉过 WebView 的无障碍树，但 v2.13.2 的 UI 测试需要走
+        // 页面内元素（点模型出卡、播放动画按钮），AX 树隐藏时 app.webViews
+        // 根本不存在、测试无从定位（v2.13.2 首轮 CI 三次实测失败）。
+        // 状态标记 anatomy.status 的读取靠原生状态条 + 宽松超时（60s/240s）
+        // 兜底，不再靠隐藏 AX 树换快照速度。
 #if DEBUG
         if #available(iOS 16.4, *) {
             webView.isInspectable = true
