@@ -294,6 +294,14 @@ final class StudyAppUITests: XCTestCase {
     /// 直接读 ScrollView 的 contentOffset。阅读态先滚（此时画布不拦截手势，拖动就是滚动），
     /// 再进标注态落笔，验证滚过之后还能写。
     func testInkFollowsCardWhenScrolling() {
+        // 特大字号启动：保证正文比视口高、真能滚（系统字号下首卡内容只比
+        // 653pt 视口高一点点，最大偏移不到断言阈值，v2.13.3 轮实测恒 0）
+        app.terminate()
+        app = XCUIApplication()
+        app.launchArguments = ["-uitest-finger-draw", "-display.fontSize", "extraLarge",
+                               "-display.textColor", "default"]
+        app.launch()
+        dismissUpdateAlertIfNeeded()
         openFirstBeisongCard()
         // 阅读态滚卡：从详情区往上滑，内容往下滚
         let window = app.windows.firstMatch
@@ -377,7 +385,7 @@ final class StudyAppUITests: XCTestCase {
     func testFingerDragScrollsCardWithoutDrawing() {
         app.terminate()
         app = XCUIApplication()
-        app.launchArguments = ["-display.fontSize", "system", "-display.textColor", "default"]
+        app.launchArguments = ["-display.fontSize", "extraLarge", "-display.textColor", "default"]
         app.launch()
         dismissUpdateAlertIfNeeded()
         openFirstBeisongCard()
@@ -413,7 +421,7 @@ final class StudyAppUITests: XCTestCase {
     func testSwipeInAnnotationModeFlipsCard() {
         app.terminate()
         app = XCUIApplication()
-        app.launchArguments = ["-display.fontSize", "system", "-display.textColor", "default"]
+        app.launchArguments = ["-display.fontSize", "extraLarge", "-display.textColor", "default"]
         app.launch()
         dismissUpdateAlertIfNeeded()
         openFirstBeisongCard()
