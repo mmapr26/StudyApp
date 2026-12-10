@@ -702,27 +702,41 @@ final class StudyAppUITests: XCTestCase {
         } else {
             print("ANATOMY-CHIP 器官 chip 不可点（exists=\(organChip.exists)）")
         }
+        // 第九轮逐点日志实锤：第一点 (0.48,0.72) 就选中了 lower_leg_r
+        // （右小腿结构）——点选一直是通的；但 lower_leg_r 在模块数据里
+        // 没有肌群信息/动作映射，卡上没有「训练与考点」，标记永远不亮。
+        // 腹部中心 (0.50,0.55) 中 small_intestine、胸部中心 (0.50,0.42)
+        // 中 heart（器官优先级）。要选中带训练段的肌群（abdominals 等
+        // 17 组），须点躯干侧缘——射线只穿腹壁肌、不穿内脏（Chromium
+        // 探针同理：侧腹点中 abdominal_muscles）。注意首选后面板升起、
+        // 画布变矮、模型上移，点位分选中前/后两组交错。
         var selected = false
+        var lastStatus = ""
         let tapPoints: [(Double, Double)] = [
-            (0.48, 0.72), (0.52, 0.74), (0.46, 0.68), (0.54, 0.70), (0.50, 0.78),
-            (0.60, 0.52), (0.61, 0.56), (0.59, 0.48), (0.63, 0.58), (0.60, 0.62),
-            (0.66, 0.55), (0.68, 0.60), (0.64, 0.62),
-            (0.48, 0.86), (0.53, 0.84),
-            (0.60, 0.44), (0.58, 0.46),
-            (0.50, 0.55), (0.52, 0.50),
-            (0.60, 0.40), (0.50, 0.42), (0.55, 0.38),
+            (0.44, 0.58), (0.56, 0.58), (0.44, 0.53), (0.56, 0.53),
+            (0.44, 0.50), (0.56, 0.50), (0.43, 0.55), (0.57, 0.55),
+            (0.43, 0.45), (0.57, 0.45), (0.41, 0.41), (0.59, 0.41),
+            (0.47, 0.66), (0.53, 0.66), (0.46, 0.63), (0.54, 0.63),
+            (0.43, 0.49), (0.57, 0.49),
+            (0.50, 0.58), (0.50, 0.52),
         ]
         for (fx, fy) in tapPoints {
             webView.coordinate(withNormalizedOffset: CGVector(dx: fx, dy: fy)).press(forDuration: 0.3)
             let dl = Date().addingTimeInterval(8)
+            var cur = ""
             while Date() < dl {
-                if statusEl.exists, statusEl.label.contains("structure") { break }
+                if statusEl.exists {
+                    cur = statusEl.label
+                    if cur.contains("structure"), cur != lastStatus { break }
+                }
                 Thread.sleep(forTimeInterval: 1.5)
             }
-            // 逐点打印命中结果进测试日志：哪点中了什么结构，一目了然，
-            // 不再靠猜（v2.13.2 第九轮）。
-            print("ANATOMY-TAP (\(fx), \(fy)) status=\(statusEl.exists ? statusEl.label : "<none>")")
-            if muscleMarker.waitForExistence(timeout: 10) || trainingHead.exists { selected = true; break }
+            print("ANATOMY-TAP (\(fx), \(fy)) status=\(cur)")
+            let changed = cur.contains("structure") && cur != lastStatus
+            lastStatus = cur
+            if changed, muscleMarker.waitForExistence(timeout: 10) || trainingHead.exists {
+                selected = true; break
+            }
         }
         let shot1 = XCTAttachment(screenshot: app.screenshot())
         shot1.name = "anatomy-after-taps"
