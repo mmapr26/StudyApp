@@ -691,10 +691,21 @@ final class StudyAppUITests: XCTestCase {
         let statusEl = app.descendants(matching: .any)["anatomy.status"].firstMatch
         let muscleMarker = webView.descendants(matching: .any)
             .containing(NSPredicate(format: "label CONTAINS '肌群' OR label CONTAINS '训练与考点'")).firstMatch
+        let trainingHead = webView.buttons.containing(NSPredicate(format: "label CONTAINS '训练与考点'")).firstMatch
+        // 尽力关掉「器官」图层：关掉后躯干射线直达腹壁肌，不再被内脏优先级截胡。
+        // chip 若不在可视区（窗口溢出屏外）则跳过，不强求。
+        let organChip = webView.buttons["器官"].firstMatch
+        if organChip.waitForExistence(timeout: 10), organChip.isHittable {
+            organChip.tap()
+            print("ANATOMY-CHIP 器官图层已关")
+            Thread.sleep(forTimeInterval: 2)
+        } else {
+            print("ANATOMY-CHIP 器官 chip 不可点（exists=\(organChip.exists)）")
+        }
         var selected = false
         let tapPoints: [(Double, Double)] = [
-            (0.60, 0.52), (0.61, 0.56), (0.59, 0.48), (0.63, 0.58), (0.60, 0.62),
             (0.48, 0.72), (0.52, 0.74), (0.46, 0.68), (0.54, 0.70), (0.50, 0.78),
+            (0.60, 0.52), (0.61, 0.56), (0.59, 0.48), (0.63, 0.58), (0.60, 0.62),
             (0.66, 0.55), (0.68, 0.60), (0.64, 0.62),
             (0.48, 0.86), (0.53, 0.84),
             (0.60, 0.44), (0.58, 0.46),
@@ -708,7 +719,10 @@ final class StudyAppUITests: XCTestCase {
                 if statusEl.exists, statusEl.label.contains("structure") { break }
                 Thread.sleep(forTimeInterval: 1.5)
             }
-            if muscleMarker.waitForExistence(timeout: 12) { selected = true; break }
+            // 逐点打印命中结果进测试日志：哪点中了什么结构，一目了然，
+            // 不再靠猜（v2.13.2 第九轮）。
+            print("ANATOMY-TAP (\(fx), \(fy)) status=\(statusEl.exists ? statusEl.label : "<none>")")
+            if muscleMarker.waitForExistence(timeout: 10) || trainingHead.exists { selected = true; break }
         }
         let shot1 = XCTAttachment(screenshot: app.screenshot())
         shot1.name = "anatomy-after-taps"
@@ -717,7 +731,6 @@ final class StudyAppUITests: XCTestCase {
         XCTAssertTrue(selected, "网格扫掠后仍没选中肌肉（信息卡无「肌群」/「训练与考点」）")
 
         // 展开「训练与考点」
-        let trainingHead = webView.buttons.containing(NSPredicate(format: "label CONTAINS '训练与考点'")).firstMatch
         XCTAssertTrue(trainingHead.waitForExistence(timeout: 90), "信息卡里没有「训练与考点」段")
         trainingHead.tap()
 
