@@ -9,7 +9,12 @@ struct ContentView: View {
     @EnvironmentObject var progressStore: ProgressStore
     @EnvironmentObject var updateChecker: UpdateChecker
     @EnvironmentObject var display: DisplaySettings
+    @EnvironmentObject var compareBasket: CompareBasketStore
     @State private var tab = 0
+    /// 卡片对比页（底部对比篮「开始对比」打开；篮子在对比页退出后保留）
+    @State private var showCompare = false
+    /// 对比篮加满被拒的提示（监听 basket.fullNoticeCount 变化弹一次）
+    @State private var showCompareFullAlert = false
 
     var body: some View {
         TabView(selection: $tab) {
@@ -28,6 +33,28 @@ struct ContentView: View {
                 .updateBadge(updateChecker.hasUpdate)
         }
         .tint(AppTheme.blue)
+        // 卡片对比篮浮动细栏：篮子非空时浮在底部（iPhone 让开底部标签栏）
+        .overlay(alignment: .bottom) {
+            if !compareBasket.refs.isEmpty && !showCompare {
+                CompareBasketBar { showCompare = true }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, DeviceInfo.isPad ? 16 : 70)
+            }
+        }
+        .fullScreenCover(isPresented: $showCompare) {
+            CompareView()
+        }
+        .onChange(of: compareBasket.fullNoticeCount) { _ in
+            showCompareFullAlert = true
+        }
+        .onChange(of: compareBasket.openRequestCount) { _ in
+            showCompare = true
+        }
+        .alert("最多对比 \(CompareBasketStore.maxCount) 张", isPresented: $showCompareFullAlert) {
+            Button("好", role: .cancel) {}
+        } message: {
+            Text("对比篮最多放 \(CompareBasketStore.maxCount) 张卡，先移出一张再添加。")
+        }
         // autoFreq / 真题标识点按跳转题目页（sheet，关掉回原位置）
         .quizJumpSheet()
         .background(AppTheme.pageBackground.ignoresSafeArea())
@@ -54,4 +81,6 @@ struct ContentView: View {
         .environmentObject(AvatarStore())
         .environmentObject(UpdateChecker())
         .environmentObject(DisplaySettings())
+        .environmentObject(CardOverridesStore())
+        .environmentObject(CompareBasketStore())
 }

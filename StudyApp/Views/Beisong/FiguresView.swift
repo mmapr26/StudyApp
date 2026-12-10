@@ -216,6 +216,18 @@ struct FiguresView: View {
     @State private var pendingJump: FigureJumpTarget?
     /// 当前查看的人物（详情翻页器回写；列表/网格里高亮这一行）
     @State private var currentFigureId: String?
+    /// 编程式导航进人物详情（卡片对比改造）：行/卡里要并列对比按钮，
+    /// 不能再用 NavigationLink 包整行/整卡（内层按钮会被链接吞掉，
+    /// 与教基卡片行同款处理）。
+    @State private var navFigureList: [Figure] = []
+    @State private var navFigureId: String?
+    @State private var showNavFigure = false
+
+    private func openFigure(_ figure: Figure, in list: [Figure]) {
+        navFigureList = list
+        navFigureId = figure.id
+        showNavFigure = true
+    }
 
     /// 只按设备分（v2.1.0）：iPhone Pro Max 横屏误判 regular 会丢顶部目录，见教基页同款修复。
     private var isPad: Bool { DeviceInfo.isPad }
@@ -279,6 +291,11 @@ struct FiguresView: View {
         .background(AppTheme.pageBackground)
         .navigationTitle("人物总表 · \(visibleCount) 位")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $showNavFigure) {
+            if let navFigureId {
+                FigureDetailPagerView(figures: navFigureList, initialFigureId: navFigureId, currentFigureId: $currentFigureId)
+            }
+        }
         .searchable(text: $dirState.searchText, prompt: "搜人物姓名或关键词")
         .onAppear { dirState.figuresVisible = true; contentStore.ensureFullContent() }
         .onDisappear { dirState.figuresVisible = false }
@@ -331,7 +348,9 @@ struct FiguresView: View {
                     ScrollView {
                         LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: geo.size.width, spacing: 12), spacing: 12) {
                             ForEach(filteredFigures) { figure in
-                                FigureCard(figure: figure, figures: filteredFigures, currentFigureId: $currentFigureId)
+                                FigureCard(figure: figure, currentFigureId: $currentFigureId) {
+                                    openFigure(figure, in: filteredFigures)
+                                }
                             }
                         }
                         .padding(16)
@@ -341,8 +360,14 @@ struct FiguresView: View {
             } else {
                 List {
                     ForEach(filteredFigures) { figure in
-                        NavigationLink(destination: FigureDetailPagerView(figures: filteredFigures, initialFigureId: figure.id, currentFigureId: $currentFigureId)) {
-                            FigureRow(figure: figure)
+                        HStack(spacing: 8) {
+                            Button { openFigure(figure, in: filteredFigures) } label: {
+                                FigureRow(figure: figure)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            CompareToggleButton(ref: .figure(figure))
                         }
                         .listRowBackground(currentFigureId == figure.id ? AppTheme.blue.opacity(0.10) : Color.clear)
                     }
@@ -418,8 +443,14 @@ struct FiguresView: View {
                                 .foregroundColor(AppTheme.secondaryText)
                                 .id("sub-\(group.category.categoryId)-\(sub.code)")
                             ForEach(sub.figures) { figure in
-                                NavigationLink(destination: FigureDetailPagerView(figures: sub.figures, initialFigureId: figure.id, currentFigureId: $currentFigureId)) {
-                                    FigureRow(figure: figure)
+                                HStack(spacing: 8) {
+                                    Button { openFigure(figure, in: sub.figures) } label: {
+                                        FigureRow(figure: figure)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    CompareToggleButton(ref: .figure(figure))
                                 }
                                 .listRowBackground(currentFigureId == figure.id ? AppTheme.blue.opacity(0.10) : Color.clear)
                             }
@@ -472,7 +503,9 @@ struct FiguresView: View {
                                         .id("sub-\(group.category.categoryId)-\(sub.code)")
                                     LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: geo.size.width - 32, spacing: 12), spacing: 12) {
                                         ForEach(sub.figures) { figure in
-                                            FigureCard(figure: figure, figures: sub.figures, currentFigureId: $currentFigureId)
+                                            FigureCard(figure: figure, currentFigureId: $currentFigureId) {
+                                                openFigure(figure, in: sub.figures)
+                                            }
                                         }
                                     }
                                 }
@@ -531,7 +564,9 @@ struct FiguresView: View {
                                     }
                                     LazyVGrid(columns: cardGridColumns(layout: display.padLayout, width: geo.size.width - 32, spacing: 12), spacing: 12) {
                                         ForEach(group.figures) { figure in
-                                            FigureCard(figure: figure, figures: group.figures, currentFigureId: $currentFigureId)
+                                            FigureCard(figure: figure, currentFigureId: $currentFigureId) {
+                                                openFigure(figure, in: group.figures)
+                                            }
                                         }
                                     }
                                 }
@@ -552,8 +587,14 @@ struct FiguresView: View {
                                     .foregroundColor(AppTheme.secondaryText)
                             }
                             ForEach(group.figures) { figure in
-                                NavigationLink(destination: FigureDetailPagerView(figures: group.figures, initialFigureId: figure.id, currentFigureId: $currentFigureId)) {
-                                    FigureRow(figure: figure)
+                                HStack(spacing: 8) {
+                                    Button { openFigure(figure, in: group.figures) } label: {
+                                        FigureRow(figure: figure)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    CompareToggleButton(ref: .figure(figure))
                                 }
                                 .listRowBackground(currentFigureId == figure.id ? AppTheme.blue.opacity(0.10) : Color.clear)
                             }
@@ -591,58 +632,64 @@ struct FiguresView: View {
 }
 
 /// 人物卡片（iPad 网格用；肖像 88px，与网页版同款）。
+/// 卡片对比改造：整卡改普通按钮（点进详情），对比小图标以兄弟元素叠在右上角
+/// （NavigationLink 包整卡时内层按钮点不动，与教基卡片格同款处理）。
 struct FigureCard: View {
     @EnvironmentObject var display: DisplaySettings
     let figure: Figure
-    /// 本卡所在列表（时间线/子类/流派组）；详情翻页按它走。
-    let figures: [Figure]
     @Binding var currentFigureId: String?
+    /// 点卡片进详情（由 FiguresView 走编程式导航，翻页列表在调用方给）。
+    let onSelect: () -> Void
 
     var body: some View {
-        NavigationLink(destination: FigureDetailPagerView(figures: figures, initialFigureId: figure.id, currentFigureId: $currentFigureId)) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .top, spacing: 10) {
-                    PortraitImage(name: figure.name, portrait: figure.portrait, size: 88)
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) {
-                            Text(figure.name)
-                                .appFont(16, .semibold)
-                                .lineLimit(1)
-                            if figure.importanceStars > 0 {
-                                StarBadge(stars: figure.importanceStars)
+        ZStack(alignment: .topTrailing) {
+            Button(action: onSelect) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .top, spacing: 10) {
+                        PortraitImage(name: figure.name, portrait: figure.portrait, size: 88)
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 6) {
+                                Text(figure.name)
+                                    .appFont(16, .semibold)
+                                    .lineLimit(1)
+                                if figure.importanceStars > 0 {
+                                    StarBadge(stars: figure.importanceStars)
+                                }
+                            }
+                            if !figure.years.isEmpty {
+                                Text(figure.years)
+                                    .appFont(12, .medium)
+                                    .foregroundColor(AppTheme.secondaryText)
                             }
                         }
-                        if !figure.years.isEmpty {
-                            Text(figure.years)
-                                .appFont(12, .medium)
-                                .foregroundColor(AppTheme.secondaryText)
-                        }
+                    }
+                    Text(figure.identity)
+                        .appFont(13, .medium)
+                        .foregroundColor(AppTheme.secondaryText)
+                        .lineLimit(2)
+                    if !figure.keywords.isEmpty {
+                        Text(figure.keywords.prefix(4).joined(separator: " · "))
+                            .appFont(12, .medium)
+                            .foregroundColor(AppTheme.blue)
+                            .lineLimit(1)
+                    }
+                    // 多流派人物：主归属在详情页，行内只标“亦见流派”
+                    if let alsoSchool = figure.alsoSchool, !alsoSchool.isEmpty {
+                        Text("亦见流派：" + alsoSchool.joined(separator: "、"))
+                            .appFont(12, .medium)
+                            .foregroundColor(AppTheme.blue)
+                            .lineLimit(1)
                     }
                 }
-                Text(figure.identity)
-                    .appFont(13, .medium)
-                    .foregroundColor(AppTheme.secondaryText)
-                    .lineLimit(2)
-                if !figure.keywords.isEmpty {
-                    Text(figure.keywords.prefix(4).joined(separator: " · "))
-                        .appFont(12, .medium)
-                        .foregroundColor(AppTheme.blue)
-                        .lineLimit(1)
-                }
-                // 多流派人物：主归属在详情页，行内只标“亦见流派”
-                if let alsoSchool = figure.alsoSchool, !alsoSchool.isEmpty {
-                    Text("亦见流派：" + alsoSchool.joined(separator: "、"))
-                        .appFont(12, .medium)
-                        .foregroundColor(AppTheme.blue)
-                        .lineLimit(1)
-                }
+                .padding(display.density == .compact ? 10 : 14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .studyCard()
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(AppTheme.blue, lineWidth: currentFigureId == figure.id ? 2 : 0))
             }
-            .padding(display.density == .compact ? 10 : 14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .studyCard()
-            .overlay(RoundedRectangle(cornerRadius: 16).stroke(AppTheme.blue, lineWidth: currentFigureId == figure.id ? 2 : 0))
+            .buttonStyle(.plain)
+            CompareToggleButton(ref: .figure(figure))
+                .padding(6)
         }
-        .buttonStyle(.plain)
     }
 }
 
