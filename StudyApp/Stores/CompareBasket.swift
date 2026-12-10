@@ -246,6 +246,7 @@ private func mindmapSections(_ block: MindmapBlock) -> [CompareSection] {
 }
 
 /// 教基卡 → 对比内容（读本机文字覆盖后的生效内容，与详情页同口径）。
+@MainActor
 func compareContent(beisong card: BeisongCard, overrides: CardOverridesStore?) -> CompareCardContent {
     var sections: [CompareSection] = []
     if let mm = card.mindmap {
@@ -269,6 +270,7 @@ func compareContent(beisong card: BeisongCard, overrides: CardOverridesStore?) -
 }
 
 /// 体育卡 → 对比内容（与详情页 answerBody 同口径拆分）。
+@MainActor
 func compareContent(tiyu card: TiyuCard, overrides: CardOverridesStore?) -> CompareCardContent {
     var sections: [CompareSection] = []
     if card.kind == "pd" {
@@ -362,6 +364,7 @@ func compareContent(figure: Figure) -> CompareCardContent {
 }
 
 /// 按引用从当前内容里取卡并生成对比内容；内容已更新导致卡不存在时返回 nil（对比页自动跳过）。
+@MainActor
 func resolveCompareContent(ref: CompareItemRef, contentStore: ContentStore, overrides: CardOverridesStore?) -> CompareCardContent? {
     switch ref.kind {
     case .beisong:
