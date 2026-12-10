@@ -17,7 +17,7 @@ final class AutoFreqUITests: XCTestCase {
         // iPad 横屏侧栏才并排显示章列表（与 StudyAppUITests 同款教训）。
         XCUIDevice.shared.orientation = .landscapeLeft
         app = XCUIApplication()
-        app.launchArguments = ["-uitest-autofreq-seed"]
+        app.launchArguments = ["-uitest-autofreq-seed", "-display.fontSize", "standard"]
         app.launch()
         dismissUpdateAlertIfNeeded()
     }

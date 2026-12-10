@@ -10,7 +10,7 @@ final class QuizUITests: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
-        app.launchArguments = ["-uitest-quiz-reset"]
+        app.launchArguments = ["-uitest-quiz-reset", "-display.fontSize", "standard"]
         app.launch()
         dismissUpdateAlertIfNeeded()
     }

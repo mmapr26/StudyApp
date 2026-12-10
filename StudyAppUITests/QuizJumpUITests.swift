@@ -29,7 +29,7 @@ final class QuizJumpUITests: XCTestCase {
     }
 
     private func launch(seed: String) {
-        app.launchArguments = [seed]
+        app.launchArguments = [seed, "-display.fontSize", "standard"]
         app.launch()
         let alert = app.alerts.firstMatch
         if alert.waitForExistence(timeout: 3), alert.buttons["稍后"].exists {

@@ -18,6 +18,7 @@ final class CompareUITests: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = isPad ? .landscapeLeft : .portrait
         app = XCUIApplication()
+        app.launchArguments = ["-display.fontSize", "standard"]
         app.launch()
         dismissUpdateAlertIfNeeded()
     }
