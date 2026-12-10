@@ -3,7 +3,7 @@ import WebKit
 
 // MARK: - v2.10.0：3D 解剖与训练（anatomy-training-module 离线集成）
 //
-// React+Vite 构建的解剖训练模块整包打进 App（StudyApp/AnatomyModule/，
+// React+Vite 构建的解剖训练模块整包打进 App（仓库根 AnatomyModule/，
 // pbxproj 里是蓝色文件夹引用，包内保留目录结构），打开时经自定义
 // scheme `anatomyapp://` 从包内加载，断网可用：
 //   anatomyapp://app/index.html        → AnatomyModule/index.html

@@ -10,7 +10,7 @@
 		AA0000000000000000000020 /* StudyAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = StudyAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000000000000000000040 /* StudyAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = StudyAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000000000000000000004 /* StudyApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = StudyApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		AA0000000000000000000030 /* AnatomyModule */ = {isa = PBXFileReference; lastKnownFileType = folder; path = StudyApp/AnatomyModule; sourceTree = "<group>"; };
+		AA0000000000000000000030 /* AnatomyModule */ = {isa = PBXFileReference; lastKnownFileType = folder; path = AnatomyModule; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXBuildFile section */
