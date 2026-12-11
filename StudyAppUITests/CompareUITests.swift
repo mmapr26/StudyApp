@@ -125,14 +125,8 @@ final class CompareUITests: XCTestCase {
 
     /// 在人物总表里搜一个人并点他的对比小图标加入篮子。
     private func addFigureToBasket(_ name: String) {
-        var field = app.searchFields.firstMatch
-        if !field.waitForExistence(timeout: 3) {
-            // searchable 折叠成图标时先点开
-            let searchBtn = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "search")).firstMatch
-            if searchBtn.exists { searchBtn.tap() }
-            field = app.searchFields.firstMatch
-            _ = field.waitForExistence(timeout: 5)
-        }
+        let field = element("figures.searchField")
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "人物总表搜索框没出现")
         field.tap()
         field.typeText(name)
         let toggle = element("compare.toggle.figure:\(name)")
@@ -235,7 +229,7 @@ final class CompareUITests: XCTestCase {
         // 横滑带左滑：第 6 栏应能滑出来
         let sixth = element("compare.columnReplace.beisong:bs-ch-edu-1-006")
         var swipes = 0
-        while !sixth.isHittable && swipes < 6 {
+        while !(sixth.exists && sixth.frame.width > 0 && sixth.isHittable) && swipes < 6 {
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
             let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5))
             start.press(forDuration: 0.01, thenDragTo: end)

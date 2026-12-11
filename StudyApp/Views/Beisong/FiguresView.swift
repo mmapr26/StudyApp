@@ -261,6 +261,29 @@ struct FiguresView: View {
     var body: some View {
         // P0-2 懒解析：人物是重数据，进人物总表时才物化完整内容。
         VStack(spacing: 0) {
+            // 自绘搜索框：searchable 在 iPad 分栏详情里会折叠/被顶栏盖住，
+            // 用户和 UI 测试都找不到（v2.13.4 CI 实测），改常驻搜索框。
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundColor(AppTheme.secondaryText)
+                TextField("搜人物姓名或关键词", text: $dirState.searchText)
+                    .accessibilityIdentifier("figures.searchField")
+                if !dirState.searchText.isEmpty {
+                    Button {
+                        dirState.searchText = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundColor(AppTheme.secondaryText)
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(AppTheme.noteBackground)
+            .cornerRadius(10)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
             // 视图切换方式按设置来：只滑动时不显示分段选择器
             if display.switchMode != .swipe {
                 Picker("视图", selection: $mode) {
@@ -299,7 +322,6 @@ struct FiguresView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("figures.view")
-        .searchable(text: $dirState.searchText, prompt: "搜人物姓名或关键词")
         .onAppear { dirState.figuresVisible = true; contentStore.ensureFullContent() }
         .onDisappear { dirState.figuresVisible = false }
         .onChange(of: dirState.jumpNonce) { _ in
