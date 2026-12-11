@@ -102,6 +102,7 @@ struct CompareBasketBar: View {
         .background(AppTheme.cardBackground)
         .cornerRadius(14)
         .shadow(color: Color.black.opacity(0.18), radius: 10, x: 0, y: 3)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("compare.basketBar")
     }
 }
@@ -146,6 +147,7 @@ struct CompareView: View {
             content
         }
         .background(AppTheme.pageBackground)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("compare.page")
         .onAppear { contentStore.ensureFullContent() }
         .sheet(isPresented: $showSaveSheet) {

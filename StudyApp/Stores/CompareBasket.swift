@@ -50,6 +50,11 @@ final class CompareBasketStore: ObservableObject {
     private let defaultsKey = "compare.basket.v1"
 
     init() {
+        // UI 测试隔离：对比篮浮栏会盖住刷题确认按钮，刷题用例启动时清篮
+        if ProcessInfo.processInfo.arguments.contains("-uitest-clear-compare-basket") {
+            UserDefaults.standard.removeObject(forKey: defaultsKey)
+            return
+        }
         if let data = UserDefaults.standard.data(forKey: defaultsKey),
            let saved = try? JSONDecoder().decode([CompareItemRef].self, from: data) {
             refs = Array(saved.prefix(Self.maxCount))

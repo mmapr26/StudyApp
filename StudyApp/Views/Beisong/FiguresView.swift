@@ -297,6 +297,8 @@ struct FiguresView: View {
                 FigureDetailPagerView(figures: navFigureList, initialFigureId: navFigureId, currentFigureId: $currentFigureId)
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("figures.view")
         .searchable(text: $dirState.searchText, prompt: "搜人物姓名或关键词")
         .onAppear { dirState.figuresVisible = true; contentStore.ensureFullContent() }
         .onDisappear { dirState.figuresVisible = false }

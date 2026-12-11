@@ -99,7 +99,7 @@ final class CompareUITests: XCTestCase {
     /// 进人物总表（教基目录附录入口）。iPad 在侧栏（x≈0.14 处滚动），
     /// iPhone 在章节列表底部（全宽滚动）。
     private func openFigures() {
-        if app.searchFields.firstMatch.waitForExistence(timeout: 10) { return }
+        if element("figures.view").waitForExistence(timeout: 10) { return }
         let entry = app.buttons["人物总表 · 200 位"].firstMatch
         // 滚到可点为止：只 exists 时入口可能只露一条边（诊断截图实锤），tap 点不中
         // 用列表元素 swipeUp（肖像用例同款已验证）：坐标拖拽在横屏窗口下
@@ -114,10 +114,10 @@ final class CompareUITests: XCTestCase {
         XCTAssertTrue(hittable, isPad ? "侧栏里找不到人物总表入口" : "章节列表里找不到人物总表入口")
         shot("diag-openFigures-beforeTap")
         entry.tap()
-        var found = app.searchFields.firstMatch.waitForExistence(timeout: 5)
+        var found = element("figures.view").waitForExistence(timeout: 5)
         if !found && entry.exists && entry.isHittable {
             entry.tap()
-            found = app.searchFields.firstMatch.waitForExistence(timeout: 10)
+            found = element("figures.view").waitForExistence(timeout: 10)
         }
         if !found { shot("diag-openFigures-afterTap") }
         XCTAssertTrue(found, "人物总表搜索框没出现")
@@ -125,7 +125,14 @@ final class CompareUITests: XCTestCase {
 
     /// 在人物总表里搜一个人并点他的对比小图标加入篮子。
     private func addFigureToBasket(_ name: String) {
-        let field = app.searchFields.firstMatch
+        var field = app.searchFields.firstMatch
+        if !field.waitForExistence(timeout: 3) {
+            // searchable 折叠成图标时先点开
+            let searchBtn = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "search")).firstMatch
+            if searchBtn.exists { searchBtn.tap() }
+            field = app.searchFields.firstMatch
+            _ = field.waitForExistence(timeout: 5)
+        }
         field.tap()
         field.typeText(name)
         let toggle = element("compare.toggle.figure:\(name)")
@@ -215,6 +222,7 @@ final class CompareUITests: XCTestCase {
             if detail.exists { detail.swipeUp() } else { app.swipeUp() }
             _ = seventh.waitForExistence(timeout: 1)
         }
+        shot("diag-beforeSeventh")
         seventh.tap()
         let alert = app.alerts["最多对比 6 张"].firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 5), "第 7 张应被上限拦截并弹「最多对比 6 张」")
