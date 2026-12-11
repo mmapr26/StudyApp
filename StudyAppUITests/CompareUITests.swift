@@ -18,7 +18,7 @@ final class CompareUITests: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait // 横屏窗口化下侧栏底部入口 tap 不生效（CI 实测），竖屏跑
         app = XCUIApplication()
-        app.launchArguments = ["-display.fontSize", "standard"]
+        app.launchArguments = ["-display.fontSize", "standard", "-uitest-open-figures"]
         app.launch()
         dismissUpdateAlertIfNeeded()
     }
@@ -99,6 +99,7 @@ final class CompareUITests: XCTestCase {
     /// 进人物总表（教基目录附录入口）。iPad 在侧栏（x≈0.14 处滚动），
     /// iPhone 在章节列表底部（全宽滚动）。
     private func openFigures() {
+        if app.searchFields.firstMatch.waitForExistence(timeout: 10) { return }
         let entry = app.buttons["人物总表 · 200 位"].firstMatch
         // 滚到可点为止：只 exists 时入口可能只露一条边（诊断截图实锤），tap 点不中
         // 用列表元素 swipeUp（肖像用例同款已验证）：坐标拖拽在横屏窗口下
@@ -207,8 +208,14 @@ final class CompareUITests: XCTestCase {
         }
         XCTAssertTrue(element("compare.basketBar").waitForExistence(timeout: 5), "选 6 张后篮子细栏应在")
 
-        // 第 7 张：被上限拦截并弹提示
-        element("compare.toggle.beisong:bs-ch-edu-1-007").tap()
+        // 第 7 张：被上限拦截并弹提示（先滚进可视区）
+        let seventh = element("compare.toggle.beisong:bs-ch-edu-1-007")
+        let detail = element("beisong.detailScroll")
+        for _ in 0..<15 where !(seventh.exists && seventh.isHittable) {
+            if detail.exists { detail.swipeUp() } else { app.swipeUp() }
+            _ = seventh.waitForExistence(timeout: 1)
+        }
+        seventh.tap()
         let alert = app.alerts["最多对比 6 张"].firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 5), "第 7 张应被上限拦截并弹「最多对比 6 张」")
         shot("对比-上限拦截")

@@ -16,6 +16,7 @@ struct BeisongView: View {
     @AppStorage("beisong.sidebarCollapsed") private var sidebarCollapsed = false
     /// v2.7.1：右侧显示人物总表（原先靠分栏的 NavigationLink 跳转，自绘布局后改状态驱动）
     @State private var showFigures = false
+    @State private var showFiguresPhone = false
     @State private var selectedPart = "全部"
     /// 大类折叠态（点大类标题展开/收起该部分）
     @State private var collapsedParts: Set<String> = []
@@ -113,6 +114,14 @@ struct BeisongView: View {
         }
         .onChange(of: selectedChapterId) { _ in
             if selectedChapterId != nil { showFigures = false }
+        }
+        .onAppear {
+            // UI 测试直达人物总表（入口点按由肖像用例覆盖；对比用例在
+            // 窗口化模拟器里滚侧栏点入口不稳定，见 v2.13.4 CI 记录）
+            if ProcessInfo.processInfo.arguments.contains("-uitest-open-figures") {
+                showFigures = true
+                showFiguresPhone = true
+            }
         }
     }
 
@@ -306,6 +315,9 @@ struct BeisongView: View {
             .pageListStyle()
             .appTextColor()
             .accessibilityIdentifier("beisong.chapterList")
+        }
+        .navigationDestination(isPresented: $showFiguresPhone) {
+            FiguresView().environmentObject(figuresDirState)
         }
         .navigationDestination(isPresented: $showSearchCard) {
             if let dest = selectedSearchCard,

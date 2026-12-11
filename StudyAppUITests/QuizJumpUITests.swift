@@ -114,7 +114,7 @@ final class QuizJumpUITests: XCTestCase {
         // 章详情，首卡徽标自然找不到（CI 四轮实测；AutoFreq 种子下
         // 第 1 章无章徽标，点中心能进、首卡徽标能找到，可对照）。
         // 点行左侧标题区进章。
-        chapter1.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5)).tap()
+        chapter1.coordinate(withNormalizedOffset: CGVector(dx: UIDevice.current.userInterfaceIdiom == .pad ? 0.08 : 0.3, dy: 0.5)).tap()
 
         let badge = element("autofreq.knowledge.bs-ch-edu-1-001")
         // 先滚详情再断言：首卡可能在 overview/导图大纲行下方未渲染，
@@ -125,6 +125,12 @@ final class QuizJumpUITests: XCTestCase {
             for _ in 0..<20 where !(badge.exists && badge.isHittable) {
                 if scroll.exists { scroll.swipeUp() } else { app.swipeUp() }
                 _ = badge.waitForExistence(timeout: 1)
+            }
+            if !(badge.exists && badge.isHittable) {
+                let att = XCTAttachment(screenshot: app.screenshot())
+                att.name = "diag-quizjump-noBadgePhone"
+                att.lifetime = .keepAlways
+                add(att)
             }
             XCTAssertTrue(badge.exists && badge.isHittable, "首卡没有自动高频徽标")
         } else {
