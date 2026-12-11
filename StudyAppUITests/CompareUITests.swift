@@ -224,6 +224,11 @@ final class CompareUITests: XCTestCase {
         alert.buttons["好"].tap()
 
         openCompareFromBasket()
+        // 模式会被记住（test01 切过网格），先切回分栏再断言横滑带
+        let picker = app.segmentedControls["compare.modePicker"].firstMatch
+        if picker.waitForExistence(timeout: 5) {
+            picker.buttons["分栏"].tap()
+        }
         XCTAssertTrue(element("compare.columnReplace.beisong:bs-ch-edu-1-001").waitForExistence(timeout: 10),
                       "横滑带第一栏没出现")
         // 横滑带左滑：第 6 栏应能滑出来
