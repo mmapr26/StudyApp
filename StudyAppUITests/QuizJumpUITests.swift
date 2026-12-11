@@ -51,7 +51,9 @@ final class QuizJumpUITests: XCTestCase {
     /// （iPad 侧栏约 0.14、详情区约 0.65、全宽页 0.5）。
     private func scrollUntilHittable(_ element: XCUIElement,
                                      dragX: CGFloat = 0.5) -> Bool {
-        for _ in 0..<10 {
+        // iPhone 是全宽列表，侧栏/详情区的 dragX 在手机上落点不对，统一中线拖
+        let dragX = UIDevice.current.userInterfaceIdiom == .pad ? dragX : 0.5
+        for _ in 0..<16 {
             if element.exists && element.isHittable { return true }
             let window = app.windows.firstMatch.frame
             // 元素在屏下方/未渲染 → 内容上滚；已滚过头（在屏上方）→ 下滚。
