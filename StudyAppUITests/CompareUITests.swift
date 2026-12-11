@@ -233,8 +233,10 @@ final class CompareUITests: XCTestCase {
                       "横滑带第一栏没出现")
         // 横滑带左滑：第 6 栏应能滑出来
         let sixth = element("compare.columnReplace.beisong:bs-ch-edu-1-006")
+        // 不查 isHittable：第 6 栏在横滑带外时 frame 激活点无效，
+        // XCTest 会直接记 failure（CI 实测）；固定左滑 6 次再断言存在+截图
         var swipes = 0
-        while !(sixth.exists && sixth.frame.width > 0 && sixth.isHittable) && swipes < 6 {
+        while swipes < 6 {
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
             let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5))
             start.press(forDuration: 0.01, thenDragTo: end)
