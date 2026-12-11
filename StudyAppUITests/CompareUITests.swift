@@ -16,7 +16,7 @@ final class CompareUITests: XCTestCase {
     override func setUp() {
         super.setUp()
         continueAfterFailure = false
-        XCUIDevice.shared.orientation = isPad ? .landscapeLeft : .portrait
+        XCUIDevice.shared.orientation = .portrait // 横屏窗口化下侧栏底部入口 tap 不生效（CI 实测），竖屏跑
         app = XCUIApplication()
         app.launchArguments = ["-display.fontSize", "standard"]
         app.launch()
@@ -105,7 +105,7 @@ final class CompareUITests: XCTestCase {
         // 落点与列表错位，滚半天入口仍只露边/点不中
         let list = app.descendants(matching: .any)["beisong.chapterList"].firstMatch
         var hittable = false
-        for _ in 0..<25 {
+        for _ in 0..<60 {
             if entry.exists && entry.isHittable { hittable = true; break }
             if list.exists { list.swipeUp() } else { drag(dragX: isPad ? 0.14 : 0.5, up: true) }
             _ = entry.waitForExistence(timeout: 1)
@@ -146,7 +146,7 @@ final class CompareUITests: XCTestCase {
 
     func test01_iPadFiguresCompareColumnsAndGrid() throws {
         try XCTSkipIf(!isPad, "iPad 用例")
-        XCUIDevice.shared.orientation = .landscapeLeft
+        XCUIDevice.shared.orientation = .portrait
         clearBasket()
 
         openFigures()
@@ -190,7 +190,7 @@ final class CompareUITests: XCTestCase {
 
     func test02_iPadSixCardLimitAndStrip() throws {
         try XCTSkipIf(!isPad, "iPad 用例")
-        XCUIDevice.shared.orientation = .landscapeLeft
+        XCUIDevice.shared.orientation = .portrait
         clearBasket()
         scrollToTop()
 
@@ -236,7 +236,7 @@ final class CompareUITests: XCTestCase {
 
     func test03_iPadSaveAndRestoreCompare() throws {
         try XCTSkipIf(!isPad, "iPad 用例")
-        XCUIDevice.shared.orientation = .landscapeLeft
+        XCUIDevice.shared.orientation = .portrait
         clearBasket()
 
         openFigures()

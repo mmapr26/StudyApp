@@ -119,7 +119,17 @@ final class QuizJumpUITests: XCTestCase {
         let badge = element("autofreq.knowledge.bs-ch-edu-1-001")
         // 先滚详情再断言：首卡可能在 overview/导图大纲行下方未渲染，
         // 只 waitForExistence 永远等不到（CI 三轮实测）。
-        XCTAssertTrue(scrollUntilHittable(badge, dragX: 0.65), "首卡没有自动高频徽标")
+        // iPhone 用详情 ScrollView 元素 swipeUp（坐标拖拽在窗口化几何下错位）
+        if UIDevice.current.userInterfaceIdiom != .pad {
+            let scroll = element("beisong.detailScroll")
+            for _ in 0..<20 where !(badge.exists && badge.isHittable) {
+                if scroll.exists { scroll.swipeUp() } else { app.swipeUp() }
+                _ = badge.waitForExistence(timeout: 1)
+            }
+            XCTAssertTrue(badge.exists && badge.isHittable, "首卡没有自动高频徽标")
+        } else {
+            XCTAssertTrue(scrollUntilHittable(badge, dragX: 0.65), "首卡没有自动高频徽标")
+        }
         return badge
     }
 
