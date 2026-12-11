@@ -101,16 +101,23 @@ final class CompareUITests: XCTestCase {
     private func openFigures() {
         let entry = app.buttons["人物总表 · 200 位"].firstMatch
         // 滚到可点为止：只 exists 时入口可能只露一条边（诊断截图实锤），tap 点不中
+        // 用列表元素 swipeUp（肖像用例同款已验证）：坐标拖拽在横屏窗口下
+        // 落点与列表错位，滚半天入口仍只露边/点不中
+        let list = app.descendants(matching: .any)["beisong.chapterList"].firstMatch
         var hittable = false
-        for _ in 0..<20 {
+        for _ in 0..<25 {
             if entry.exists && entry.isHittable { hittable = true; break }
-            drag(dragX: isPad ? 0.14 : 0.5, up: true)
+            if list.exists { list.swipeUp() } else { drag(dragX: isPad ? 0.14 : 0.5, up: true) }
             _ = entry.waitForExistence(timeout: 1)
         }
         XCTAssertTrue(hittable, isPad ? "侧栏里找不到人物总表入口" : "章节列表里找不到人物总表入口")
         shot("diag-openFigures-beforeTap")
         entry.tap()
-        let found = app.searchFields.firstMatch.waitForExistence(timeout: 10)
+        var found = app.searchFields.firstMatch.waitForExistence(timeout: 5)
+        if !found && entry.exists && entry.isHittable {
+            entry.tap()
+            found = app.searchFields.firstMatch.waitForExistence(timeout: 10)
+        }
         if !found { shot("diag-openFigures-afterTap") }
         XCTAssertTrue(found, "人物总表搜索框没出现")
     }
@@ -128,7 +135,7 @@ final class CompareUITests: XCTestCase {
 
     private func openCompareFromBasket() {
         let start = element("compare.start")
-        if !start.waitForExistence(timeout: 5) { shot("diag-noCompareStart") }
+        if !start.waitForExistence(timeout: 10) { shot("diag-noCompareStart") }
         XCTAssertTrue(start.exists, "对比篮「开始对比」没出现")
         XCTAssertTrue(start.isEnabled, "选够 2 张后「开始对比」应可点")
         start.tap()

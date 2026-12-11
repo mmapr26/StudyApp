@@ -18,8 +18,10 @@ final class QuizJumpUITests: XCTestCase {
     override func setUp() {
         super.setUp()
         continueAfterFailure = false
-        // iPad 横屏侧栏才并排显示章列表（与 AutoFreqUITests 同款）。
-        XCUIDevice.shared.orientation = .landscapeLeft
+        // iPad 横屏侧栏才并排显示章列表（与 AutoFreqUITests 同款）；
+        // iPhone 横屏窗口下章行 isHittable 恒假（v2.13.4 CI 实测），手机走竖屏全宽列表。
+        XCUIDevice.shared.orientation =
+            UIDevice.current.userInterfaceIdiom == .pad ? .landscapeLeft : .portrait
         app = XCUIApplication()
     }
 
@@ -67,6 +69,12 @@ final class QuizJumpUITests: XCTestCase {
                         withVelocity: XCUIGestureVelocity(rawValue: 600),
                         thenHoldForDuration: 0.01)
             _ = element.waitForExistence(timeout: 1)
+        }
+        if !(element.exists && element.isHittable) {
+            let att = XCTAttachment(screenshot: app.screenshot())
+            att.name = "diag-quizjump-notHittable"
+            att.lifetime = .keepAlways
+            add(att)
         }
         return element.exists && element.isHittable
     }
