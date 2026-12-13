@@ -141,7 +141,7 @@ final class AtlasStatusStore: ObservableObject {
     /// 诊断尾巴：已服务资源路径 + 页面心跳，失败时拼进 status，
     /// 让 UI 测试日志能直接看到卡在哪一步（不依赖页面 JS 自救）。
     private var servedPaths: [String] = []
-    private var lastDiag: String = "-"
+    private var diagLog: [String] = []
 
     var statusText: String {
         switch phase {
@@ -185,12 +185,19 @@ final class AtlasStatusStore: ObservableObject {
     }
 
     func noteDiag(_ diag: String) {
-        lastDiag = diag
+        // 阶段打点（chunk）全留，心跳只留最新一条，避免互相覆盖。
+        if diag.contains("chunk") {
+            diagLog.append(diag)
+        } else if let idx = diagLog.firstIndex(where: { $0.hasPrefix("rs=") }) {
+            diagLog[idx] = diag
+        } else {
+            diagLog.append(diag)
+        }
     }
 
     func fail(_ message: String) {
         phase = .failed(message)
-        status = "failed served=[\(servedPaths.joined(separator: ","))] diag=\(lastDiag) msg=\(message)"
+        status = "failed served=[\(servedPaths.joined(separator: ","))] diag=[\(diagLog.joined(separator: " | "))] msg=\(message)"
     }
 
     func resetForLoad() {
@@ -201,7 +208,7 @@ final class AtlasStatusStore: ObservableObject {
         structureName = nil
         examState = nil
         servedPaths = []
-        lastDiag = "-"
+        diagLog = []
         status = "loading"
     }
 
