@@ -50,6 +50,7 @@ BRIDGE = """
     var r=e&&e.reason;
     post({type:'bootError', message:String(r&&r.message?r.message:'数据加载失败')});
   });
+  window.__atlasDiag=function(m){ post({type:'diag', key:String(m)}); };
   post({type:'ready'});
   setInterval(function(){
     var text=(document.body&&document.body.innerText)||'';
@@ -152,6 +153,17 @@ def patch_js() -> None:
          "Math.min(devicePixelRatio,1.5)"),
         ("Math.min(devicePixelRatio,t.clientWidth<768||t.clientHeight<600?1.5:2)",
          "Math.min(devicePixelRatio,1.5)"),
+    ]:
+        if old in js:
+            assert js.count(old) == 1, old
+            js = js.replace(old, new)
+    # 7. 加载阶段打点（原生诊断）：分片 fetch/建模起止经桥上报，
+    # 失败时状态串能看到慢在哪一步；正常使用无可见影响。
+    for old, new in [
+        ("s=await Wx(await fetch(a?r.gzip:r.url,{signal:E.signal}),r.bytes,a)",
+         "s=await Wx(await fetch(a?r.gzip:r.url,{signal:E.signal}),r.bytes,a),window.__atlasDiag&&window.__atlasDiag('fetched chunk '+t)"),
+        ("CB.set(t,s),await xb(t,s,NS)",
+         "CB.set(t,s),window.__atlasDiag&&window.__atlasDiag('building chunk '+t),await xb(t,s,NS),window.__atlasDiag&&window.__atlasDiag('built chunk '+t)"),
     ]:
         if old in js:
             assert js.count(old) == 1, old

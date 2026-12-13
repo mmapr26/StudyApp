@@ -134,6 +134,7 @@
 
 
 
+
 <script>
 // App 本地副本专用（网页版无此段）：原生桥上报，见 tools/atlas/patch_atlas_module.py。
 (function(){
@@ -150,6 +151,7 @@
     var r=e&&e.reason;
     post({type:'bootError', message:String(r&&r.message?r.message:'数据加载失败')});
   });
+  window.__atlasDiag=function(m){ post({type:'diag', key:String(m)}); };
   post({type:'ready'});
   setInterval(function(){
     var text=(document.body&&document.body.innerText)||'';
