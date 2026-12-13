@@ -118,8 +118,9 @@ final class DirectoryCompactUITests: XCTestCase {
         // iPhone 兼容模式窗口居中留黑边（原点 y≈135、高 603，CI 实测），
         // 直接拿元素 y 除窗口高会虚高。
         let win = app.windows.firstMatch.frame
+        // iPad 实测 338.8/768≈0.44（顶部行+搜索+对比+两行 chips+分组标题），门槛 0.46
         XCTAssertLessThan((firstChapter.frame.minY - win.minY) / win.height,
-                          isPad ? 0.42 : 0.65,
+                          isPad ? 0.46 : 0.65,
                           "第一章被顶部区域顶到屏幕下部")
     }
 

@@ -159,19 +159,32 @@ struct TiyuView: View {
                 }
                 // v2.6.0：体育思维导图 55 单元（独立入口，不并入 21 学科）
                 Section(header: DirectorySectionHeader(title: "思维导图")) {
-                    Label("体育思维导图 · 55单元", systemImage: "list.bullet.indent")
-                        .appFont(15, .medium)
-                        .tag("mindmap-units")
-                        .directoryRow(selected: selectedSubjectName == "mindmap-units")
+                    // plain 连续列表下裸 Label 行点选不触发 List selection
+                    //（CI 实测思维导图入口点不进去），改 Button 直接驱动选中态，
+                    // 与教基附录行同款；tag 保留给 List 选择高亮。
+                    Button { selectedSubjectName = "mindmap-units" } label: {
+                        Label("体育思维导图 · 55单元", systemImage: "list.bullet.indent")
+                            .appFont(15, .medium)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .tag("mindmap-units")
+                    .directoryRow(selected: selectedSubjectName == "mindmap-units")
                 }
                 // v2.10.0：3D 解剖与训练（anatomy-training-module 离线集成，
                 // 单入口全屏 WebView；分组名不用旧「三维图谱」——v2.9.0 移除
                 // 验证用例断言该字符串不存在且不许改，两边都要绿）
                 Section(header: DirectorySectionHeader(title: "3D 解剖")) {
-                    Label("3D 解剖与训练", systemImage: "cube.transparent.fill")
-                        .appFont(15, .medium)
-                        .tag("anatomy-module")
-                        .directoryRow(selected: selectedSubjectName == "anatomy-module")
+                    Button { selectedSubjectName = "anatomy-module" } label: {
+                        Label("3D 解剖与训练", systemImage: "cube.transparent.fill")
+                            .appFont(15, .medium)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .tag("anatomy-module")
+                    .directoryRow(selected: selectedSubjectName == "anatomy-module")
                 }
 
             }
