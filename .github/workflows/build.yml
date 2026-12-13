@@ -252,6 +252,7 @@ jobs:
           MOD="$APP/AnatomyModule"
           test -d "$MOD" || { echo "::error::包里没有 AnatomyModule 目录（文件夹引用没生效？）"; exit 1; }
           test -f "$MOD/index.html" || { echo "::error::AnatomyModule 里没有 index.html"; exit 1; }
+          test -f "$MOD/exercises.html" || { echo "::error::AnatomyModule 里没有 exercises.html（训练动作独立页）"; exit 1; }
           test -f "$MOD/NOTICE.txt" || { echo "::error::AnatomyModule 里没有 NOTICE.txt"; exit 1; }
           # P0-1 骨骼轨道化后：旧整包 animations/ 不再进包（367MB），改为
           # models/shared-human.glb（共享人体+道具）+ animation-tracks/ 64 条纯轨道。

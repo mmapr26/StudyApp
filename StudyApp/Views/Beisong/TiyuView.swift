@@ -58,6 +58,10 @@ struct TiyuView: View {
                             NavigationStack {
                                 AnatomyWebViewScreen()
                             }
+                        } else if name == "exercise-page" {
+                            NavigationStack {
+                                ExerciseWebViewScreen()
+                            }
                         } else if name == "mindmap-units" {
                             NavigationStack {
                                 MindmapUnitsView()
@@ -162,6 +166,10 @@ struct TiyuView: View {
                 Section("3D 解剖") {
                     Label("3D 解剖与训练", systemImage: "cube.transparent.fill")
                         .tag("anatomy-module")
+                    // 训练动作独立页：881 条按人体结构分类（与解剖入口并列，
+                    // 同一模块第二入口 exercises.html，旧入口保留不动）
+                    Label("训练动作", systemImage: "dumbbell.fill")
+                        .tag("exercise-page")
                 }
 
             }
@@ -290,6 +298,10 @@ struct TiyuView: View {
                 Section("3D 解剖") {
                     NavigationLink(destination: AnatomyWebViewScreen()) {
                         Label("3D 解剖与训练", systemImage: "cube.transparent.fill")
+                    }
+                    // 训练动作独立页（同 iPad 侧栏，旧入口保留不动）
+                    NavigationLink(destination: ExerciseWebViewScreen()) {
+                        Label("训练动作", systemImage: "dumbbell.fill")
                     }
                 }
 
