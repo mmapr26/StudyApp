@@ -627,14 +627,14 @@ final class StudyAppUITests: XCTestCase {
         shot.lifetime = .keepAlways
         add(shot)
 
-        // 系统切换：点页面内「动脉系统」行，可见部件数应从 698 涨上去
-        // （动脉分片按需取片建模，698→1337）。
+        // 系统切换：点页面内「动脉系统」行（行按钮为仅显示该系统），
+        // 可见部件数应从 698 变为动脉系统 639，且动脉分片按需取片。
         let artery = app.staticTexts["动脉系统"].firstMatch
         if artery.waitForExistence(timeout: 30) {
             artery.tap()
-            let switched = atlasStatus(timeout: 120, contains: "visible=1337")
-            XCTAssertTrue(switched.contains("visible=1337"),
-                          "开动脉系统后可见数没涨到 1337（状态：\(switched)）")
+            let switched = atlasStatus(timeout: 120, contains: "visible=639")
+            XCTAssertTrue(switched.contains("visible=639"),
+                          "仅显示动脉系统后可见数没变 639（状态：\(switched)）")
         } else {
             XCTFail("图谱页面内找不到「动脉系统」系统行，系统切换无从验证")
         }

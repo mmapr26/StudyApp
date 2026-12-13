@@ -16,9 +16,15 @@ import WebKit
 // 网页版的差异（相对路径、强制 .bin 不走 gzip 解压、DPR 上限 1.5、
 // 原生桥、看门狗 60s）见 tools/atlas/patch_atlas_module.py。
 //
-// 当初卡死与本次对症修法（v2.9.0 实测：图谱在 App 内停在 #boot 遮罩
-// 300 秒+、React 未挂载、页面 90 秒看门狗也不触发，即页面主线程/进程
-// 级冻结，JS 侧任何自救都跑不起来）：
+// 当初卡死真凶（本次定位确认）：index.html 全屏控件脚本的
+// MutationObserver 死循环——ensureControls 每次被唤起都无条件给
+// 全屏按钮 span 写 textContent（同值也写）→ childList 变更 →
+// 观察器再唤起，主线程被微任务饿死；React 挂载后分片请求、页面
+// 看门狗、一切 JS 全部停摆（v2.9.0 实测停在 #boot 遮罩 300 秒+、
+// 90 秒看门狗不触发，正是此因；本地 headless Chromium 用 CDP
+// Debugger.pause 实锤栈顶 syncLabels←ensureControls，改同值不写
+// 后 10 秒内 modelLoaded）。gzip 解压链与每帧像素采样是当时并列
+// 嫌疑，本次一并去掉。对症修法：
 // 1. 分片按系统懒加载（v12 数据组织）：首屏只取 body-0 骨骼 +
 //    body-1 肌肉两片建模，其余 13 个系统点开才取片；不再全量构建。
 // 2. 强制未压缩 .bin、包内不带 .bin.gz：绕开 WKWebView 的

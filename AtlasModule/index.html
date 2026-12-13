@@ -69,9 +69,10 @@
   function studio(){return document.querySelector('.studio');}
   function syncLabels(){
     document.querySelectorAll('.model-fullscreen-button').forEach(function(b){
-      b.setAttribute('aria-label', immersive?'退出全屏':'全屏');
-      b.title=immersive?'退出全屏':'全屏';
-      var s=b.querySelector('span'); if(s)s.textContent=immersive?'退出全屏':'全屏';
+      var label=immersive?'退出全屏':'全屏';
+      if(b.getAttribute('aria-label')!==label)b.setAttribute('aria-label',label);
+      if(b.title!==label)b.title=label;
+      var s=b.querySelector('span'); if(s&&s.textContent!==label)s.textContent=label;
     });
   }
   function setImmersive(on){
@@ -131,6 +132,7 @@
 </script>
 
 
+
 <script>
 // App 本地副本专用（网页版无此段）：原生桥上报，见 tools/atlas/patch_atlas_module.py。
 (function(){
@@ -179,7 +181,7 @@
     var btns=document.querySelectorAll('button');
     for(var i=0;i<btns.length;i++){
       if(btns[i].textContent.indexOf('常见考试内容')>=0){
-        var state=btns[i].getAttribute('aria-pressed')==='true'?'on':'off';
+        var state=(' '+btns[i].className+' ').indexOf(' active ')>=0?'on':'off';
         if(state!==lastExam){ lastExam=state; if(ready) post({type:'exam', key:state}); }
         break;
       }

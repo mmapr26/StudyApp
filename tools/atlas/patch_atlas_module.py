@@ -20,6 +20,13 @@ models/atlas.json、models/body-*.bin）拷进 AtlasModule/，再跑本脚本。
    渲染管线，是当年 App 内卡死的另一嫌疑，本次去掉。
 5. 页面看门狗超时 90s→60s，与原生 60s 超时对齐（原生独立计时，
    页面主线程真卡死时也能转错误态+重试，见 AtlasWebView.swift）。
+6. 修全屏控件脚本的 MutationObserver 死循环（本次定位的卡死真凶）：
+   ensureControls 每次被观察器唤起都无条件给全屏按钮 span 写
+   textContent（同值也写）→ 产生 childList 变更 → 观察器再次唤起
+   → 主线程被微任务饿死，React 挂载后一切 JS（分片请求、看门狗、
+   桥上报）全部停摆，表现为停在 #boot 遮罩无限加载。改成同值不写。
+   本地 headless Chromium + CDP Debugger.pause 实锤栈顶即
+   syncLabels←ensureControls；WKWebView 同理。
 """
 import pathlib
 import sys
@@ -75,7 +82,7 @@ BRIDGE = """
     var btns=document.querySelectorAll('button');
     for(var i=0;i<btns.length;i++){
       if(btns[i].textContent.indexOf('常见考试内容')>=0){
-        var state=btns[i].getAttribute('aria-pressed')==='true'?'on':'off';
+        var state=(' '+btns[i].className+' ').indexOf(' active ')>=0?'on':'off';
         if(state!==lastExam){ lastExam=state; if(ready) post({type:'exam', key:state}); }
         break;
       }
@@ -100,6 +107,23 @@ def patch_index() -> None:
         if old in html:
             assert html.count(old) == 1, f"index.html 中 {old!r} 命中 {html.count(old)} 次"
             html = html.replace(old, new)
+    # 6. MutationObserver 死循环修复：同值不写 DOM
+    old_sync = (
+        "b.setAttribute('aria-label', immersive?'退出全屏':'全屏');\n"
+        "      b.title=immersive?'退出全屏':'全屏';\n"
+        "      var s=b.querySelector('span'); if(s)s.textContent=immersive?'退出全屏':'全屏';"
+    )
+    new_sync = (
+        "var label=immersive?'退出全屏':'全屏';\n"
+        "      if(b.getAttribute('aria-label')!==label)b.setAttribute('aria-label',label);\n"
+        "      if(b.title!==label)b.title=label;\n"
+        "      var s=b.querySelector('span'); if(s&&s.textContent!==label)s.textContent=label;"
+    )
+    if old_sync in html:
+        assert html.count(old_sync) == 1
+        html = html.replace(old_sync, new_sync)
+    else:
+        assert "s.textContent!==label" in html, "syncLabels 代码没找到"
     if "messageHandlers.atlas" not in html:
         assert "</body>" in html
         html = html.replace("</body>", BRIDGE + "</body>", 1)
