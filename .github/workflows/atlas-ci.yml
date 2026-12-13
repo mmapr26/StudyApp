@@ -74,6 +74,10 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_ENTITLEMENTS=""
 
+      - name: 图谱 JS 语法检查（补丁注入防语法错）
+        run: |
+          for f in AtlasModule/assets/*.js; do node --check "$f" && echo "$f syntax ok"; done
+
       - name: 核对 AtlasModule 进包（整目录 / 15 分片 / 无 gz / 文件名全 ASCII）
         run: |
           APP="build/Release-iphoneos/Study.app"

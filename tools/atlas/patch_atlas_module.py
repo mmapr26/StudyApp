@@ -69,9 +69,9 @@ BRIDGE = """
         +' frames='+(window.__atlasFrames||0)+' t='+Math.round((Date.now()-t0)/1000)+'s'});
     }
     var vm=text.match(/([\\d,]+)\\s*个部件可见/);
-    var visible=vm?parseInt(vm[1].replace(/,/g,''),10):-1;
+    var visible=vm?parseInt(vm[1].replace(/,/g,''),10):(window.__atlasVisible||-1);
     var canvas=document.querySelector('.scene canvas');
-    if(!ready && canvas && visible>0){
+    if(!ready && canvas && window.__atlasReady && visible>0){
       ready=true; lastVisible=visible;
       post({type:'modelLoaded', visible:visible});
     } else if(ready && visible>0 && visible!==lastVisible){
@@ -170,6 +170,9 @@ def patch_js() -> None:
             assert js.count(old) == 1, old
             js = js.replace(old, new)
     for old, new in [
+        ("n||(a=!0,i=!0)","n||(a=!0,i=!0,window.__atlasReady=!0)"),
+        ("r=e.parts.filter(e=>o.isolate?n.has(e.id):t.has(e.system)||n.has(e.id)),a=r.map(e=>e.id).join(`,`)+`:`+k.aspect.toFixed(3);",
+         "r=e.parts.filter(e=>o.isolate?n.has(e.id):t.has(e.system)||n.has(e.id)),a=(window.__atlasVisible=r.length,r.map(e=>e.id).join(`,`)+`:`+k.aspect.toFixed(3));"),
         ("Ne=()=>{if(n)return;r=requestAnimationFrame(Ne);",
          "Ne=()=>{if(n)return;r=requestAnimationFrame(Ne);window.__atlasFrames=(window.__atlasFrames||0)+1;"),
     ]:
