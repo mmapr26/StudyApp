@@ -469,10 +469,30 @@ final class StudyAppUITests: XCTestCase {
             _ = row.waitForExistence(timeout: 1)
         }
         XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有思维导图入口")
-        row.tap()
         let unit = app.staticTexts["运动解剖学·概述与人体结构基础"]
-        if !unit.waitForExistence(timeout: 5), row.exists, row.isHittable {
-            row.tap()
+        // 集成版目录在导图入口下方多了图谱/训练动作/3D 三入口，行停在
+        // 列表下缘时 tap 几何不稳（CI 三轮重试都点不进去）：点按改走
+        // 行中心坐标，点不中就再滚一格重试，断言本身不变。
+        var taps = 0
+        while !unit.exists && taps < 4 {
+            // 先把行滚到列表中段再点：停在吸顶标题下或下缘时 tap 会被盖住。
+            if row.exists {
+                let win = app.windows.firstMatch.frame
+                if row.frame.minY < win.minY + 180 {
+                    let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.45))
+                    let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.65))
+                    start.press(forDuration: 0.1, thenDragTo: end)
+                } else if row.frame.maxY > win.maxY - 180 {
+                    let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.65))
+                    let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.45))
+                    start.press(forDuration: 0.1, thenDragTo: end)
+                }
+            }
+            if row.exists && row.isHittable {
+                row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            }
+            taps += 1
+            if unit.waitForExistence(timeout: 5) { break }
         }
         XCTAssertTrue(unit.waitForExistence(timeout: 10), "导图单元列表没打开或第一单元不在")
         unit.tap()
