@@ -95,6 +95,7 @@ final class ExerciseStatusStore: ObservableObject {
     var statusText: String {
         if case .failed = phase { return "加载失败，可点重试" }
         if status.hasPrefix("exercisePlaying") { return "动画播放中" }
+        if status.hasPrefix("exerciseCategory") { return "已切换分类" }
         if status.hasPrefix("exerciseSelected") { return "已选中动作" }
         if status.hasPrefix("exercisePageReady") { return "动作目录已就绪" }
         return "本地资源加载状态"
