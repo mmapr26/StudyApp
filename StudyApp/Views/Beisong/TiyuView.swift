@@ -62,6 +62,10 @@ struct TiyuView: View {
                             NavigationStack {
                                 AnatomyWebViewScreen()
                             }
+                        } else if name == "exercise-page" {
+                            NavigationStack {
+                                ExerciseWebViewScreen()
+                            }
                         } else if name == "mindmap-units" {
                             NavigationStack {
                                 MindmapUnitsView()
@@ -194,6 +198,18 @@ struct TiyuView: View {
                 // 单入口全屏 WebView；分组名不用旧「三维图谱」——v2.9.0 移除
                 // 验证用例断言该字符串不存在且不许改，两边都要绿）
                 Section(header: DirectorySectionHeader(title: "3D 解剖")) {
+                    // 训练动作独立页：881 条按人体结构分类（同一模块第二入口
+                    // exercises.html）；入口编排：人体图谱、训练动作在前，
+                    // 旧「3D 解剖与训练」保留不删。
+                    Button { selectedSubjectName = "exercise-page" } label: {
+                        Label("训练动作", systemImage: "dumbbell.fill")
+                            .appFont(15, .medium)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .tag("exercise-page")
+                    .directoryRow(selected: selectedSubjectName == "exercise-page")
                     Button { selectedSubjectName = "anatomy-module" } label: {
                         Label("3D 解剖与训练", systemImage: "cube.transparent.fill")
                             .appFont(15, .medium)
@@ -339,6 +355,12 @@ struct TiyuView: View {
                 }
                 // v2.10.0：3D 解剖与训练（单入口，理由同 iPad 侧栏）
                 Section(header: DirectorySectionHeader(title: "3D 解剖")) {
+                    // 训练动作独立页（同 iPad 侧栏：图谱、训练动作在前，旧入口保留）
+                    NavigationLink(destination: ExerciseWebViewScreen()) {
+                        Label("训练动作", systemImage: "dumbbell.fill")
+                            .appFont(15, .medium)
+                    }
+                    .directoryRow()
                     NavigationLink(destination: AnatomyWebViewScreen()) {
                         Label("3D 解剖与训练", systemImage: "cube.transparent.fill")
                             .appFont(15, .medium)
