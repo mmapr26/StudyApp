@@ -100,37 +100,41 @@ final class ExercisePageUITests: XCTestCase {
         shot0.lifetime = .keepAlways
         add(shot0)
         print("EXERCISE-AX buttons=\(webView.buttons.count) staticTexts=\(webView.staticTexts.count) frame=\(webView.frame)")
-        let lowerChip = webView.buttons.containing(
-            NSPredicate(format: "label CONTAINS '下肢分类'")).firstMatch
-        if lowerChip.waitForExistence(timeout: 45) {
-            lowerChip.tap()
-            print("EXERCISE-TAP chip via AX")
-        } else {
-            // 坐标兜底：chip 行在 WebView 顶部约 72pt 处，下肢 chip 中心
-            // 约在 WebView 左缘 +511pt（全部/上肢/胸部/背部/核心之后）。
-            let f = webView.frame
-            let point = CGPoint(x: f.minX + 511, y: f.minY + 72)
+        // 第三轮 CI 诊断：WebView AX 几乎为空（buttons=1），坐标点按是正路；
+        // 但 iOS 字体度量比桌面 Chromium 宽约两成，固定偏移点中了「核心」。
+        // 故沿 chip 行横向扫描点按，以 exerciseCategory 状态确认点中下肢。
+        let f = webView.frame
+        var categoryLabel = ""
+        for dx in [511.0, 555, 600, 645, 690, 470] {
+            let point = CGPoint(x: f.minX + dx, y: f.minY + 72)
             app.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: point.x, dy: point.y)).tap()
-            print("EXERCISE-TAP chip via coordinate \(point) webViewFrame=\(f)")
+            Thread.sleep(forTimeInterval: 2)
+            let fresh = app.descendants(matching: .any)["exercise.status"].firstMatch
+            if fresh.exists { categoryLabel = fresh.label }
+            print("EXERCISE-TAP chip dx=\(dx) status=\(categoryLabel)")
+            if categoryLabel.contains("exerciseCategory lower") { break }
         }
-        let categoryLabel = waitForStatus(containing: "exerciseCategory lower", timeout: 30)
         XCTAssertTrue(categoryLabel.contains("exerciseCategory lower"),
-                      "切到下肢分类后未上报 exerciseCategory lower（最后状态：\(categoryLabel)）")
+                      "扫描点按未切到下肢分类（最后状态：\(categoryLabel)）")
 
         // 点第一个有 3D 动画的动作（有动画的排列表前面；AX 标签含「有3D动画」，
         // 查不到同样坐标兜底点列表第一项）。
         let animItem = webView.buttons.containing(
             NSPredicate(format: "label CONTAINS '有3D动画'")).firstMatch
-        if animItem.waitForExistence(timeout: 45) {
+        if animItem.waitForExistence(timeout: 15) {
             animItem.tap()
             print("EXERCISE-TAP item via AX")
         } else {
-            let f = webView.frame
-            let point = CGPoint(x: f.minX + 150, y: f.minY + 206)
-            app.coordinate(withNormalizedOffset: .zero)
-                .withOffset(CGVector(dx: point.x, dy: point.y)).tap()
-            print("EXERCISE-TAP item via coordinate \(point)")
+            for dy in [206.0, 245] {
+                let point = CGPoint(x: f.minX + 150, y: f.minY + dy)
+                app.coordinate(withNormalizedOffset: .zero)
+                    .withOffset(CGVector(dx: point.x, dy: point.y)).tap()
+                print("EXERCISE-TAP item via coordinate \(point)")
+                Thread.sleep(forTimeInterval: 2)
+                let fresh = app.descendants(matching: .any)["exercise.status"].firstMatch
+                if fresh.exists, fresh.label.contains("exercisePlaying") { break }
+            }
         }
 
         // 点选上报 exercisePlaying（原生状态条确认播放器已同屏打开并播放）。
