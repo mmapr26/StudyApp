@@ -345,7 +345,9 @@ struct BeisongView: View {
         // 侧栏只有 340pt，横滑会把最后一个 chip 切一半；改换行排布，全部露全。
         // v2.8.4：固定 3 列（adaptive 在 VStack+List 组合里实测会量成单列、
         // 把目录又顶下去几行），行数确定：全部+4 部分 = 3+2 两行。
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], alignment: .leading, spacing: 6) {
+        // 列最小宽 90：「教育心理学」五字 chip 在窄列里会折成两行把 chips 区撑高
+        //（CI 截图实测）；90*3+间距12=282，iPhone 兼容模式 320 宽也放得下。
+        LazyVGrid(columns: [GridItem(.flexible(minimum: 90), spacing: 6), GridItem(.flexible(minimum: 90), spacing: 6), GridItem(.flexible(minimum: 90), spacing: 6)], alignment: .leading, spacing: 6) {
             partChip(label: "全部", id: "全部")
             ForEach(parts) { part in
                 partChip(label: part.name, id: part.id)
@@ -366,6 +368,7 @@ struct BeisongView: View {
         return Button(action: { selectedPart = id }) {
             Text(label)
                 .appFont(13, .semibold)
+                .lineLimit(1)
                 .foregroundColor(selected ? .white : AppTheme.blue)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
