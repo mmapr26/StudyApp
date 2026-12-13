@@ -629,7 +629,14 @@ final class StudyAppUITests: XCTestCase {
 
         // 系统切换：点页面内「动脉系统」行（行按钮为仅显示该系统），
         // 可见部件数应从 698 变为动脉系统 639，且动脉分片按需取片。
+        // 窄布局（iPad 分栏详情区）系统面板默认折叠，先点「打开系统图层」。
         let artery = app.staticTexts["动脉系统"].firstMatch
+        if !artery.waitForExistence(timeout: 10) {
+            let layersButton = app.buttons["打开系统图层"].firstMatch
+            if layersButton.waitForExistence(timeout: 10) {
+                layersButton.tap()
+            }
+        }
         if artery.waitForExistence(timeout: 30) {
             artery.tap()
             let switched = atlasStatus(timeout: 120, contains: "visible=639")
