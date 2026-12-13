@@ -457,16 +457,23 @@ final class StudyAppUITests: XCTestCase {
         app.buttons["学科体育"].firstMatch.tap()
         // 思维导图区在 21 个科目之下，侧栏列表要先滑到底部才渲染出来。
         let row = app.staticTexts["体育思维导图 · 55单元"]
+        // 滚到可点为止：只 exists 时入口可能只露一条边或被吸顶分组标题
+        // 盖住，tap 点不中（目录连续布局后行高/吸顶几何变了，CI 实测
+        // 间歇点不进去；人物总表入口 openFigures 同款处理）。
         var swipes = 0
-        while !row.exists && swipes < 8 {
+        while !(row.exists && row.isHittable) && swipes < 12 {
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.75))
             let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.35))
             start.press(forDuration: 0.1, thenDragTo: end)
             swipes += 1
+            _ = row.waitForExistence(timeout: 1)
         }
         XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有思维导图入口")
         row.tap()
         let unit = app.staticTexts["运动解剖学·概述与人体结构基础"]
+        if !unit.waitForExistence(timeout: 5), row.exists, row.isHittable {
+            row.tap()
+        }
         XCTAssertTrue(unit.waitForExistence(timeout: 10), "导图单元列表没打开或第一单元不在")
         unit.tap()
         XCTAssertTrue(app.staticTexts["核心考点"].waitForExistence(timeout: 10), "单元详情没显示章首卡「核心考点」")
