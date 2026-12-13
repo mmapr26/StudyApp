@@ -142,6 +142,7 @@ struct FiguresDirectoryView: View {
             Text("没有匹配的分类")
                 .appFont(13, .medium)
                 .foregroundColor(AppTheme.secondaryText)
+                .directoryRow()
         } else {
             ForEach(groups) { group in
                 let categoryId = group.category.categoryId
@@ -201,6 +202,7 @@ struct FiguresDirectoryView: View {
                     }
                 }
                 .padding(.vertical, 2)
+                .directoryRow()
             }
         }
     }

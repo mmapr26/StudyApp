@@ -140,10 +140,11 @@ struct BeisongView: View {
             sidebarHeader
             sidebarSearchField
             if !searching {
-                // 「对比」目录入口：搜索框下方、章节列表上方（已保存对比）
+                // 「对比」目录入口：搜索框下方、章节列表上方（已保存对比）。
+                // 连续排布：与搜索框/chips 同边距、同间距，不再是独立色块。
                 SavedComparesEntry()
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 8)
+                    .padding(.horizontal, DirectoryLayout.horizontal)
+                    .padding(.top, DirectoryLayout.segmentSpacing)
                 partChips
             }
             List(selection: $selectedChapterId) {
@@ -160,16 +161,18 @@ struct BeisongView: View {
                             }
                         }
                     }
-                    Section("附录") {
+                    Section(header: DirectorySectionHeader(title: "附录")) {
                         Button {
                             showFigures = true
                         } label: {
                             Label("人物总表 · 200 位", systemImage: "person.2.fill")
+                                .appFont(15, .medium)
                         }
+                        .directoryRow(selected: showFigures)
                     }
                     // 人物目录：只在看人物总表时显示（放左栏人物条目之下）
                     if figuresDirState.figuresVisible {
-                        Section("人物总表") {
+                        Section(header: DirectorySectionHeader(title: "人物总表")) {
                             FiguresDirectoryView(
                                 groups: figureDirectoryGroups(content: contentStore.content,
                                                               query: figuresDirState.searchText,
@@ -181,12 +184,12 @@ struct BeisongView: View {
                     }
                 }
             }
-            .pageListStyle()
+            .directoryListStyle()
             .appTextColor()
             .accessibilityIdentifier("beisong.chapterList")
         }
         .frame(width: 340)
-        .background(AppTheme.pageBackground)
+        .background(AppTheme.cardBackground)
     }
 
     /// 侧栏内嵌搜索框（代 searchable）：与列表共用 searchText 状态。
@@ -209,11 +212,10 @@ struct BeisongView: View {
             }
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 7)
+        .padding(.vertical, 6)
         .background(AppTheme.noteBackground)
-        .cornerRadius(10)
-        .padding(.horizontal, 16)
-        .padding(.bottom, 4)
+        .cornerRadius(8)
+        .padding(.horizontal, DirectoryLayout.horizontal)
     }
 
     /// 侧栏搜索结果：点选后右侧详情切到该章并滚到该卡，不在窄栏里推新页。
@@ -224,6 +226,7 @@ struct BeisongView: View {
                 Text("没有找到相关卡片")
                     .appFont(15, .medium)
                     .foregroundColor(AppTheme.secondaryText)
+                    .directoryRow()
             } else {
                 ForEach(groups) { group in
                     SearchHitGroupRow(group: group, chipLabel: { occ in
@@ -255,8 +258,9 @@ struct BeisongView: View {
                 .appFont(14, .semibold)
                 .accessibilityLabel("教基编辑目录")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.horizontal, DirectoryLayout.horizontal)
+        .padding(.top, 4)
+        .padding(.bottom, DirectoryLayout.segmentSpacing)
         .frame(width: 340)
     }
 
@@ -280,7 +284,7 @@ struct BeisongView: View {
         }
         .padding(.top, 10)
         .frame(width: 48)
-        .background(AppTheme.pageBackground)
+        .background(AppTheme.cardBackground)
     }
 
     private var chapterList: some View {
@@ -294,8 +298,7 @@ struct BeisongView: View {
                 } else {
                     // 「对比」目录入口：章节列表上方（已保存对比）
                     SavedComparesEntry()
-                        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-                        .listRowSeparator(.hidden)
+                        .directoryRow()
                     ForEach(visibleParts) { part in
                         Section(header: partHeader(part)) {
                             if !collapsedParts.contains(part.id) {
@@ -305,17 +308,20 @@ struct BeisongView: View {
                             }
                         }
                     }
-                    Section("附录") {
+                    Section(header: DirectorySectionHeader(title: "附录")) {
                         NavigationLink(destination: FiguresView().environmentObject(figuresDirState)) {
                             Label("人物总表 · 200 位", systemImage: "person.2.fill")
+                                .appFont(15, .medium)
                         }
+                        .directoryRow()
                     }
                 }
             }
-            .pageListStyle()
+            .directoryListStyle()
             .appTextColor()
             .accessibilityIdentifier("beisong.chapterList")
         }
+        .background(AppTheme.cardBackground)
         .navigationDestination(isPresented: $showFiguresPhone) {
             FiguresView().environmentObject(figuresDirState)
         }
@@ -338,15 +344,20 @@ struct BeisongView: View {
         // 侧栏只有 340pt，横滑会把最后一个 chip 切一半；改换行排布，全部露全。
         // v2.8.4：固定 3 列（adaptive 在 VStack+List 组合里实测会量成单列、
         // 把目录又顶下去几行），行数确定：全部+4 部分 = 3+2 两行。
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], alignment: .leading, spacing: 8) {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], alignment: .leading, spacing: 6) {
             partChip(label: "全部", id: "全部")
             ForEach(parts) { part in
                 partChip(label: part.name, id: part.id)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.horizontal, DirectoryLayout.horizontal)
+        .padding(.top, DirectoryLayout.segmentSpacing)
+        .padding(.bottom, DirectoryLayout.segmentSpacing)
+        // 与目录同底色连续排布，只在底部留一条细分隔线与章节列表分开
         .background(AppTheme.cardBackground)
+        .overlay(alignment: .bottom) {
+            Divider().padding(.leading, DirectoryLayout.horizontal)
+        }
     }
 
     private func partChip(label: String, id: String) -> some View {
@@ -355,10 +366,10 @@ struct BeisongView: View {
             Text(label)
                 .appFont(13, .semibold)
                 .foregroundColor(selected ? .white : AppTheme.blue)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
                 .background(selected ? AppTheme.blue : AppTheme.noteBackground)
-                .cornerRadius(16)
+                .cornerRadius(14)
         }
         .buttonStyle(.plain)
     }
@@ -382,6 +393,10 @@ struct BeisongView: View {
                     .foregroundColor(AppTheme.secondaryText)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, DirectoryLayout.horizontal)
+            .padding(.top, DirectoryLayout.sectionHeaderTop)
+            .padding(.bottom, DirectoryLayout.sectionHeaderBottom)
+            .background(AppTheme.cardBackground)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -457,8 +472,8 @@ struct BeisongView: View {
                 }
             }
         }
-        // 目录紧凑化：行上下 insets 收到 1pt（默认 insets 让章行之间空档明显）
-        .listRowInsets(EdgeInsets(top: 1, leading: 16, bottom: 1, trailing: 16))
+        // 目录连续排布：统一行内边距/底色/细分隔线，选中章浅蓝底
+        .directoryRow(selected: selectedChapterId == chapter.id)
     }
 
     private func sectionDirectoryRow(chapter: BeisongChapter, section: BeisongSection) -> some View {
@@ -479,7 +494,7 @@ struct BeisongView: View {
                     .foregroundColor(AppTheme.blue)
             }
             .padding(.leading, 28)
-            .padding(.vertical, 3)
+            .padding(.vertical, 2)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -527,6 +542,7 @@ struct BeisongView: View {
                 Text("没有找到相关卡片")
                     .appFont(15, .medium)
                     .foregroundColor(AppTheme.secondaryText)
+                    .directoryRow()
             } else {
                 ForEach(groups) { group in
                     SearchHitGroupRow(group: group, chipLabel: { occ in

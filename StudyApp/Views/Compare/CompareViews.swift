@@ -607,10 +607,9 @@ struct SavedComparesEntry: View {
                     .appFont(12, .semibold)
                     .foregroundColor(AppTheme.secondaryText)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
-            .background(AppTheme.noteBackground)
-            .cornerRadius(10)
+            // 目录连续排布（2026-12-13）：不再是蓝底圆角块，与章节行同款
+            // 连续行——同边距由调用方给，这里只留行内上下 4pt。
+            .padding(.vertical, 4)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

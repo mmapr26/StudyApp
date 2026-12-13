@@ -231,6 +231,7 @@ struct SearchHitGroupRow: View {
             }
         }
         .padding(.vertical, 2)
+        .directoryRow()
     }
 }
 

@@ -138,10 +138,15 @@ struct TiyuView: View {
             sidebarHeader
             sidebarSearchField
             if !searching {
-                // 「对比」目录入口：搜索框下方、学科列表上方（已保存对比，与教基共用）
+                // 「对比」目录入口：搜索框下方、学科列表上方（已保存对比，与教基共用）。
+                // 连续排布：与搜索框同边距、同间距，底部细分隔线与学科列表分开。
                 SavedComparesEntry()
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 8)
+                    .padding(.horizontal, DirectoryLayout.horizontal)
+                    .padding(.top, DirectoryLayout.segmentSpacing)
+                    .padding(.bottom, DirectoryLayout.segmentSpacing)
+                    .overlay(alignment: .bottom) {
+                        Divider().padding(.leading, DirectoryLayout.horizontal)
+                    }
             }
             List(selection: $selectedSubjectName) {
             if searching {
@@ -152,25 +157,29 @@ struct TiyuView: View {
                         .tag(subject.name)
                 }
                 // v2.6.0：体育思维导图 55 单元（独立入口，不并入 21 学科）
-                Section("思维导图") {
+                Section(header: DirectorySectionHeader(title: "思维导图")) {
                     Label("体育思维导图 · 55单元", systemImage: "list.bullet.indent")
+                        .appFont(15, .medium)
                         .tag("mindmap-units")
+                        .directoryRow(selected: selectedSubjectName == "mindmap-units")
                 }
                 // v2.10.0：3D 解剖与训练（anatomy-training-module 离线集成，
                 // 单入口全屏 WebView；分组名不用旧「三维图谱」——v2.9.0 移除
                 // 验证用例断言该字符串不存在且不许改，两边都要绿）
-                Section("3D 解剖") {
+                Section(header: DirectorySectionHeader(title: "3D 解剖")) {
                     Label("3D 解剖与训练", systemImage: "cube.transparent.fill")
+                        .appFont(15, .medium)
                         .tag("anatomy-module")
+                        .directoryRow(selected: selectedSubjectName == "anatomy-module")
                 }
 
             }
         }
-        .pageListStyle()
+        .directoryListStyle()
         .appTextColor()
             }
             .frame(width: 340)
-            .background(AppTheme.pageBackground)
+            .background(AppTheme.cardBackground)
     }
 
     /// 侧栏内嵌搜索框（代 searchable）：与列表共用 searchText 状态。
@@ -193,11 +202,10 @@ struct TiyuView: View {
             }
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 7)
+        .padding(.vertical, 6)
         .background(AppTheme.noteBackground)
-        .cornerRadius(10)
-        .padding(.horizontal, 16)
-        .padding(.bottom, 4)
+        .cornerRadius(8)
+        .padding(.horizontal, DirectoryLayout.horizontal)
     }
 
     /// 侧栏搜索结果：点选后右侧详情切到该卡所在学科/子章节。
@@ -208,6 +216,7 @@ struct TiyuView: View {
                 Text("没有找到相关卡片")
                     .appFont(15, .medium)
                     .foregroundColor(AppTheme.secondaryText)
+                    .directoryRow()
             } else {
                 ForEach(groups) { group in
                     SearchHitGroupRow(group: group, chipLabel: { occ in
@@ -240,8 +249,9 @@ struct TiyuView: View {
                 .appFont(14, .semibold)
                 .accessibilityLabel("体育编辑目录")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.horizontal, DirectoryLayout.horizontal)
+        .padding(.top, 4)
+        .padding(.bottom, DirectoryLayout.segmentSpacing)
         .frame(width: 340)
     }
 
@@ -265,7 +275,7 @@ struct TiyuView: View {
         }
         .padding(.top, 10)
         .frame(width: 48)
-        .background(AppTheme.pageBackground)
+        .background(AppTheme.cardBackground)
     }
 
     private var subjectList: some View {
@@ -275,28 +285,32 @@ struct TiyuView: View {
             } else {
                 // 「对比」目录入口：学科列表上方（已保存对比，与教基共用）
                 SavedComparesEntry()
-                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-                    .listRowSeparator(.hidden)
+                    .directoryRow()
                 ForEach(subjects) { subject in
                     subjectDirectoryRow(subject)
                 }
                 // v2.6.0：体育思维导图 55 单元（独立入口，不并入 21 学科）
-                Section("思维导图") {
+                Section(header: DirectorySectionHeader(title: "思维导图")) {
                     NavigationLink(destination: MindmapUnitsView()) {
                         Label("体育思维导图 · 55单元", systemImage: "list.bullet.indent")
+                            .appFont(15, .medium)
                     }
+                    .directoryRow()
                 }
                 // v2.10.0：3D 解剖与训练（单入口，理由同 iPad 侧栏）
-                Section("3D 解剖") {
+                Section(header: DirectorySectionHeader(title: "3D 解剖")) {
                     NavigationLink(destination: AnatomyWebViewScreen()) {
                         Label("3D 解剖与训练", systemImage: "cube.transparent.fill")
+                            .appFont(15, .medium)
                     }
+                    .directoryRow()
                 }
 
             }
         }
-        .pageListStyle()
+        .directoryListStyle()
         .appTextColor()
+        .accessibilityIdentifier("tiyu.subjectList")
         .navigationDestination(isPresented: $showSearchCard) {
             if let dest = selectedSearchCard,
                let card = contentStore.tiyuCard(id: dest.cardId) {
@@ -379,8 +393,8 @@ struct TiyuView: View {
                 }
             }
         }
-        // 目录紧凑化：同教基目录，行上下 insets 收到 1pt
-        .listRowInsets(EdgeInsets(top: 1, leading: 16, bottom: 1, trailing: 16))
+        // 目录连续排布：同教基目录，统一行内边距/底色/细分隔线，选中学科浅蓝底
+        .directoryRow(selected: selectedSubjectName == subject.name)
     }
 
     private func subchapterDirectoryRow(subject: TiyuSubject, subchapter: TiyuSubchapter) -> some View {
@@ -401,7 +415,7 @@ struct TiyuView: View {
                     .foregroundColor(AppTheme.blue)
             }
             .padding(.leading, 28)
-            .padding(.vertical, 3)
+            .padding(.vertical, 2)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -450,6 +464,7 @@ struct TiyuView: View {
                 Text("没有找到相关卡片")
                     .appFont(15, .medium)
                     .foregroundColor(AppTheme.secondaryText)
+                    .directoryRow()
             } else {
                 ForEach(groups) { group in
                     SearchHitGroupRow(group: group, chipLabel: { occ in

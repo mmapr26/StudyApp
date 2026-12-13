@@ -125,6 +125,7 @@ jobs:
             -only-testing:StudyAppUITests/QuizUITests \
             -only-testing:StudyAppUITests/QuizJumpUITests \
             -only-testing:StudyAppUITests/CompareUITests \
+            -only-testing:StudyAppUITests/DirectoryCompactUITests \
             -resultBundlePath build/TestResults-iPhone.xcresult \
             -retry-tests-on-failure \
             -test-iterations 3 \
