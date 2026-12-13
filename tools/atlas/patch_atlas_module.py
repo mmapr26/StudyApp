@@ -59,9 +59,12 @@ BRIDGE = """
     }
     if(!ready){
       var root=document.getElementById('root');
+      var pm2=text.match(/(\d{1,3})\s*%/);
+      var vm2=text.match(/([\d,]+)\s*个部件可见/);
       post({type:'diag', key:'rs='+document.readyState+' root='+(root?root.childElementCount:-1)
         +' canvas='+document.querySelectorAll('canvas').length
-        +' boot='+(document.getElementById('boot')?'y':'n')});
+        +' boot='+(document.getElementById('boot')?'y':'n')
+        +' pct='+(pm2?pm2[1]:'-')+' vis='+(vm2?vm2[1]:'-')});
     }
     var vm=text.match(/([\\d,]+)\\s*个部件可见/);
     var visible=vm?parseInt(vm[1].replace(/,/g,''),10):-1;
