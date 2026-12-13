@@ -114,9 +114,12 @@ final class DirectoryCompactUITests: XCTestCase {
         XCTAssertLessThanOrEqual(g.median, isPad ? 14 : 16, "章行之间间隙中位数 \(g.median)pt，仍有大块留白")
         // 最大间隙（分组标题处）≤56pt：标题行约 26 + 上 8 下 2 + 行内边距
         XCTAssertLessThanOrEqual(g.max, isPad ? 56 : 80, "章行最大间隙 \(g.max)pt，分组之间仍是分块大空档")
-        // 第一章不被顶部块顶下去（比例按窗口帧算，见 visibleRows 注释）
-        XCTAssertLessThan(firstChapter.frame.minY,
-                          app.windows.firstMatch.frame.height * (isPad ? 0.42 : 0.68),
+        // 第一章不被顶部块顶下去。比例按窗口帧算且扣掉窗口原点：
+        // iPhone 兼容模式窗口居中留黑边（原点 y≈135、高 603，CI 实测），
+        // 直接拿元素 y 除窗口高会虚高。
+        let win = app.windows.firstMatch.frame
+        XCTAssertLessThan((firstChapter.frame.minY - win.minY) / win.height,
+                          isPad ? 0.42 : 0.65,
                           "第一章被顶部区域顶到屏幕下部")
     }
 
@@ -148,8 +151,9 @@ final class DirectoryCompactUITests: XCTestCase {
                                     "首屏可见学科行只有 \(rows.count)，目录仍不够连续紧凑")
         XCTAssertLessThanOrEqual(g.median, isPad ? 14 : 16, "学科行之间间隙中位数 \(g.median)pt，仍有大块留白")
         XCTAssertLessThanOrEqual(g.max, isPad ? 56 : 80, "学科行最大间隙 \(g.max)pt，分组之间仍是分块大空档")
-        XCTAssertLessThan(firstSubject.frame.minY,
-                          app.windows.firstMatch.frame.height * (isPad ? 0.42 : 0.55),
+        let win = app.windows.firstMatch.frame
+        XCTAssertLessThan((firstSubject.frame.minY - win.minY) / win.height,
+                          isPad ? 0.42 : 0.42,
                           "第一学科被顶部区域顶到屏幕下部")
     }
 }
