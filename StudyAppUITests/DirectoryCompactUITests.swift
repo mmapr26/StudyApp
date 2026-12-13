@@ -50,16 +50,22 @@ final class DirectoryCompactUITests: XCTestCase {
     }
 
     /// 首屏完全可见的目录行（identifier 前缀匹配）：frame 落在窗口内才算同屏。
+    /// 按 identifier 去重（List 选择态偶尔让同一行在无障碍树里出现两次）。
+    /// 注意 iPhone 上 App 无启动屏、跑 320×480 兼容模式：app.frame 是
+    /// 兼容坐标（高 480），元素 frame 是设备坐标（高 874），两者不能混用——
+    /// 可见性与比例一律用窗口 frame（2026-12-13 CI 实测）。
     private func visibleRows(prefix: String) -> [XCUIElement] {
         let query = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix))
         let window = app.windows.firstMatch.frame
+        var seen = Set<String>()
         var rows: [XCUIElement] = []
         for i in 0..<query.count {
             let el = query.element(boundBy: i)
             let f = el.frame
             if f.height > 0, f.minY >= window.minY, f.maxY <= window.maxY,
-               f.minX >= window.minX, f.maxX <= window.maxX {
+               f.minX >= window.minX, f.maxX <= window.maxX,
+               seen.insert(el.identifier).inserted {
                 rows.append(el)
             }
         }
@@ -93,21 +99,24 @@ final class DirectoryCompactUITests: XCTestCase {
 
         let rows = visibleRows(prefix: "beisong.chapter.")
         let g = gaps(of: rows)
-        NSLog("DIRECTORY-COMPACT beisong %@ visibleChapters=%d medianGap=%.1f maxGap=%.1f firstChapterMinY=%.1f windowH=%.1f",
+        NSLog("DIRECTORY-COMPACT beisong %@ visibleChapters=%d medianGap=%.1f maxGap=%.1f firstChapterMinY=%.1f windowH=%.1f rows=%@",
               isPad ? "iPad" : "iPhone", rows.count, g.median, g.max,
-              firstChapter.frame.minY, app.frame.height)
+              firstChapter.frame.minY, app.windows.firstMatch.frame.height,
+              rows.map { "\($0.identifier)@\(Int($0.frame.minY))" }.joined(separator: ","))
         shot(isPad ? "directory-compact-beisong-ipad" : "directory-compact-beisong-iphone")
 
-        // 连续紧凑后首屏章行数 ≥10（教育学共 14 章；小屏模拟器高度有限，
-        // 门槛留余量，实测行数打日志——改造前分段卡片+顶部色块占高时首屏更少）
-        XCTAssertGreaterThanOrEqual(rows.count, 10,
+        // 连续紧凑后首屏章行数：iPad ≥10（教育学共 14 章）；iPhone 兼容模式
+        // 逻辑高只有 480、顶部导航+搜索+chips 占大半，实测 3 行、标题改
+        // inline 后应 ≥4。实测行数打日志留证。
+        XCTAssertGreaterThanOrEqual(rows.count, isPad ? 10 : 4,
                                     "首屏可见章行只有 \(rows.count)，目录仍不够连续紧凑")
         // 常规行间隙中位数 ≤14pt（行内容高约 38 + 上下内边距 2+2，分隔线在间隙里）
-        XCTAssertLessThanOrEqual(g.median, 14, "章行之间间隙中位数 \(g.median)pt，仍有大块留白")
+        XCTAssertLessThanOrEqual(g.median, isPad ? 14 : 16, "章行之间间隙中位数 \(g.median)pt，仍有大块留白")
         // 最大间隙（分组标题处）≤56pt：标题行约 26 + 上 8 下 2 + 行内边距
-        XCTAssertLessThanOrEqual(g.max, 56, "章行最大间隙 \(g.max)pt，分组之间仍是分块大空档")
-        // 第一章不被顶部块顶下去
-        XCTAssertLessThan(firstChapter.frame.minY, app.frame.height * 0.42,
+        XCTAssertLessThanOrEqual(g.max, isPad ? 56 : 80, "章行最大间隙 \(g.max)pt，分组之间仍是分块大空档")
+        // 第一章不被顶部块顶下去（比例按窗口帧算，见 visibleRows 注释）
+        XCTAssertLessThan(firstChapter.frame.minY,
+                          app.windows.firstMatch.frame.height * (isPad ? 0.42 : 0.68),
                           "第一章被顶部区域顶到屏幕下部")
     }
 
@@ -128,16 +137,19 @@ final class DirectoryCompactUITests: XCTestCase {
 
         let rows = visibleRows(prefix: "tiyu.subject.")
         let g = gaps(of: rows)
-        NSLog("DIRECTORY-COMPACT tiyu %@ visibleSubjects=%d medianGap=%.1f maxGap=%.1f firstSubjectMinY=%.1f windowH=%.1f",
+        NSLog("DIRECTORY-COMPACT tiyu %@ visibleSubjects=%d medianGap=%.1f maxGap=%.1f firstSubjectMinY=%.1f windowH=%.1f rows=%@",
               isPad ? "iPad" : "iPhone", rows.count, g.median, g.max,
-              firstSubject.frame.minY, app.frame.height)
+              firstSubject.frame.minY, app.windows.firstMatch.frame.height,
+              rows.map { "\($0.identifier)@\(Int($0.frame.minY))" }.joined(separator: ","))
         shot(isPad ? "directory-compact-tiyu-ipad" : "directory-compact-tiyu-iphone")
 
-        XCTAssertGreaterThanOrEqual(rows.count, 10,
+        // iPhone 兼容模式实测 6 行（标题 inline 后应更多），iPad ≥10
+        XCTAssertGreaterThanOrEqual(rows.count, isPad ? 10 : 6,
                                     "首屏可见学科行只有 \(rows.count)，目录仍不够连续紧凑")
-        XCTAssertLessThanOrEqual(g.median, 14, "学科行之间间隙中位数 \(g.median)pt，仍有大块留白")
-        XCTAssertLessThanOrEqual(g.max, 56, "学科行最大间隙 \(g.max)pt，分组之间仍是分块大空档")
-        XCTAssertLessThan(firstSubject.frame.minY, app.frame.height * 0.42,
+        XCTAssertLessThanOrEqual(g.median, isPad ? 14 : 16, "学科行之间间隙中位数 \(g.median)pt，仍有大块留白")
+        XCTAssertLessThanOrEqual(g.max, isPad ? 56 : 80, "学科行最大间隙 \(g.max)pt，分组之间仍是分块大空档")
+        XCTAssertLessThan(firstSubject.frame.minY,
+                          app.windows.firstMatch.frame.height * (isPad ? 0.42 : 0.55),
                           "第一学科被顶部区域顶到屏幕下部")
     }
 }

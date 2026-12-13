@@ -104,6 +104,7 @@ struct TiyuView: View {
                 NavigationStack {
                     subjectList
                         .navigationTitle("学科体育")
+                        .navigationBarTitleDisplayMode(.inline)
                         .searchable(text: $searchText, prompt: "搜卡片标题或正文")
                         .toolbar {
                             ToolbarItem(placement: .navigationBarTrailing) {

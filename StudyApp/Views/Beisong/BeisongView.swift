@@ -97,6 +97,7 @@ struct BeisongView: View {
                 NavigationStack {
                     chapterList
                         .navigationTitle("教基")
+                        .navigationBarTitleDisplayMode(.inline)
                         .searchable(text: $searchText, prompt: "搜卡片标题或正文")
                         .toolbar {
                             ToolbarItem(placement: .navigationBarTrailing) {
