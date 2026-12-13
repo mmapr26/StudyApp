@@ -238,17 +238,27 @@ jobs:
           N=$(find "$APP" -name "*.jpg" | wc -l | tr -d ' ')
           echo "包内 jpg 数量：$N"
           test "$N" -ge 130 || { echo "::error::包内肖像只有 $N 张，应为 137 张"; exit 1; }
-          echo "== v2.9.0 旧 Web3D 仍须不存在（图谱/肌肉图旧全套不许回潮） =="
-          # 注意：anatomy-male.glb 不再禁——v2.10.0 新模块的同名模型在
-          # AnatomyModule/models/ 里是合法资源（见下方新模块包检）。
-          for f in atlas.json muscle-data.json muscle-3d.html; do
-            if [ -n "$(find "$APP" -name "$f" -print -quit)" ]; then echo "::error::包里仍有已移除的旧模型资源 $f"; exit 1; fi
+          echo "== 人体图谱恢复（AtlasModule 必须整目录进包；肌肉图旧资源仍不许回潮） =="
+          for f in muscle-data.json muscle-3d.html; do
+            if [ -n "$(find "$APP" -name "$f" -print -quit)" ]; then echo "::error::包里仍有已移除的旧肌肉图资源 $f"; exit 1; fi
           done
-          NB=$(find "$APP" -name "body-*.bin" | wc -l | tr -d ' ')
-          NG=$(find "$APP" -name "body-*.bin.gz" | wc -l | tr -d ' ')
-          echo "包内 body 分片：bin=$NB gz=$NG（应各 0）"
-          test "$NB" -eq 0 -a "$NG" -eq 0 || { echo "::error::包里仍有图谱模型分片"; exit 1; }
-          echo "旧 Web3D 已清干净，OK"
+          ATLAS="$APP/AtlasModule"
+          test -d "$ATLAS" || { echo "::error::包里没有 AtlasModule 目录（文件夹引用没生效？）"; exit 1; }
+          test -f "$ATLAS/index.html" || { echo "::error::AtlasModule 里没有 index.html"; exit 1; }
+          test -f "$ATLAS/models/atlas.json" || { echo "::error::AtlasModule 里没有 models/atlas.json"; exit 1; }
+          NB=$(find "$ATLAS/models" -name "body-*.bin" | wc -l | tr -d ' ')
+          NG=$(find "$ATLAS" -name "*.gz" | wc -l | tr -d ' ')
+          echo "AtlasModule 分片：bin=$NB（应 15）gz=$NG（应 0，强制未压缩分片）"
+          test "$NB" -eq 15 -a "$NG" -eq 0 || { echo "::error::AtlasModule 分片不对"; exit 1; }
+          # 包内文件名全 ASCII（非 ASCII 条目名侧载会乱码，肖像教训）
+          python3 - "$ATLAS" <<'PYEOF'
+          import os, sys
+          bad = [os.path.join(r, f) for r, _, fs in os.walk(sys.argv[1]) for f in fs
+                 if not os.path.relpath(os.path.join(r, f), sys.argv[1]).isascii()]
+          assert not bad, f"AtlasModule 有非 ASCII 文件名：{bad}"
+          print("AtlasModule 文件名全 ASCII，OK")
+          PYEOF
+          echo "AtlasModule 资源齐全，OK"
           echo "== v2.10.0 AnatomyModule 必须进包（文件夹引用整目录） =="
           MOD="$APP/AnatomyModule"
           test -d "$MOD" || { echo "::error::包里没有 AnatomyModule 目录（文件夹引用没生效？）"; exit 1; }

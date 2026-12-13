@@ -550,32 +550,169 @@ final class StudyAppUITests: XCTestCase {
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
-    // MARK: - 两图移除验证（v2.9.0 用户决定：图谱/肌肉图移出 App）
+    // MARK: - 人体图谱恢复验证（用户 2026-12-13 要求恢复旧版图谱）
 
-    /// 人体图谱与三维肌肉图已从 App 移除（用户 2026-12-08 决定）：
-    /// 学科体育目录从头滚到尾都不应出现两个入口，App 内不应存在
-    /// WebView 页面；其余功能（学科目录、思维导图入口）不受影响。
-    func testModelPagesRemovedFromApp() {
+    /// 人体图谱已恢复旧版入口（学科体育「三维图谱」分组下「人体图谱」，
+    /// 与 3D 解剖入口并列）；三维肌肉图仍不恢复（不在本次范围）；
+    /// 目录其余部分（思维导图入口）不受影响。
+    func testAtlasEntryRestoredMuscleStillRemoved() {
         let tiyuTab = app.buttons["学科体育"]
         XCTAssertTrue(tiyuTab.waitForExistence(timeout: 15), "没有「学科体育」入口")
         tiyuTab.firstMatch.tap()
 
-        // 目录从头滚到尾逐屏断言两个入口不存在（侧栏在左侧，
-        // 从左侧区域上滑滚动目录）。
-        let dragStart = app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.75))
-        let dragEnd = app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.35))
-        for _ in 0..<10 {
-            XCTAssertFalse(app.staticTexts["人体图谱"].exists, "人体图谱入口应已移除")
-            XCTAssertFalse(app.staticTexts["三维肌肉图"].exists, "三维肌肉图入口应已移除")
-            XCTAssertFalse(app.staticTexts["三维图谱"].exists, "三维图谱分组应已移除")
-            dragStart.press(forDuration: 0.1, thenDragTo: dragEnd)
+        // 入口在目录靠后位置（21 学科与思维导图分组之下），侧栏先滑出来。
+        let row = app.staticTexts["人体图谱"]
+        var swipes = 0
+        while !row.exists && swipes < 10 {
+            XCTAssertFalse(app.staticTexts["三维肌肉图"].exists, "三维肌肉图不应恢复")
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.75))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.35))
+            start.press(forDuration: 0.1, thenDragTo: end)
+            swipes += 1
             Thread.sleep(forTimeInterval: 0.6)
         }
-        // 目录其余部分完好：思维导图入口还在。
-        XCTAssertTrue(app.staticTexts["体育思维导图 · 55单元"].waitForExistence(timeout: 10),
-                      "思维导图入口应保留")
-        // App 内没有 WebView 页面残留。
-        XCTAssertEqual(app.webViews.count, 0, "App 内不应再有 WebView 页面")
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有恢复的「人体图谱」入口")
+        XCTAssertTrue(app.staticTexts["三维图谱"].exists, "「三维图谱」分组应随旧版入口一起恢复")
+        XCTAssertFalse(app.staticTexts["三维肌肉图"].exists, "三维肌肉图不应恢复")
+        XCTAssertTrue(app.staticTexts["体育思维导图 · 55单元"].exists
+                      || app.staticTexts["3D 解剖与训练"].exists,
+                      "思维导图/3D 解剖入口应保留")
+    }
+
+    // MARK: - 人体图谱（恢复版：包内 AtlasModule 经 atlasapp:// 离线加载）
+
+    /// 打开图谱等 modelLoaded（原生状态条 atlas.status 标签承载
+    /// "modelLoaded visible=N"，默认骨骼+肌肉应为 698），截图留档；
+    /// 再验系统切换（点「动脉系统」可见数应涨）、考试标注开关
+    /// （点「常见考试内容」状态应变 exam=on）、点选部件（点模型
+    /// 中部，状态应出现 structure=）。模拟器软件 GL 给足 240 秒。
+    func testAtlasLoadsAndInteracts() {
+        let tiyuTab = app.buttons["学科体育"]
+        XCTAssertTrue(tiyuTab.waitForExistence(timeout: 15), "没有「学科体育」入口")
+        tiyuTab.firstMatch.tap()
+
+        let row = app.staticTexts["人体图谱"]
+        var swipes = 0
+        while !row.exists && swipes < 10 {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.75))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.35))
+            start.press(forDuration: 0.1, thenDragTo: end)
+            swipes += 1
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有「人体图谱」入口")
+        row.tap()
+
+        let pageOpened = app.navigationBars["人体图谱"].firstMatch.waitForExistence(timeout: 30)
+            || app.navigationBars.staticTexts["人体图谱"].exists
+        XCTAssertTrue(pageOpened, "「人体图谱」页面没打开：点入口后 30 秒内导航标题没出现")
+
+        func atlasStatus(timeout: TimeInterval, contains needle: String) -> String {
+            let deadline = Date().addingTimeInterval(timeout)
+            var last = ""
+            while Date() < deadline {
+                let fresh = app.descendants(matching: .any)["atlas.status"].firstMatch
+                if fresh.exists, !fresh.label.isEmpty {
+                    last = fresh.label
+                    if last.contains(needle) { return last }
+                    // 已进失败态就别再等满超时，带着诊断串直接判失败。
+                    if last.hasPrefix("failed") { return last }
+                }
+                Thread.sleep(forTimeInterval: 3)
+            }
+            return last
+        }
+
+        let loaded = atlasStatus(timeout: 240, contains: "modelLoaded")
+        XCTAssertTrue(loaded.contains("modelLoaded"),
+                      "人体图谱 240 秒内未上报 modelLoaded（最后状态：\(loaded)）")
+        XCTAssertTrue(loaded.contains("visible=698"),
+                      "默认视图应为骨骼+肌肉 698 个部件可见（状态：\(loaded)）")
+        XCTAssertEqual(app.state, .runningForeground, "打开人体图谱后 App 不在前台（疑似崩溃）")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "atlas-loaded"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        // 系统切换：点页面内「动脉系统」行（行按钮为仅显示该系统），
+        // 可见部件数应从 698 变为动脉系统 639，且动脉分片按需取片。
+        // 窄布局（iPad 分栏详情区）系统面板默认折叠，先点「打开系统图层」。
+        let artery = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "动脉系统")).firstMatch
+        if !artery.waitForExistence(timeout: 10) {
+            let layersButton = app.buttons["打开系统图层"].firstMatch
+            if layersButton.waitForExistence(timeout: 10) {
+                layersButton.tap()
+            }
+        }
+        if artery.waitForExistence(timeout: 30) {
+            artery.tap()
+            let switched = atlasStatus(timeout: 120, contains: "visible=639")
+            XCTAssertTrue(switched.contains("visible=639"),
+                          "仅显示动脉系统后可见数没变 639（状态：\(switched)）")
+        } else {
+            XCTFail("图谱页面内找不到「动脉系统」系统行，系统切换无从验证")
+        }
+
+        // 考试标注开关：点「常见考试内容」，状态应出现 exam=on。
+        let examToggle = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "常见考试内容")).firstMatch
+        if examToggle.waitForExistence(timeout: 30) {
+            examToggle.tap()
+            let exam = atlasStatus(timeout: 30, contains: "exam=on")
+            XCTAssertTrue(exam.contains("exam=on"),
+                          "点「常见考试内容」后状态没变 exam=on（状态：\(exam)）")
+        } else {
+            XCTFail("图谱页面内找不到「常见考试内容」开关")
+        }
+
+        // 点选部件：点模型中部几个位置，直到状态出现 structure=
+        // （点中部件出详情，桥上报结构中文名）。
+        let webView = app.webViews.firstMatch
+        XCTAssertTrue(webView.waitForExistence(timeout: 30), "图谱页 WebView 不存在")
+        var selected = ""
+        for (dx, dy) in [(0.50, 0.45), (0.50, 0.35), (0.48, 0.55), (0.52, 0.40), (0.50, 0.65)] {
+            webView.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: dy)).tap()
+            selected = atlasStatus(timeout: 15, contains: "structure=")
+            if selected.contains("structure=") { break }
+        }
+        XCTAssertTrue(selected.contains("structure="),
+                      "点模型后没选中部件（状态：\(selected)）")
+        let shot2 = XCTAttachment(screenshot: app.screenshot())
+        shot2.name = "atlas-selected"
+        shot2.lifetime = .keepAlways
+        add(shot2)
+    }
+
+    /// 失败态可达：测试参数让入口指向不存在的页面并把原生超时缩到
+    /// 3 秒，页面必须进失败态并给出「重试」，不允许无限加载遮罩；
+    /// 点重试后（入口仍坏）应再次进失败态，证明重试真重建了 WebView。
+    func testAtlasFailureStateIsReachable() {
+        app.terminate()
+        app = XCUIApplication()
+        app.launchArguments = ["-uitest-atlas-broken", "-uitest-atlas-failfast"]
+        app.launch()
+        dismissUpdateAlertIfNeeded()
+
+        let tiyuTab = app.buttons["学科体育"]
+        XCTAssertTrue(tiyuTab.waitForExistence(timeout: 15), "没有「学科体育」入口")
+        tiyuTab.firstMatch.tap()
+        let row = app.staticTexts["人体图谱"]
+        var swipes = 0
+        while !row.exists && swipes < 10 {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.75))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.35))
+            start.press(forDuration: 0.1, thenDragTo: end)
+            swipes += 1
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有「人体图谱」入口")
+        row.tap()
+        let retry = app.descendants(matching: .any)["atlas.retry"].firstMatch
+        XCTAssertTrue(retry.waitForExistence(timeout: 60), "图谱页没进失败态（没有「重试」按钮），可能无限加载中")
+        XCTAssertTrue(app.staticTexts["人体图谱加载失败"].exists, "失败态没有中文说明")
+        add(XCTAttachment(screenshot: app.screenshot()))
+        retry.tap()
+        XCTAssertTrue(retry.waitForExistence(timeout: 60), "点重试后没再次进失败态（重试没重建 WebView？）")
     }
 
     // MARK: - 3D 解剖与训练（v2.10.0 anatomy-training-module 集成）

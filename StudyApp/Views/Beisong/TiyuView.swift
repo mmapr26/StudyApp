@@ -54,7 +54,11 @@ struct TiyuView: View {
                     }
                     Divider()
                     if let name = selectedSubjectName {
-                        if name == "anatomy-module" {
+                        if name == "atlas-module" {
+                            NavigationStack {
+                                AtlasWebViewScreen()
+                            }
+                        } else if name == "anatomy-module" {
                             NavigationStack {
                                 AnatomyWebViewScreen()
                             }
@@ -171,6 +175,20 @@ struct TiyuView: View {
                     .buttonStyle(.plain)
                     .tag("mindmap-units")
                     .directoryRow(selected: selectedSubjectName == "mindmap-units")
+                }
+                // 人体图谱恢复（用户 2026-12-13 要求）：旧版入口原样回到
+                // 学科体育目录——「三维图谱」分组 +「人体图谱」person.fill
+                // （v2.9.0 移除前的位置与名称），与下方 3D 解剖入口并列。
+                Section(header: DirectorySectionHeader(title: "三维图谱")) {
+                    Button { selectedSubjectName = "atlas-module" } label: {
+                        Label("人体图谱", systemImage: "person.fill")
+                            .appFont(15, .medium)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .tag("atlas-module")
+                    .directoryRow(selected: selectedSubjectName == "atlas-module")
                 }
                 // v2.10.0：3D 解剖与训练（anatomy-training-module 离线集成，
                 // 单入口全屏 WebView；分组名不用旧「三维图谱」——v2.9.0 移除
@@ -307,6 +325,14 @@ struct TiyuView: View {
                 Section(header: DirectorySectionHeader(title: "思维导图")) {
                     NavigationLink(destination: MindmapUnitsView()) {
                         Label("体育思维导图 · 55单元", systemImage: "list.bullet.indent")
+                            .appFont(15, .medium)
+                    }
+                    .directoryRow()
+                }
+                // 人体图谱恢复：旧版入口（理由同 iPad 侧栏）
+                Section(header: DirectorySectionHeader(title: "三维图谱")) {
+                    NavigationLink(destination: AtlasWebViewScreen()) {
+                        Label("人体图谱", systemImage: "person.fill")
                             .appFont(15, .medium)
                     }
                     .directoryRow()

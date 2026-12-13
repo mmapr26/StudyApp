@@ -294,6 +294,9 @@ final class AnatomySession: ObservableObject {
 
     func beginScreenPresentation() {
         isInScreen = true
+        // 互斥：解剖模块打开时销毁保活的人体图谱实例，避免两个大
+        // WebGL 页面同时驻留挤内存（图谱侧对称处理，见 AtlasSession）。
+        AtlasSession.shared.destroyWebView()
         // 预热实例若还在加载中，超时计时沿用创建时启动的那一份；
         // 若预热已失败，失败态直接呈现在正式页（可重试）。
         if webView == nil { _ = ensureWebView() }

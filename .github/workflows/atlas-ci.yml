@@ -1,0 +1,101 @@
+# 人体图谱恢复分支 CI：只跑图谱相关 UI 测试 + 包内资源检查，不发版。
+# build.yml 只在 main 触发且带发布步骤，分支验证走这里；合入 main 后
+# 本文件可随分支一起保留（仅 feat/atlas-restore 推送与手动触发）。
+name: Atlas 人体图谱分支 CI
+
+on:
+  push:
+    branches: [feat/atlas-restore]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  uitest-atlas:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 找一台 iPad 模拟器
+        id: sim
+        run: |
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)
+          for runtime, devs in d['devices'].items():
+              for dev in devs:
+                  ok = dev.get('isAvailable') is True or dev.get('availability') == '(available)'
+                  if ok and 'iPad' in dev['name']:
+                      print(dev['name']); raise SystemExit
+          ")
+          if [ -z "$DEVICE" ]; then
+            echo "::error::没有可用的 iPad 模拟器"
+            exit 1
+          fi
+          echo "device=$DEVICE" >> "$GITHUB_OUTPUT"
+          echo "用模拟器：$DEVICE"
+
+      - name: 跑人体图谱 UI 测试（入口恢复 / 加载渲染+系统切换+考试开关+点选 / 失败态重试）
+        run: |
+          xcodebuild test \
+            -project StudyApp.xcodeproj \
+            -scheme StudyApp \
+            -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.device }}" \
+            -only-testing:StudyAppUITests/StudyAppUITests/testAtlasEntryRestoredMuscleStillRemoved \
+            -only-testing:StudyAppUITests/StudyAppUITests/testAtlasLoadsAndInteracts \
+            -only-testing:StudyAppUITests/StudyAppUITests/testAtlasFailureStateIsReachable \
+            -resultBundlePath build/AtlasTestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: 上传测试结果（截图在里面）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlas-uitest-results
+          path: build/AtlasTestResults.xcresult
+          retention-days: 7
+
+  package-check:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 编译（免签名，真机 arm64 包，只验资源进包不发布）
+        run: |
+          xcodebuild \
+            -project StudyApp.xcodeproj \
+            -target StudyApp \
+            -configuration Release \
+            -sdk iphoneos \
+            SYMROOT="$(pwd)/build" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_ENTITLEMENTS=""
+
+      - name: 图谱 JS 语法检查（补丁注入防语法错）
+        run: |
+          for f in AtlasModule/assets/*.js; do node --check "$f" && echo "$f syntax ok"; done
+
+      - name: 核对 AtlasModule 进包（整目录 / 15 分片 / 无 gz / 文件名全 ASCII）
+        run: |
+          APP="build/Release-iphoneos/Study.app"
+          ATLAS="$APP/AtlasModule"
+          test -d "$ATLAS" || { echo "::error::包里没有 AtlasModule 目录"; exit 1; }
+          test -f "$ATLAS/index.html" || { echo "::error::缺 index.html"; exit 1; }
+          test -f "$ATLAS/models/atlas.json" || { echo "::error::缺 models/atlas.json"; exit 1; }
+          NB=$(find "$ATLAS/models" -name "body-*.bin" | wc -l | tr -d ' ')
+          NG=$(find "$ATLAS" -name "*.gz" | wc -l | tr -d ' ')
+          echo "分片 bin=$NB gz=$NG"
+          test "$NB" -eq 15 -a "$NG" -eq 0 || { echo "::error::分片不对"; exit 1; }
+          python3 - "$ATLAS" <<'EOF'
+          import os, sys
+          root = sys.argv[1]
+          files = [os.path.join(r, f) for r, _, fs in os.walk(root) for f in fs]
+          bad = [f for f in files if not os.path.relpath(f, root).isascii()]
+          assert not bad, f"非 ASCII 文件名：{bad}"
+          total = sum(os.path.getsize(f) for f in files)
+          print(f"AtlasModule 文件 {len(files)} 个、{total/1e6:.1f}MB，文件名全 ASCII，OK")
+          EOF
+          du -sh "$APP"
