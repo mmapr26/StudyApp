@@ -37,7 +37,7 @@ BRIDGE = """
 <script>
 // App 本地副本专用（网页版无此段）：原生桥上报，见 tools/atlas/patch_atlas_module.py。
 (function(){
-  var ready=false, lastVisible=-1, lastStructure='', lastPct=-1, lastExam='';
+  var ready=false, lastVisible=-1, lastStructure='', lastPct=-1, lastExam='', t0=Date.now();
   function post(msg){ try{ window.webkit.messageHandlers.atlas.postMessage(msg); }catch(e){} }
   window.addEventListener('error',function(e){
     if(ready) return;
@@ -65,7 +65,8 @@ BRIDGE = """
       post({type:'diag', key:'rs='+document.readyState+' root='+(root?root.childElementCount:-1)
         +' canvas='+document.querySelectorAll('canvas').length
         +' boot='+(document.getElementById('boot')?'y':'n')
-        +' pct='+(pm2?pm2[1]:'-')+' vis='+(vm2?vm2[1]:'-')});
+        +' pct='+(pm2?pm2[1]:'-')+' vis='+(vm2?vm2[1]:'-')
+        +' frames='+(window.__atlasFrames||0)+' t='+Math.round((Date.now()-t0)/1000)+'s'});
     }
     var vm=text.match(/([\\d,]+)\\s*个部件可见/);
     var visible=vm?parseInt(vm[1].replace(/,/g,''),10):-1;
@@ -165,7 +166,14 @@ def patch_js() -> None:
         ("CB.set(t,s),await xb(t,s,NS)",
          "CB.set(t,s),window.__atlasDiag&&window.__atlasDiag('building chunk '+t),await xb(t,s,NS),window.__atlasDiag&&window.__atlasDiag('built chunk '+t)"),
     ]:
-        if old in js:
+        if old in js and new not in js:
+            assert js.count(old) == 1, old
+            js = js.replace(old, new)
+    for old, new in [
+        ("Ne=()=>{if(n)return;r=requestAnimationFrame(Ne);",
+         "Ne=()=>{if(n)return;r=requestAnimationFrame(Ne);window.__atlasFrames=(window.__atlasFrames||0)+1;"),
+    ]:
+        if old in js and new not in js:
             assert js.count(old) == 1, old
             js = js.replace(old, new)
     path.write_text(js, encoding="utf-8")
