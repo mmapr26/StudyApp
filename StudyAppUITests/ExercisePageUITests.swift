@@ -91,15 +91,15 @@ final class ExercisePageUITests: XCTestCase {
         XCTAssertTrue(webView.waitForExistence(timeout: 60), "训练动作页 WebView 不存在")
 
         // 分类 chips 在页面内：上肢/胸部/背部/核心/下肢/全身/拉伸与活动度。
-        // chip 标签含条数（如「下肢 178」），按包含匹配；切分类前列表是
-        // 上肢动作，含「下肢」的按钮只有分类 chip 本身。
-        let lowerChip = webView.buttons.containing(
-            NSPredicate(format: "label CONTAINS '下肢' AND label CONTAINS '178'")).firstMatch
-        XCTAssertTrue(lowerChip.waitForExistence(timeout: 90), "页面内没有「下肢」分类 chip")
+        // chip 带显式 aria-label（如「下肢分类，共178条」——嵌套 span 的
+        // 标签合成在 WebKit AX 里不可靠，首轮 CI 实测查不到）。
         let shot0 = XCTAttachment(screenshot: app.screenshot())
         shot0.name = "exercise-page-upper"
         shot0.lifetime = .keepAlways
         add(shot0)
+        let lowerChip = webView.buttons.containing(
+            NSPredicate(format: "label CONTAINS '下肢分类'")).firstMatch
+        XCTAssertTrue(lowerChip.waitForExistence(timeout: 90), "页面内没有「下肢」分类 chip")
         lowerChip.tap()
 
         // 切到下肢后点第一个有 3D 动画的动作（列表按钮无障碍标签含「有3D动画」）。
