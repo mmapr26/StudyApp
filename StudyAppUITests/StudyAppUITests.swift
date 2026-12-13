@@ -608,6 +608,8 @@ final class StudyAppUITests: XCTestCase {
                 if fresh.exists, !fresh.label.isEmpty {
                     last = fresh.label
                     if last.contains(needle) { return last }
+                    // 已进失败态就别再等满超时，带着诊断串直接判失败。
+                    if last.hasPrefix("failed") { return last }
                 }
                 Thread.sleep(forTimeInterval: 3)
             }

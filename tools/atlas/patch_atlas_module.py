@@ -50,6 +50,12 @@ BRIDGE = """
       var pm=text.match(/(\\d{1,3})\\s*%/);
       if(pm){ var pct=+pm[1]; if(pct!==lastPct){ lastPct=pct; post({type:'progress', pct:pct}); } }
     }
+    if(!ready){
+      var root=document.getElementById('root');
+      post({type:'diag', key:'rs='+document.readyState+' root='+(root?root.childElementCount:-1)
+        +' canvas='+document.querySelectorAll('canvas').length
+        +' boot='+(document.getElementById('boot')?'y':'n')});
+    }
     var vm=text.match(/([\\d,]+)\\s*个部件可见/);
     var visible=vm?parseInt(vm[1].replace(/,/g,''),10):-1;
     var canvas=document.querySelector('.scene canvas');

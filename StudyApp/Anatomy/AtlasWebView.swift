@@ -132,6 +132,10 @@ final class AtlasStatusStore: ObservableObject {
     private var visibleCount: Int?
     private var structureName: String?
     private var examState: String?
+    /// 诊断尾巴：已服务资源路径 + 页面心跳，失败时拼进 status，
+    /// 让 UI 测试日志能直接看到卡在哪一步（不依赖页面 JS 自救）。
+    private var servedPaths: [String] = []
+    private var lastDiag: String = "-"
 
     var statusText: String {
         switch phase {
@@ -170,9 +174,17 @@ final class AtlasStatusStore: ObservableObject {
         rebuildStatus()
     }
 
+    func noteServed(_ path: String) {
+        if !servedPaths.contains(path) { servedPaths.append(path) }
+    }
+
+    func noteDiag(_ diag: String) {
+        lastDiag = diag
+    }
+
     func fail(_ message: String) {
         phase = .failed(message)
-        status = "failed"
+        status = "failed served=[\(servedPaths.joined(separator: ","))] diag=\(lastDiag) msg=\(message)"
     }
 
     func resetForLoad() {
@@ -182,6 +194,8 @@ final class AtlasStatusStore: ObservableObject {
         visibleCount = nil
         structureName = nil
         examState = nil
+        servedPaths = []
+        lastDiag = "-"
         status = "loading"
     }
 
@@ -284,6 +298,7 @@ final class AtlasSession: ObservableObject {
     // MARK: 进度与超时（原生独立计时，页面冻结也能转错误态）
 
     private func noteServed(path: String) {
+        store.noteServed(path)
         guard store.phase == .loading else { return }
         switch path {
         case "/index.html":
@@ -415,6 +430,10 @@ final class AtlasSession: ObservableObject {
                 case "exam":
                     if let key = body["key"] as? String {
                         self.store.noteExam(key)
+                    }
+                case "diag":
+                    if let key = body["key"] as? String {
+                        self.store.noteDiag(key)
                     }
                 case "bootError":
                     self.session?.noteBootError(body["message"] as? String ?? "未知错误")
