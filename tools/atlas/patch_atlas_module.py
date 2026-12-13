@@ -161,7 +161,7 @@ def patch_js() -> None:
     # 失败时状态串能看到慢在哪一步；正常使用无可见影响。
     for old, new in [
         ("s=await Wx(await fetch(a?r.gzip:r.url,{signal:E.signal}),r.bytes,a)",
-         "s=await Wx(await fetch(a?r.gzip:r.url,{signal:E.signal}),r.bytes,a),window.__atlasDiag&&window.__atlasDiag('fetched chunk '+t)"),
+         "s=await Wx(await fetch(a?r.gzip:r.url,{signal:E.signal}),r.bytes,a);window.__atlasDiag&&window.__atlasDiag('fetched chunk '+t)"),
         ("CB.set(t,s),await xb(t,s,NS)",
          "CB.set(t,s),window.__atlasDiag&&window.__atlasDiag('building chunk '+t),await xb(t,s,NS),window.__atlasDiag&&window.__atlasDiag('built chunk '+t)"),
     ]:
