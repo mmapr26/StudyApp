@@ -1,5 +1,5 @@
 {
-  "version": "2.13.4",
-  "notes": "卡片对比（篮子上限6张/分栏横滑/网格/保存对比目录）+ 目录紧凑化",
-  "ipa_url": "https://github.com/mmapr26/StudyApp/releases/download/v2.13.4/StudyApp-v2.13.4.ipa"
+  "version": "2.13.6",
+  "notes": "刷题补齐顺序/随机/专项/计时模考/统计/错题导出；目录空格收掉、分栏防遮挡",
+  "ipa_url": "https://github.com/mmapr26/StudyApp/releases/download/v2.13.6/StudyApp-v2.13.6.ipa"
 }
