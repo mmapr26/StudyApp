@@ -97,8 +97,8 @@ case.tiyu: return "学科体育"
 func contains(_ question: QuizQuestion) -> Bool {
 switch self {
 case.all: return true
-case.beisong: return question.subject ==.beisong
-case.tiyu: return question.subject ==.tiyu
+case.beisong: return question.subject == .beisong
+case.tiyu: return question.subject == .tiyu
 }
 }
 }
@@ -134,16 +134,16 @@ case.wrong: return "只练做错过"
 }
 
 struct QuizSpecialFilter: Equatable {
-var scope: QuizSubjectScope =.all
+var scope: QuizSubjectScope = .all
 var type: QuizQuestionType? = nil
-var star: QuizStarFilter =.any
+var star: QuizStarFilter = .any
 var realOnly: Bool = false
-var attemptState: QuizAttemptStateFilter =.any
+var attemptState: QuizAttemptStateFilter = .any
 
 var summary: String {
 var parts = [scope.title, type?.title?? "全部题型", star.title]
 if realOnly { parts.append("只练真题")}
-if attemptState!=.any { parts.append(attemptState.title)}
+if attemptState != .any { parts.append(attemptState.title)}
 return parts.joined(separator: " · ")
 }
 }
@@ -159,7 +159,7 @@ starLevel: (QuizQuestion) -> Int
 ) -> [QuizQuestion] {
 var result = questions.filter { q in
 guard filter.scope.contains(q) else { return false}
-if let type = filter.type, q.type!= type { return false}
+if let type = filter.type, q.type != type { return false}
 if filter.realOnly,!q.isRealExam { return false}
 switch filter.attemptState {
 case.any:
@@ -169,14 +169,14 @@ if (records[q.id]?.attempts?? 0) > 0 { return false}
 case.wrong:
 guard let record = records[q.id], record.wrongCount > 0 else { return false}
 }
-if filter.star ==.star3Only, starLevel(q) < 3 { return false}
+if filter.star == .star3Only, starLevel(q) < 3 { return false}
 return true
 }
-if filter.star ==.star3First {
+if filter.star == .star3First {
 result = result.enumerated().sorted { a, b in
 let sa = starLevel(a.element)
 let sb = starLevel(b.element)
-if sa!= sb { return sa > sb}
+if sa != sb { return sa > sb}
 return a.offset < b.offset
 }.map(\.element)
 }
@@ -199,8 +199,8 @@ switch scope {
 case.beisong,.tiyu:
 return randomSample(from: questions.filter { scope.contains($0)}, count: count)
 case.all:
-let beisong = questions.filter { $0.subject ==.beisong}.shuffled()
-let tiyu = questions.filter { $0.subject ==.tiyu}.shuffled()
+let beisong = questions.filter { $0.subject == .beisong}.shuffled()
+let tiyu = questions.filter { $0.subject == .tiyu}.shuffled()
 var picked: [QuizQuestion] = []
 var bi = 0
 var ti = 0
@@ -232,7 +232,7 @@ var total: Int
 var correct: Int
 
 var id: String { key}
-var accuracy: Double? { total > 0? Double(correct) / Double(total): nil}
+var accuracy: Double? { total > 0 ? Double(correct) / Double(total): nil}
 }
 
 struct QuizMockRecord: Codable, Identifiable {
@@ -250,7 +250,7 @@ var correctCount: Int
 var breakdown: [QuizChapterBreakdown]
 
 var total: Int { questionIds.count}
-var accuracy: Double? { total > 0? Double(correctCount) / Double(total): nil}
+var accuracy: Double? { total > 0 ? Double(correctCount) / Double(total): nil}
 /// 百分制得分（答对比例 × 100，四舍五入到整数）。
 var score: Int {
 guard total > 0 else { return 0}
@@ -304,7 +304,7 @@ var answered: Int
 var correct: Int
 
 var id: Date { day}
-var accuracy: Double? { answered > 0? Double(correct) / Double(answered): nil}
+var accuracy: Double? { answered > 0 ? Double(correct) / Double(answered): nil}
 }
 
 struct QuizGroupStat: Identifiable {
@@ -317,14 +317,14 @@ var wrong: Int
 
 var id: String { key}
 /// 当前正确率（最近一次作答口径，与头部「当前正确率」一致）。
-var accuracy: Double? { attempted > 0? Double(correct) / Double(attempted): nil}
+var accuracy: Double? { attempted > 0 ? Double(correct) / Double(attempted): nil}
 }
 
 enum QuizStatisticsEngine {
 /// 最近 N 天（含今天）的做题量与正确率；没做题的日子也保留 0 行，
 /// 趋势图/列表不跳日。
 static func dailyStats(events: [QuizAnswerEvent], days: Int,
-calendar: Calendar =.current,
+calendar: Calendar = .current,
 now: Date = Date()) -> [QuizDailyStat] {
 let today = calendar.startOfDay(for: now)
 var byDay: [Date: (answered: Int, correct: Int)] = [:]
@@ -373,8 +373,8 @@ stats.filter { $0.attempted > 0}
 .sorted { a, b in
 let aa = a.accuracy?? 1
 let ba = b.accuracy?? 1
-if aa!= ba { return aa < ba}
-if a.attempted!= b.attempted { return a.attempted > b.attempted}
+if aa != ba { return aa < ba}
+if a.attempted != b.attempted { return a.attempted > b.attempted}
 return a.title < b.title
 }
 .prefix(limit)
