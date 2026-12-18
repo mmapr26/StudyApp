@@ -226,13 +226,19 @@ final class QuizUITests: XCTestCase {
 
     private func tapHomeEntry(_ identifier: String, _ name: String) {
         let entry = element(identifier)
-        // 从章节列表返回时首页可能停在底部，错题本入口在顶部，先滚回顶部再找。
-        for _ in 0..<6 where !entry.exists {
-            app.swipeDown()
+        // 入口在首页上部（错题本/收藏在做题模式上方）。从章节返回时
+        // 列表可能停在下方：小步拖动回顶部找，整屏 swipe 会越过入口。
+        let win = app.windows.firstMatch
+        for _ in 0..<14 where !entry.isHittable {
+            let start = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+            let end = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+            start.press(forDuration: 0.05, thenDragTo: end)
             _ = entry.waitForExistence(timeout: 1)
         }
-        for _ in 0..<5 where !entry.exists {
-            app.swipeUp()
+        for _ in 0..<8 where !entry.isHittable {
+            let start = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+            let end = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+            start.press(forDuration: 0.05, thenDragTo: end)
             _ = entry.waitForExistence(timeout: 1)
         }
         XCTAssertTrue(entry.waitForExistence(timeout: 10), "刷题首页没有\(name)入口")

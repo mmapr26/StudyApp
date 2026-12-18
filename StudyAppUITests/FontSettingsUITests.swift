@@ -102,14 +102,22 @@ final class FontSettingsUITests: XCTestCase {
             app.swipeUp()
         }
         shot("07-体育目录-墨蓝特大")
-        subject.tap()
+        // 点行右部避开左侧展开箭头；特大字号下首点偶尔被吞，未打开就补点
+        subject.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)).tap()
         let subchapterTitle = app.staticTexts["运动解剖学·概述与人体结构基础"].firstMatch
         let anyTiyuCard = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH %@", "tiyu.card."))
             .firstMatch
-        let deadline = Date().addingTimeInterval(15)
+        var deadline = Date().addingTimeInterval(8)
         while Date() < deadline, !subchapterTitle.exists, !anyTiyuCard.exists {
             Thread.sleep(forTimeInterval: 0.5)
+        }
+        if !subchapterTitle.exists, !anyTiyuCard.exists, subject.exists {
+            subject.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)).tap()
+            deadline = Date().addingTimeInterval(10)
+            while Date() < deadline, !subchapterTitle.exists, !anyTiyuCard.exists {
+                Thread.sleep(forTimeInterval: 0.5)
+            }
         }
         XCTAssertTrue(subchapterTitle.exists || anyTiyuCard.exists,
                       "运动解剖学子章节/单元没出现")
