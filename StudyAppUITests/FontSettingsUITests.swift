@@ -102,8 +102,8 @@ final class FontSettingsUITests: XCTestCase {
             app.swipeUp()
         }
         shot("07-体育目录-墨蓝特大")
-        // 点行右部避开左侧展开箭头；特大字号下首点偶尔被吞，未打开就补点
-        subject.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)).tap()
+        // 点学科名文字（与导图双入口用例同款点法）；未打开就补点
+        app.staticTexts["运动解剖学"].firstMatch.tap()
         let subchapterTitle = app.staticTexts["运动解剖学·概述与人体结构基础"].firstMatch
         let anyTiyuCard = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH %@", "tiyu.card."))
@@ -113,7 +113,7 @@ final class FontSettingsUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.5)
         }
         if !subchapterTitle.exists, !anyTiyuCard.exists, subject.exists {
-            subject.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)).tap()
+            app.staticTexts["运动解剖学"].firstMatch.tap()
             deadline = Date().addingTimeInterval(10)
             while Date() < deadline, !subchapterTitle.exists, !anyTiyuCard.exists {
                 Thread.sleep(forTimeInterval: 0.5)
