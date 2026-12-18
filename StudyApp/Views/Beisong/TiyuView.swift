@@ -44,15 +44,22 @@ struct TiyuView: View {
     var body: some View {
         Group {
             if isPad {
-                HStack(spacing: 0) {
-                    if sidebarCollapsed {
-                        collapsedRail
-                    } else {
-                        sidebar
-                            .frame(width: 340)
-                            .clipped()
-                    }
-                    Divider()
+                // 分栏显式分宽（同教基）：目录栏按窗口宽算、内容栏
+                // 只占剩余宽，两栏各自裁剪，打开内容不互相压住。
+                GeometryReader { geo in
+                    let sidebarWidth = DirectoryLayout.sidebarWidth(windowWidth: geo.size.width,
+                                                                    collapsed: sidebarCollapsed)
+                    HStack(spacing: 0) {
+                        Group {
+                            if sidebarCollapsed {
+                                collapsedRail
+                            } else {
+                                sidebar(width: sidebarWidth)
+                            }
+                        }
+                        .directorySidebarPane(identifier: "tiyu.sidebar", width: sidebarWidth)
+                        Divider()
+                        Group {
                     if let name = selectedSubjectName {
                         if name == "atlas-module" {
                             NavigationStack {
@@ -107,6 +114,10 @@ struct TiyuView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(AppTheme.pageBackground)
                     }
+                        }
+                        .directoryDetailPane(identifier: "tiyu.detail",
+                                             width: geo.size.width - sidebarWidth - 1)
+                    }
                 }
             } else {
                 NavigationStack {
@@ -142,9 +153,9 @@ struct TiyuView: View {
     // v2.8.4：同教基侧栏——去掉 NavigationStack + searchable 的顶部占位空白，
     // 改自绘顶部行 + 内嵌搜索框，目录从顶部排布；搜索点选改为右侧详情切到
     // 该卡所在子章节。
-    private var sidebar: some View {
+    private func sidebar(width: CGFloat) -> some View {
         VStack(spacing: 0) {
-            sidebarHeader
+            sidebarHeader(width: width)
             sidebarSearchField
             if !searching {
                 // 「对比」目录入口：搜索框下方、学科列表上方（已保存对比，与教基共用）。
@@ -157,19 +168,18 @@ struct TiyuView: View {
                         Divider().padding(.leading, DirectoryLayout.horizontal)
                     }
             }
-            List(selection: $selectedSubjectName) {
+            // spacing=0 连续栈（同教基）：不吃 List 系统段间距。
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
             if searching {
                 sidebarSearchResults
             } else {
                 ForEach(subjects) { subject in
                     subjectDirectoryRow(subject)
-                        .tag(subject.name)
                 }
                 // v2.6.0：体育思维导图 55 单元（独立入口，不并入 21 学科）
                 Section(header: DirectorySectionHeader(title: "思维导图")) {
-                    // plain 连续列表下裸 Label 行点选不触发 List selection
-                    //（CI 实测思维导图入口点不进去），改 Button 直接驱动选中态，
-                    // 与教基附录行同款；tag 保留给 List 选择高亮。
+                    // Button 直接驱动选中态（与教基附录行同款）。
                     Button { selectedSubjectName = "mindmap-units" } label: {
                         Label("体育思维导图 · 55单元", systemImage: "list.bullet.indent")
                             .appFont(15, .medium)
@@ -177,7 +187,6 @@ struct TiyuView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .tag("mindmap-units")
                     .directoryRow(selected: selectedSubjectName == "mindmap-units")
                 }
                 // 人体图谱恢复（用户 2026-12-13 要求）：旧版入口原样回到
@@ -191,7 +200,6 @@ struct TiyuView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .tag("atlas-module")
                     .directoryRow(selected: selectedSubjectName == "atlas-module")
                 }
                 // v2.10.0：3D 解剖与训练（anatomy-training-module 离线集成，
@@ -208,7 +216,6 @@ struct TiyuView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .tag("exercise-page")
                     .directoryRow(selected: selectedSubjectName == "exercise-page")
                     Button { selectedSubjectName = "anatomy-module" } label: {
                         Label("3D 解剖与训练", systemImage: "cube.transparent.fill")
@@ -217,16 +224,17 @@ struct TiyuView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .tag("anatomy-module")
                     .directoryRow(selected: selectedSubjectName == "anatomy-module")
                 }
 
             }
-        }
-        .directoryListStyle()
-        .appTextColor()
+                }
             }
-            .frame(width: 340)
+            .directoryScrollStyle()
+            .appTextColor()
+            .accessibilityIdentifier("tiyu.subjectList")
+            }
+            .frame(width: width)
             .background(AppTheme.cardBackground)
     }
 
@@ -250,7 +258,7 @@ struct TiyuView: View {
             }
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 6)
+        .padding(.vertical, 5)
         .background(AppTheme.noteBackground)
         .cornerRadius(8)
         .padding(.horizontal, DirectoryLayout.horizontal)
@@ -283,7 +291,7 @@ struct TiyuView: View {
     }
 
     /// 侧栏顶部行：收起按钮 + 编辑目录（v2.7.1 自绘布局后工具栏不再有宿主，放这里）。
-    private var sidebarHeader: some View {
+    private func sidebarHeader(width: CGFloat) -> some View {
         HStack(spacing: 10) {
             Button {
                 sidebarCollapsed = true
@@ -298,9 +306,9 @@ struct TiyuView: View {
                 .accessibilityLabel("体育编辑目录")
         }
         .padding(.horizontal, DirectoryLayout.horizontal)
-        .padding(.top, 4)
+        .padding(.top, 2)
         .padding(.bottom, DirectoryLayout.segmentSpacing)
-        .frame(width: 340)
+        .frame(width: width)
     }
 
     /// 侧栏收起后留的窄条：展开 + 编辑目录。
@@ -321,13 +329,14 @@ struct TiyuView: View {
             FontSettingsButton()
             Spacer()
         }
-        .padding(.top, 10)
-        .frame(width: 48)
+        .padding(.top, 6)
+        .frame(width: DirectoryLayout.collapsedRailWidth)
         .background(AppTheme.cardBackground)
     }
 
     private var subjectList: some View {
-        List {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
             if searching {
                 searchResults
             } else {
@@ -340,37 +349,74 @@ struct TiyuView: View {
                 // v2.6.0：体育思维导图 55 单元（独立入口，不并入 21 学科）
                 Section(header: DirectorySectionHeader(title: "思维导图")) {
                     NavigationLink(destination: MindmapUnitsView()) {
-                        Label("体育思维导图 · 55单元", systemImage: "list.bullet.indent")
-                            .appFont(15, .medium)
+                        HStack(spacing: 6) {
+                            Label("体育思维导图 · 55单元", systemImage: "list.bullet.indent")
+                                .appFont(15, .medium)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .appFont(12, .semibold)
+                                .foregroundColor(AppTheme.secondaryText)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                     .directoryRow()
                 }
                 // 人体图谱恢复：旧版入口（理由同 iPad 侧栏）
                 Section(header: DirectorySectionHeader(title: "三维图谱")) {
                     NavigationLink(destination: AtlasWebViewScreen()) {
-                        Label("人体图谱", systemImage: "person.fill")
-                            .appFont(15, .medium)
+                        HStack(spacing: 6) {
+                            Label("人体图谱", systemImage: "person.fill")
+                                .appFont(15, .medium)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .appFont(12, .semibold)
+                                .foregroundColor(AppTheme.secondaryText)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                     .directoryRow()
                 }
                 // v2.10.0：3D 解剖与训练（单入口，理由同 iPad 侧栏）
                 Section(header: DirectorySectionHeader(title: "3D 解剖")) {
                     // 训练动作独立页（同 iPad 侧栏：图谱、训练动作在前，旧入口保留）
                     NavigationLink(destination: ExerciseWebViewScreen()) {
-                        Label("训练动作", systemImage: "dumbbell.fill")
-                            .appFont(15, .medium)
+                        HStack(spacing: 6) {
+                            Label("训练动作", systemImage: "dumbbell.fill")
+                                .appFont(15, .medium)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .appFont(12, .semibold)
+                                .foregroundColor(AppTheme.secondaryText)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                     .directoryRow()
                     NavigationLink(destination: AnatomyWebViewScreen()) {
-                        Label("3D 解剖与训练", systemImage: "cube.transparent.fill")
-                            .appFont(15, .medium)
+                        HStack(spacing: 6) {
+                            Label("3D 解剖与训练", systemImage: "cube.transparent.fill")
+                                .appFont(15, .medium)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .appFont(12, .semibold)
+                                .foregroundColor(AppTheme.secondaryText)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                     .directoryRow()
                 }
 
             }
+            }
         }
-        .directoryListStyle()
+        .directoryScrollStyle()
         .appTextColor()
         .accessibilityIdentifier("tiyu.subjectList")
         .navigationDestination(isPresented: $showSearchCard) {
@@ -440,6 +486,8 @@ struct TiyuView: View {
                             .frame(width: 20, height: 22)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("tiyu.subjectExpand.\(subject.name)")
+                    .accessibilityLabel(expanded ? "收起小节" : "展开小节")
                 } else {
                     Color.clear.frame(width: 20, height: 22)
                 }
@@ -481,6 +529,7 @@ struct TiyuView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("tiyu.subchapter.\(subject.name).\(subchapter.name)")
     }
 
     private func subjectRow(_ subject: TiyuSubject) -> some View {

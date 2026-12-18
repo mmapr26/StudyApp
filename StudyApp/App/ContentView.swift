@@ -3,7 +3,8 @@ import SwiftUI
 /// 四个入口：教基 / 学科体育 / 刷题 / 我的。
 /// v2.8.0：按用户确认恢复系统 TabView 原位（iPad 顶部、iPhone 底部），
 /// 撤回 v2.7.1 自绘固定底栏；教基/体育的固定停靠侧栏保留。
-/// 已知限制：iPad 竖屏/窗口模式下顶部胶囊可能压住侧栏上沿。
+/// iPad 分栏两栏显式分宽+裁剪（见 BeisongView/TiyuView），
+/// 顶部系统标签胶囊只占安全区、不压目录与内容。
 struct ContentView: View {
     @EnvironmentObject var contentStore: ContentStore
     @EnvironmentObject var progressStore: ProgressStore
@@ -33,12 +34,15 @@ struct ContentView: View {
                 .updateBadge(updateChecker.hasUpdate)
         }
         .tint(AppTheme.blue)
-        // 卡片对比篮浮动细栏：篮子非空时浮在底部（iPhone 让开底部标签栏）
-        .overlay(alignment: .bottom) {
+        // 卡片对比篮细栏：篮子非空时在底部预留一条空间（safeAreaInset），
+        // 目录/内容滚动区随之收短——原先 overlay 浮在上面，会压住目录
+        // 与内容底部几行（打开内容时相互遮挡的一部分）。
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             if !compareBasket.refs.isEmpty && !showCompare {
                 CompareBasketBar { showCompare = true }
                     .padding(.horizontal, 16)
-                    .padding(.bottom, DeviceInfo.isPad ? 16 : 70)
+                    .padding(.vertical, 8)
+                    .background(AppTheme.pageBackground)
             }
         }
         .fullScreenCover(isPresented: $showCompare) {

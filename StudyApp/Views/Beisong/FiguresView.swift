@@ -161,7 +161,7 @@ struct FiguresDirectoryView: View {
                             Image(systemName: expanded ? "chevron.down" : "chevron.right")
                                 .appFont(12, .semibold)
                                 .foregroundColor(AppTheme.secondaryText)
-                                .frame(width: 20, height: 28)
+                                .frame(width: 20, height: 24)
                         }
                         .buttonStyle(.plain)
                         // 类名行：点跳转（并展开该类、标为当前）
@@ -195,13 +195,12 @@ struct FiguresDirectoryView: View {
                                         .foregroundColor(AppTheme.secondaryText)
                                 }
                                 .padding(.leading, 24)
-                                .padding(.vertical, 5)
+                                .padding(.vertical, 2)
                             }
                             .buttonStyle(.plain)
                         }
                     }
                 }
-                .padding(.vertical, 2)
                 .directoryRow()
             }
         }
