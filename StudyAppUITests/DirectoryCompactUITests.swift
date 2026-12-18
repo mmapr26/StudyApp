@@ -93,7 +93,7 @@ final class DirectoryCompactUITests: XCTestCase {
         XCTAssertTrue(sidebar.waitForExistence(timeout: 10), "\(context)：目录栏容器 \(sidebarId) 没出现")
         XCTAssertTrue(detail.waitForExistence(timeout: 10), "\(context)：内容栏容器 \(detailId) 没出现")
         NSLog("DIRECTORY-OVERLAP %@ sidebar=%@ detail=%@", context,
-              NSStringFromCGRect(sidebar.frame), NSStringFromCGRect(detail.frame))
+              "\(sidebar.frame)", "\(detail.frame)")
         XCTAssertGreaterThan(sidebar.frame.width, 40, "\(context)：目录栏宽度异常 \(sidebar.frame)")
         XCTAssertGreaterThan(detail.frame.width, 200, "\(context)：内容栏宽度异常 \(detail.frame)")
         XCTAssertLessThanOrEqual(sidebar.frame.maxX, detail.frame.minX + 1,
