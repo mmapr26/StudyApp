@@ -192,6 +192,11 @@ final class DirectoryCompactUITests: XCTestCase {
     /// 验完必须收回去，免得污染同机其他用例的首屏行数断言。
     func testExpandedDirectoryIsContinuous() {
         let expand = element("beisong.chapterExpand.ch-edu-1")
+        // iPhone 首屏顶部区占大半，第一章可能在屏下，LazyVStack 未渲染时不在无障碍树
+        for _ in 0..<5 where !expand.exists {
+            app.swipeUp()
+            _ = expand.waitForExistence(timeout: 1)
+        }
         XCTAssertTrue(expand.waitForExistence(timeout: 15), "教基第一章展开开关没出现")
         expand.tap()
         var beisongExpanded = true
@@ -213,6 +218,10 @@ final class DirectoryCompactUITests: XCTestCase {
         XCTAssertTrue(tiyuTab.waitForExistence(timeout: 10), "没有「学科体育」入口")
         tiyuTab.tap()
         let subjectExpand = element("tiyu.subjectExpand.运动解剖学")
+        for _ in 0..<5 where !subjectExpand.exists {
+            app.swipeUp()
+            _ = subjectExpand.waitForExistence(timeout: 1)
+        }
         XCTAssertTrue(subjectExpand.waitForExistence(timeout: 15), "体育第一学科展开开关没出现")
         subjectExpand.tap()
         var subjectExpanded = true

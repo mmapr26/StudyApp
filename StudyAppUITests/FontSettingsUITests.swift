@@ -100,7 +100,12 @@ final class FontSettingsUITests: XCTestCase {
         XCTAssertTrue(subject.waitForExistence(timeout: 10), "体育目录没加载出来")
         shot("07-体育目录-墨蓝特大")
         subject.tap()
-        XCTAssertTrue(app.staticTexts["运动解剖学·概述与人体结构基础"].waitForExistence(timeout: 10),
+        let subchapterTitle = app.staticTexts["运动解剖学·概述与人体结构基础"].firstMatch
+        for _ in 0..<4 where !subchapterTitle.exists {
+            app.swipeUp()
+            _ = subchapterTitle.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(subchapterTitle.waitForExistence(timeout: 10),
                       "运动解剖学子章节/单元没出现")
         shot("08-体育子章节-墨蓝特大")
 

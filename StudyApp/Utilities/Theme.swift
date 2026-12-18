@@ -166,10 +166,10 @@ enum DirectoryLayout {
     /// 分组标题上方间距（与上一组最后一行之间）
     static let sectionHeaderTop: CGFloat = 6
     /// 分组标题下方间距（标题与本组第一行之间）
-    static let sectionHeaderBottom: CGFloat = 2
+    static let sectionHeaderBottom: CGFloat = 0
     /// 目录行内容高下限（入口行单行文字约 20，补到 32 保点按区；
     /// 加上下内边距整行 36；章节行内容约 40，不受影响）
-    static let minRowContentHeight: CGFloat = 32
+    static let minRowContentHeight: CGFloat = 28
     /// iPad 目录栏宽（窗口够宽时）；窄窗口按比例收窄，见 sidebarWidth
     static let sidebarWidth: CGFloat = 340
     /// 目录栏收起后的窄条宽
