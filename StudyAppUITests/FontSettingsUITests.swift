@@ -98,6 +98,9 @@ final class FontSettingsUITests: XCTestCase {
         tiyuTab.tap()
         let subject = app.descendants(matching: .any)["tiyu.subject.运动解剖学"].firstMatch
         XCTAssertTrue(subject.waitForExistence(timeout: 10), "体育目录没加载出来")
+        for _ in 0..<5 where !subject.isHittable {
+            app.swipeUp()
+        }
         shot("07-体育目录-墨蓝特大")
         subject.tap()
         let subchapterTitle = app.staticTexts["运动解剖学·概述与人体结构基础"].firstMatch

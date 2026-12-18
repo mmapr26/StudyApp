@@ -193,9 +193,10 @@ final class DirectoryCompactUITests: XCTestCase {
     func testExpandedDirectoryIsContinuous() {
         let expand = element("beisong.chapterExpand.ch-edu-1")
         // iPhone 首屏顶部区占大半，第一章可能在屏下，LazyVStack 未渲染时不在无障碍树
-        for _ in 0..<5 where !expand.exists {
-            app.swipeUp()
-            _ = expand.waitForExistence(timeout: 1)
+        // 板块数据随完整内容异步物化，展开开关可能晚几秒出现；边等边滚
+        for _ in 0..<10 where !expand.exists {
+            _ = expand.waitForExistence(timeout: 2)
+            if !expand.exists { app.swipeUp() }
         }
         XCTAssertTrue(expand.waitForExistence(timeout: 15), "教基第一章展开开关没出现")
         expand.tap()
