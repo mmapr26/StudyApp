@@ -226,6 +226,11 @@ final class QuizUITests: XCTestCase {
 
     private func tapHomeEntry(_ identifier: String, _ name: String) {
         let entry = element(identifier)
+        // 从章节列表返回时首页可能停在底部，错题本入口在顶部，先滚回顶部再找。
+        for _ in 0..<6 where !entry.exists {
+            app.swipeDown()
+            _ = entry.waitForExistence(timeout: 1)
+        }
         for _ in 0..<5 where !entry.exists {
             app.swipeUp()
             _ = entry.waitForExistence(timeout: 1)
@@ -400,7 +405,9 @@ final class QuizUITests: XCTestCase {
         let typePicker = app.segmentedControls["quiz.special.type"]
         XCTAssertTrue(typePicker.waitForExistence(timeout: 10), "专项练没有题型筛选")
         typePicker.buttons["单选"].firstMatch.tap()
-        XCTAssertTrue(staticText(containing: "符合 4 道").waitForExistence(timeout: 5),
+        let matchedButton = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS %@", "符合 4 道")).firstMatch
+        XCTAssertTrue(matchedButton.waitForExistence(timeout: 5),
                       "单选筛选数量不对（样例单选应为 4 道）")
         let start = app.buttons["quiz.special.start"].firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 5), "专项练没有开始按钮")
@@ -474,6 +481,10 @@ final class QuizUITests: XCTestCase {
                       "成绩单没有章节分布")
         add(XCTAttachment(screenshot: app.screenshot()))
         let review = app.buttons["quiz.mock.report.review"].firstMatch
+        for _ in 0..<4 where !review.exists {
+            app.swipeUp()
+            _ = review.waitForExistence(timeout: 1)
+        }
         XCTAssertTrue(review.waitForExistence(timeout: 5), "成绩单没有逐题回顾")
         review.tap()
         XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 10),
@@ -489,7 +500,12 @@ final class QuizUITests: XCTestCase {
         tapModeEntry("quiz.mode.stats", "学习统计")
         XCTAssertTrue(staticText(containing: "近 14 天趋势").waitForExistence(timeout: 10),
                       "统计页没有趋势区")
-        XCTAssertTrue(staticText(containing: "薄弱章节").waitForExistence(timeout: 5),
+        let weak = staticText(containing: "薄弱章节")
+        for _ in 0..<5 where !weak.exists {
+            app.swipeUp()
+            _ = weak.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(weak.waitForExistence(timeout: 5),
                       "统计页没有薄弱章节区")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
