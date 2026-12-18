@@ -46,8 +46,6 @@ struct QuizView: View {
                     .accessibilityIdentifier("quiz.subjectPicker")
                 }
 
-                modesSection
-
                 // v2.9.0：错题本 / 收藏入口（跨科目，数量实时派生）。
                 Section {
                     NavigationLink {
@@ -84,6 +82,8 @@ struct QuizView: View {
                     }
                     .accessibilityIdentifier("quiz.favoritesEntry")
                 }
+
+                modesSection
 
                 if subject == .beisong {
                     beisongSections

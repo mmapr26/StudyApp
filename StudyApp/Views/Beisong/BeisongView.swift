@@ -447,6 +447,9 @@ struct BeisongView: View {
     }
 
     private func toggleChapterExpanded(_ id: String) {
+        // 板块数据在完整内容里（索引骨架 tree 为空），展开前先物化，
+        // 否则目录首屏没有展开箭头、用户无从展开。
+        contentStore.ensureFullContent()
         var s = expandedChapterIds
         if s.contains(id) { s.remove(id) } else { s.insert(id) }
         expandedChaptersData = String(data: (try? JSONEncoder().encode(Array(s))) ?? Data("[]".utf8), encoding: .utf8) ?? "[]"
@@ -483,19 +486,16 @@ struct BeisongView: View {
         let expanded = expandedChapterIds.contains(chapter.id)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
-                if !sections.isEmpty {
-                    Button { toggleChapterExpanded(chapter.id) } label: {
-                        Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                            .appFont(12, .semibold)
-                            .foregroundColor(AppTheme.secondaryText)
-                            .frame(width: 20, height: 22)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("beisong.chapterExpand.\(chapter.id)")
-                    .accessibilityLabel(expanded ? "收起板块" : "展开板块")
-                } else {
-                    Color.clear.frame(width: 20, height: 22)
+                // 展开箭头恒显示：骨架阶段算不出板块数，点开时物化完整内容再算
+                Button { toggleChapterExpanded(chapter.id) } label: {
+                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                        .appFont(12, .semibold)
+                        .foregroundColor(AppTheme.secondaryText)
+                        .frame(width: 20, height: 22)
                 }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("beisong.chapterExpand.\(chapter.id)")
+                .accessibilityLabel(expanded ? "收起板块" : "展开板块")
                 Button { selectChapter(chapter) } label: {
                     chapterRow(chapter)
                 }
