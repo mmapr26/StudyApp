@@ -4,11 +4,15 @@ import UIKit
 /// 目录连续紧凑布局（2026-12-13 用户 iPad 截图反馈：左侧目录是分开的几块、
 /// 块与块/行与行之间空白明显）。改造：目录 List 改 plain 连续行 + 细分隔线、
 /// 全目录同底色、顶部搜索/对比/chips 按统一间距（左右 12、块间 6）融入排布。
-/// 本类断言三件事，教基/体育、iPad/iPhone 都验：
+/// 本类断言四件事，教基/体育、iPad/iPhone 都验：
 /// 1. 元素全保留且同框：搜索框（iPad 内嵌框）、对比条、筛选 chips（教基）、
 ///    Aa 字体按钮、编辑目录、第一章/第一学科行都在首屏；
 /// 2. 同屏可见章节/学科行数达标（连续紧凑后首屏应能看到更多行）；
-/// 3. 相邻行间隙与顶部块间间隙有上限（不再有大块留白）。
+/// 3. 相邻行间隙有上限——不只首屏未展开态，展开板块/小节、搜索态、
+///    筛选态、滚到附录/图谱入口区都验（2026-12-18 真机仍见中间空格，
+///    目录已换 spacing=0 连续栈，间隙只剩行内边距+分组标题本身）；
+/// 4. 打开章节/卡片内容后目录栏与内容栏 frame 不重叠（iPad 分栏），
+///    iPhone 推入详情后目录不再压在内容上。
 /// 实测数值打进日志（DIRECTORY-COMPACT 前缀），截图留证。
 final class DirectoryCompactUITests: XCTestCase {
     private var app: XCUIApplication!
@@ -80,6 +84,31 @@ final class DirectoryCompactUITests: XCTestCase {
         return (values[values.count / 2], values.last ?? 0)
     }
 
+
+    /// iPad 分栏不重叠断言：目录栏右缘 ≤ 内容栏左缘（留 1pt 分隔线容差），
+    /// 且两栏都有实际宽度。frame 取自两栏容器的 accessibilityIdentifier。
+    private func assertPanesDoNotOverlap(sidebarId: String, detailId: String, _ context: String) {
+        let sidebar = element(sidebarId)
+        let detail = element(detailId)
+        XCTAssertTrue(sidebar.waitForExistence(timeout: 10), "\(context)：目录栏容器 \(sidebarId) 没出现")
+        XCTAssertTrue(detail.waitForExistence(timeout: 10), "\(context)：内容栏容器 \(detailId) 没出现")
+        NSLog("DIRECTORY-OVERLAP %@ sidebar=%@ detail=%@", context,
+              "\(sidebar.frame)", "\(detail.frame)")
+        XCTAssertGreaterThan(sidebar.frame.width, 40, "\(context)：目录栏宽度异常 \(sidebar.frame)")
+        XCTAssertGreaterThan(detail.frame.width, 200, "\(context)：内容栏宽度异常 \(detail.frame)")
+        XCTAssertLessThanOrEqual(sidebar.frame.maxX, detail.frame.minX + 1,
+                                 "\(context)：目录栏与内容栏重叠 sidebar=\(sidebar.frame) detail=\(detail.frame)")
+    }
+
+    /// 一组可见行的间隙上限断言（展开/搜索/筛选/入口区共用）。
+    private func assertGaps(_ rows: [XCUIElement], medianMax: CGFloat, maxMax: CGFloat, _ context: String) {
+        XCTAssertGreaterThan(rows.count, 1, "\(context)：可见行只有 \(rows.count)，没法验连续性")
+        let g = gaps(of: rows)
+        NSLog("DIRECTORY-COMPACT %@ rows=%d medianGap=%.1f maxGap=%.1f", context, rows.count, g.median, g.max)
+        XCTAssertLessThanOrEqual(g.median, medianMax, "\(context)：行间隙中位数 \(g.median)pt 仍有空格")
+        XCTAssertLessThanOrEqual(g.max, maxMax, "\(context)：行最大间隙 \(g.max)pt 仍有空格")
+    }
+
     /// 教基目录：元素同框 + 同屏章行数 + 间隙上限（iPad 侧栏 / iPhone 列表共用）。
     func testBeisongDirectoryIsContinuous() {
         let firstChapter = element("beisong.chapter.ch-edu-1")
@@ -110,10 +139,10 @@ final class DirectoryCompactUITests: XCTestCase {
         // inline 后应 ≥4。实测行数打日志留证。
         XCTAssertGreaterThanOrEqual(rows.count, isPad ? 10 : 4,
                                     "首屏可见章行只有 \(rows.count)，目录仍不够连续紧凑")
-        // 常规行间隙中位数 ≤14pt（行内容高约 38 + 上下内边距 2+2，分隔线在间隙里）
-        XCTAssertLessThanOrEqual(g.median, isPad ? 14 : 16, "章行之间间隙中位数 \(g.median)pt，仍有大块留白")
-        // 最大间隙（分组标题处）≤56pt：标题行约 26 + 上 8 下 2 + 行内边距
-        XCTAssertLessThanOrEqual(g.max, isPad ? 56 : 80, "章行最大间隙 \(g.max)pt，分组之间仍是分块大空档")
+        // 常规行间隙中位数 ≤8pt（连续栈里只剩上下行内边距 2+2 + 分隔线）
+        XCTAssertLessThanOrEqual(g.median, 8, "章行之间间隙中位数 \(g.median)pt，仍有大块留白")
+        // 最大间隙（分组标题处）≤40pt：标题行约 26（上 6 下 2）+ 行内边距
+        XCTAssertLessThanOrEqual(g.max, isPad ? 40 : 44, "章行最大间隙 \(g.max)pt，分组之间仍是分块大空档")
         // 第一章不被顶部块顶下去。比例按窗口帧算且扣掉窗口原点：
         // iPhone 兼容模式窗口居中留黑边（原点 y≈135、高 603，CI 实测），
         // 直接拿元素 y 除窗口高会虚高。
@@ -150,11 +179,184 @@ final class DirectoryCompactUITests: XCTestCase {
         // iPhone 兼容模式实测 6 行（标题 inline 后应更多），iPad ≥10
         XCTAssertGreaterThanOrEqual(rows.count, isPad ? 10 : 6,
                                     "首屏可见学科行只有 \(rows.count)，目录仍不够连续紧凑")
-        XCTAssertLessThanOrEqual(g.median, isPad ? 14 : 16, "学科行之间间隙中位数 \(g.median)pt，仍有大块留白")
-        XCTAssertLessThanOrEqual(g.max, isPad ? 56 : 80, "学科行最大间隙 \(g.max)pt，分组之间仍是分块大空档")
+        XCTAssertLessThanOrEqual(g.median, 8, "学科行之间间隙中位数 \(g.median)pt，仍有大块留白")
+        XCTAssertLessThanOrEqual(g.max, isPad ? 40 : 44, "学科行最大间隙 \(g.max)pt，分组之间仍是分块大空档")
         let win = app.windows.firstMatch.frame
         XCTAssertLessThan((firstSubject.frame.minY - win.minY) / win.height,
                           isPad ? 0.42 : 0.42,
                           "第一学科被顶部区域顶到屏幕下部")
+    }
+
+    /// 展开态连续性：教基第一章展开板块、体育第一学科展开小节后，
+    /// 子行之间/子行与下一章之间不许出现空格。展开态是本机记忆，
+    /// 验完必须收回去，免得污染同机其他用例的首屏行数断言。
+    func testExpandedDirectoryIsContinuous() {
+        let expand = element("beisong.chapterExpand.ch-edu-1")
+        // iPhone 首屏顶部区占大半，第一章可能在屏下，LazyVStack 未渲染时不在无障碍树
+        // 板块数据随完整内容异步物化，展开开关可能晚几秒出现；边等边滚
+        for _ in 0..<10 where !expand.exists {
+            _ = expand.waitForExistence(timeout: 2)
+            if !expand.exists { app.swipeUp() }
+        }
+        XCTAssertTrue(expand.waitForExistence(timeout: 15), "教基第一章展开开关没出现")
+        expand.tap()
+        var beisongExpanded = true
+        defer { if beisongExpanded, expand.isHittable { expand.tap() } }
+        let sections = visibleRows(prefix: "beisong.section.")
+        XCTAssertGreaterThanOrEqual(sections.count, 2, "展开后板块子行没出现（\(sections.count)）")
+        shot(isPad ? "directory-expanded-beisong-ipad" : "directory-expanded-beisong-iphone")
+        assertGaps(sections, medianMax: 8, maxMax: 12, "教基展开板块")
+        // 第一板块紧贴章行：章行底 → 首板块顶只剩行内边距量级
+        let chapter = element("beisong.chapter.ch-edu-1")
+        if let first = sections.first {
+            XCTAssertLessThanOrEqual(first.frame.minY - chapter.frame.maxY, 12,
+                                     "首板块与章行之间有空格")
+        }
+        expand.tap()
+        beisongExpanded = false
+
+        let tiyuTab = app.buttons["学科体育"].firstMatch
+        XCTAssertTrue(tiyuTab.waitForExistence(timeout: 10), "没有「学科体育」入口")
+        tiyuTab.tap()
+        let subjectExpand = element("tiyu.subjectExpand.运动解剖学")
+        for _ in 0..<5 where !subjectExpand.exists {
+            app.swipeUp()
+            _ = subjectExpand.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(subjectExpand.waitForExistence(timeout: 15), "体育第一学科展开开关没出现")
+        subjectExpand.tap()
+        var subjectExpanded = true
+        defer { if subjectExpanded, subjectExpand.isHittable { subjectExpand.tap() } }
+        let subs = visibleRows(prefix: "tiyu.subchapter.运动解剖学.")
+        XCTAssertGreaterThanOrEqual(subs.count, 2, "展开后小节子行没出现（\(subs.count)）")
+        shot(isPad ? "directory-expanded-tiyu-ipad" : "directory-expanded-tiyu-iphone")
+        assertGaps(subs, medianMax: 8, maxMax: 12, "体育展开小节")
+        subjectExpand.tap()
+        subjectExpanded = false
+    }
+
+    /// 搜索态 + 筛选态连续性：搜索结果行、点筛选 chip 后只剩一个
+    /// 部分时的章行，间隙都只剩行内边距量级。
+    func testSearchAndFilterDirectoryIsContinuous() {
+        // 筛选态：只看心理学
+        let chip = app.buttons["心理学"].firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 15), "筛选 chip「心理学」没出现")
+        chip.tap()
+        let psyFirst = element("beisong.chapter.ch-psy-1")
+        XCTAssertTrue(psyFirst.waitForExistence(timeout: 10), "筛选后心理学第一章没出现")
+        shot(isPad ? "directory-filter-beisong-ipad" : "directory-filter-beisong-iphone")
+        assertGaps(visibleRows(prefix: "beisong.chapter."), medianMax: 8, maxMax: 40, "教基筛选态")
+        app.buttons["全部"].firstMatch.tap()
+
+        // 搜索态
+        if isPad {
+            let field = app.textFields["beisong.sidebarSearch"]
+            XCTAssertTrue(field.waitForExistence(timeout: 10), "侧栏搜索框没出现")
+            field.tap()
+            field.typeText("教育")
+        } else {
+            let field = app.searchFields.firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 10), "搜索框没出现")
+            field.tap()
+            field.typeText("教育")
+        }
+        let firstHit = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "search.hit."))
+            .firstMatch
+        XCTAssertTrue(firstHit.waitForExistence(timeout: 15), "搜索结果行没出现")
+        shot(isPad ? "directory-search-beisong-ipad" : "directory-search-beisong-iphone")
+        // 搜索行按钮上方还有星级/对比徽标行（约 32pt），间隙上限按此放宽，
+        // 但不许再叠系统段间距那种几十 pt 的空白。
+        assertGaps(visibleRows(prefix: "search.hit."), medianMax: 48, maxMax: 56, "教基搜索态")
+    }
+
+    /// 入口区连续性：滚到目录底部，附录/人物总表（教基）与
+    /// 思维导图/三维图谱/3D 解剖（体育）入口与分组标题紧贴排布。
+    func testDirectoryEntryAreaIsContinuous() {
+        let list = element("beisong.chapterList")
+        XCTAssertTrue(list.waitForExistence(timeout: 15), "教基目录没出现")
+        let figuresEntry = app.buttons["人物总表 · 200 位"].firstMatch
+        for _ in 0..<12 where !figuresEntry.isHittable {
+            list.swipeUp()
+        }
+        XCTAssertTrue(figuresEntry.waitForExistence(timeout: 5), "滚到底也没找到人物总表入口")
+        shot(isPad ? "directory-appendix-beisong-ipad" : "directory-appendix-beisong-iphone")
+        let appendixHeader = app.staticTexts["附录"].firstMatch
+        // 标题吸顶时 frame 在列表顶部、与入口的距离不是排布间隙，只验未吸顶时
+        if appendixHeader.exists, appendixHeader.frame.minY > list.frame.minY + 8 {
+            let gap = figuresEntry.frame.minY - appendixHeader.frame.maxY
+            NSLog("DIRECTORY-COMPACT appendix headerGap=%.1f", gap)
+            XCTAssertLessThanOrEqual(gap, 12, "附录标题与人物总表入口之间有空格（\(gap)pt）")
+        }
+
+        let tiyuTab = app.buttons["学科体育"].firstMatch
+        XCTAssertTrue(tiyuTab.waitForExistence(timeout: 10), "没有「学科体育」入口")
+        tiyuTab.tap()
+        let subjectList = element("tiyu.subjectList")
+        XCTAssertTrue(subjectList.waitForExistence(timeout: 15), "体育目录没出现")
+        let anatomyEntry = app.staticTexts["3D 解剖与训练"].firstMatch
+        for _ in 0..<12 where !anatomyEntry.isHittable {
+            subjectList.swipeUp()
+        }
+        XCTAssertTrue(anatomyEntry.waitForExistence(timeout: 5), "滚到底也没找到 3D 解剖入口")
+        shot(isPad ? "directory-entries-tiyu-ipad" : "directory-entries-tiyu-iphone")
+        // 三个入口分组标题与各自入口紧贴（标题在屏时才断言）
+        for (header, entry) in [("思维导图", "体育思维导图 · 55单元"),
+                                ("三维图谱", "人体图谱"),
+                                ("3D 解剖", "训练动作")] {
+            let h = app.staticTexts[header].firstMatch
+            let e = app.staticTexts[entry].firstMatch
+            if h.exists, e.exists, h.frame.minY > subjectList.frame.minY + 8,
+               e.frame.minY >= h.frame.maxY {
+                let gap = e.frame.minY - h.frame.maxY
+                NSLog("DIRECTORY-COMPACT tiyuEntry %@ headerGap=%.1f", header, gap)
+                XCTAssertLessThanOrEqual(gap, 12, "「\(header)」标题与「\(entry)」入口之间有空格（\(gap)pt）")
+            }
+        }
+    }
+
+    /// 打开内容不遮挡：iPad 点章→点卡进详情，目录栏与内容栏 frame
+    /// 全程不重叠；体育同口径。iPhone 推入详情后目录行不再压在
+    /// 内容上（详情卡片可达、目录章行不可点）。
+    func testOpeningContentDoesNotOverlapDirectory() {
+        let firstChapter = element("beisong.chapter.ch-edu-1")
+        XCTAssertTrue(firstChapter.waitForExistence(timeout: 15), "教基第一章没出现")
+        firstChapter.tap()
+        let firstCard = element("beisong.card.bs-ch-edu-1-001")
+        XCTAssertTrue(firstCard.waitForExistence(timeout: 15), "打开章节后第一张卡没出现")
+        if isPad {
+            assertPanesDoNotOverlap(sidebarId: "beisong.sidebar", detailId: "beisong.detail",
+                                    "教基打开章节")
+            XCTAssertGreaterThanOrEqual(firstCard.frame.minX,
+                                        element("beisong.sidebar").frame.maxX - 1,
+                                        "章节内容压到了目录栏上")
+        }
+        shot(isPad ? "directory-open-chapter-ipad" : "directory-open-chapter-iphone")
+        firstCard.tap()
+        let detailScroll = element("beisong.detailScroll")
+        XCTAssertTrue(detailScroll.waitForExistence(timeout: 15), "卡片详情没打开")
+        if isPad {
+            assertPanesDoNotOverlap(sidebarId: "beisong.sidebar", detailId: "beisong.detail",
+                                    "教基打开卡片详情")
+            XCTAssertGreaterThanOrEqual(detailScroll.frame.minX,
+                                        element("beisong.sidebar").frame.maxX - 1,
+                                        "卡片详情压到了目录栏上")
+        } else {
+            XCTAssertFalse(firstChapter.isHittable, "iPhone 推入详情后目录章行还压在内容上可点")
+        }
+        shot(isPad ? "directory-open-card-ipad" : "directory-open-card-iphone")
+
+        if isPad {
+            // 体育同口径：回目录层级切学科页，打开学科后两栏不重叠
+            let tiyuTab = app.buttons["学科体育"].firstMatch
+            XCTAssertTrue(tiyuTab.waitForExistence(timeout: 10), "没有「学科体育」入口")
+            tiyuTab.tap()
+            let firstSubject = element("tiyu.subject.运动解剖学")
+            XCTAssertTrue(firstSubject.waitForExistence(timeout: 15), "体育第一学科没出现")
+            firstSubject.tap()
+            assertPanesDoNotOverlap(sidebarId: "tiyu.sidebar", detailId: "tiyu.detail",
+                                    "体育打开学科")
+            shot("directory-open-subject-ipad")
+        }
     }
 }

@@ -60,15 +60,23 @@ struct BeisongView: View {
     var body: some View {
         Group {
             if isPad {
-                HStack(spacing: 0) {
-                    if sidebarCollapsed {
-                        collapsedRail
-                    } else {
-                        sidebar
-                            .frame(width: 340)
-                            .clipped()
-                    }
-                    Divider()
+                // 分栏显式分宽：目录栏按窗口宽算、内容栏只占剩余宽，
+                // 两栏各自裁剪——打开内容时目录与内容不许互相压住
+                // （原先详情无显式宽/裁剪，贪宽内容能画到目录上）。
+                GeometryReader { geo in
+                    let sidebarWidth = DirectoryLayout.sidebarWidth(windowWidth: geo.size.width,
+                                                                    collapsed: sidebarCollapsed)
+                    HStack(spacing: 0) {
+                        Group {
+                            if sidebarCollapsed {
+                                collapsedRail
+                            } else {
+                                sidebar(width: sidebarWidth)
+                            }
+                        }
+                        .directorySidebarPane(identifier: "beisong.sidebar", width: sidebarWidth)
+                        Divider()
+                        Group {
                     if showFigures {
                         NavigationStack {
                             FiguresView().environmentObject(figuresDirState)
@@ -91,6 +99,10 @@ struct BeisongView: View {
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(AppTheme.pageBackground)
+                    }
+                        }
+                        .directoryDetailPane(identifier: "beisong.detail",
+                                             width: geo.size.width - sidebarWidth - 1)
                     }
                 }
             } else {
@@ -136,9 +148,9 @@ struct BeisongView: View {
     // 顶到屏幕三分之一处才开始（用户真机反馈）。改自绘：顶部行 + 内嵌搜索框 +
     // 列表从顶部直接排布；搜索结果点选改为右侧详情跳到该卡（原先是在窄栏里
     // 再推一层卡片页，又挤又绕）。
-    private var sidebar: some View {
+    private func sidebar(width: CGFloat) -> some View {
         VStack(spacing: 0) {
-            sidebarHeader
+            sidebarHeader(width: width)
             sidebarSearchField
             if !searching {
                 // 「对比」目录入口：搜索框下方、章节列表上方（已保存对比）。
@@ -148,7 +160,10 @@ struct BeisongView: View {
                     .padding(.top, DirectoryLayout.segmentSpacing)
                 partChips
             }
-            List(selection: $selectedChapterId) {
+            // spacing=0 连续栈：间距全由 DirectoryLayout 决定，
+            // 不再吃 List 的系统段间距/header 占位（目录中间空格根源）。
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                 if searching {
                     sidebarSearchResults
                 } else {
@@ -157,7 +172,6 @@ struct BeisongView: View {
                             if !collapsedParts.contains(part.id) {
                                 ForEach(chapters.filter { $0.part == part.id }) { chapter in
                                     chapterDirectoryRow(chapter)
-                                        .tag(chapter.id)
                                 }
                             }
                         }
@@ -168,7 +182,10 @@ struct BeisongView: View {
                         } label: {
                             Label("人物总表 · 200 位", systemImage: "person.2.fill")
                                 .appFont(15, .medium)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                         .directoryRow(selected: showFigures)
                     }
                     // 人物目录：只在看人物总表时显示（放左栏人物条目之下）
@@ -184,12 +201,13 @@ struct BeisongView: View {
                         }
                     }
                 }
+                }
             }
-            .directoryListStyle()
+            .directoryScrollStyle()
             .appTextColor()
             .accessibilityIdentifier("beisong.chapterList")
         }
-        .frame(width: 340)
+        .frame(width: width)
         .background(AppTheme.cardBackground)
     }
 
@@ -213,7 +231,7 @@ struct BeisongView: View {
             }
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 6)
+        .padding(.vertical, 5)
         .background(AppTheme.noteBackground)
         .cornerRadius(8)
         .padding(.horizontal, DirectoryLayout.horizontal)
@@ -245,7 +263,7 @@ struct BeisongView: View {
     }
 
     /// 侧栏顶部行：收起按钮 + 编辑目录（v2.7.1 自绘布局后工具栏不再有宿主，放这里）。
-    private var sidebarHeader: some View {
+    private func sidebarHeader(width: CGFloat) -> some View {
         HStack(spacing: 10) {
             Button {
                 sidebarCollapsed = true
@@ -260,9 +278,9 @@ struct BeisongView: View {
                 .accessibilityLabel("教基编辑目录")
         }
         .padding(.horizontal, DirectoryLayout.horizontal)
-        .padding(.top, 4)
+        .padding(.top, 2)
         .padding(.bottom, DirectoryLayout.segmentSpacing)
-        .frame(width: 340)
+        .frame(width: width)
     }
 
     /// 侧栏收起后留的窄条：展开 + 编辑目录。
@@ -283,8 +301,8 @@ struct BeisongView: View {
             FontSettingsButton()
             Spacer()
         }
-        .padding(.top, 10)
-        .frame(width: 48)
+        .padding(.top, 6)
+        .frame(width: DirectoryLayout.collapsedRailWidth)
         .background(AppTheme.cardBackground)
     }
 
@@ -293,7 +311,8 @@ struct BeisongView: View {
             if !searching {
                 partChips
             }
-            List {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                 if searching {
                     searchResults
                 } else {
@@ -311,14 +330,24 @@ struct BeisongView: View {
                     }
                     Section(header: DirectorySectionHeader(title: "附录")) {
                         NavigationLink(destination: FiguresView().environmentObject(figuresDirState)) {
-                            Label("人物总表 · 200 位", systemImage: "person.2.fill")
-                                .appFont(15, .medium)
+                            HStack(spacing: 6) {
+                                Label("人物总表 · 200 位", systemImage: "person.2.fill")
+                                    .appFont(15, .medium)
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .appFont(12, .semibold)
+                                    .foregroundColor(AppTheme.secondaryText)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                         .directoryRow()
                     }
                 }
+                }
             }
-            .directoryListStyle()
+            .directoryScrollStyle()
             .appTextColor()
             .accessibilityIdentifier("beisong.chapterList")
         }
@@ -345,9 +374,10 @@ struct BeisongView: View {
         // 侧栏只有 340pt，横滑会把最后一个 chip 切一半；改换行排布，全部露全。
         // v2.8.4：固定 3 列（adaptive 在 VStack+List 组合里实测会量成单列、
         // 把目录又顶下去几行），行数确定：全部+4 部分 = 3+2 两行。
-        // 列最小宽 90：「教育心理学」五字 chip 在窄列里会折成两行把 chips 区撑高
-        //（CI 截图实测）；90*3+间距12=282，iPhone 兼容模式 320 宽也放得下。
-        LazyVGrid(columns: [GridItem(.flexible(minimum: 90), spacing: 6), GridItem(.flexible(minimum: 90), spacing: 6), GridItem(.flexible(minimum: 90), spacing: 6)], alignment: .leading, spacing: 6) {
+        // 列最小宽 82：「教育心理学」五字 chip（约 65 字宽 + 16 内边距）
+        // 在窄列里不折行；82*3+间距8=254，窄侧栏 300 与 iPhone 兼容
+        // 模式 320 宽都放得下。
+        LazyVGrid(columns: [GridItem(.flexible(minimum: 82), spacing: 4), GridItem(.flexible(minimum: 82), spacing: 4), GridItem(.flexible(minimum: 82), spacing: 4)], alignment: .leading, spacing: 4) {
             partChip(label: "全部", id: "全部")
             ForEach(parts) { part in
                 partChip(label: part.name, id: part.id)
@@ -370,8 +400,8 @@ struct BeisongView: View {
                 .appFont(13, .semibold)
                 .lineLimit(1)
                 .foregroundColor(selected ? .white : AppTheme.blue)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
                 .background(selected ? AppTheme.blue : AppTheme.noteBackground)
                 .cornerRadius(14)
         }
@@ -461,6 +491,8 @@ struct BeisongView: View {
                             .frame(width: 20, height: 22)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("beisong.chapterExpand.\(chapter.id)")
+                    .accessibilityLabel(expanded ? "收起板块" : "展开板块")
                 } else {
                     Color.clear.frame(width: 20, height: 22)
                 }
@@ -502,6 +534,7 @@ struct BeisongView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("beisong.section.\(section.cards.first?.id ?? section.title)")
     }
 
     private func chapterRow(_ chapter: BeisongChapter) -> some View {

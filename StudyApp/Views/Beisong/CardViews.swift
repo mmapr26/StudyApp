@@ -177,7 +177,7 @@ struct SearchHitGroupRow: View {
     var compareRef: CompareItemRef? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             // 徽标与导航按钮并列独立：整行容器会吞徽标 identifier
             // （教基 CI 三轮实测）。
             HStack(spacing: 6) {
@@ -211,6 +211,7 @@ struct SearchHitGroupRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("search.hit.\(group.best.cardId)")
             if group.occurrences.count > 1 {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
@@ -230,7 +231,6 @@ struct SearchHitGroupRow: View {
                 }
             }
         }
-        .padding(.vertical, 2)
         .directoryRow()
     }
 }
