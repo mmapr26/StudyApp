@@ -550,6 +550,19 @@ var submitted: Bool
 var finished: Bool
 var startedAt: Date
 var updatedAt: Date
+// v2.13.6 刷题模式扩展（全部可选，旧 session.json 缺键按 nil 解码）：
+// markedIds 待复查标记、skippedIds 跳过、sessionKind 区分
+// category/list/sequence/random/special/mock/review，
+// 模考带 timeLimitSeconds + deadline（到时自动交卷）+ mockRecordId，
+// 顺序练带 sequenceStartIndex（本组在全科顺序中的起始下标，续做定位）。
+var markedIds: [String]? = nil
+var skippedIds: [String]? = nil
+var sessionKind: String? = nil
+var timeLimitSeconds: Int? = nil
+var deadline: Date? = nil
+var mockRecordId: String? = nil
+var sequenceStartIndex: Int? = nil
+var mockScope: QuizSubjectScope? = nil
 }
 
 struct QuizCategory: Identifiable, Hashable {
@@ -588,6 +601,14 @@ static let shared = QuizStore()
 /// 存 quiz/favorites.json（与 records.json 同目录、同落盘方式，离线可用）。
 @Published private(set) var favoriteIds: Set<String> = []
 @Published private(set) var session: QuizSessionState?
+/// v2.13.6：模考成绩单记录（本地保存，可回看/逐题回顾）。
+@Published private(set) var mockRecords: [QuizMockRecord] = []
+/// v2.13.6：进行中的模考会话（与普通 session 分开存，切换其他练习不丢卷）。
+@Published private(set) var activeMockSession: QuizSessionState?
+/// v2.13.6：作答事件日志（按天趋势统计用）。
+@Published private(set) var answerEvents: [QuizAnswerEvent] = []
+/// v2.13.6：顺序练进度（科目 rawValue → 全科顺序下标，退出再进续做）。
+@Published private(set) var sequenceProgress: [String: Int] = [:]
 @Published private(set) var isSyncing = false
 /// 跳转按需下载分片中（QuizJumpView 加载态文案用）。
 @Published private(set) var isFetchingChunk = false
@@ -643,6 +664,10 @@ private var activeBankURL: URL { quizDirectory.appendingPathComponent("active-ba
 private var recordsURL: URL { quizDirectory.appendingPathComponent("records.json")}
 private var favoritesURL: URL { quizDirectory.appendingPathComponent("favorites.json")}
 private var sessionURL: URL { quizDirectory.appendingPathComponent("session.json")}
+private var mockRecordsURL: URL { quizDirectory.appendingPathComponent("mock-records.json")}
+private var activeMockURL: URL { quizDirectory.appendingPathComponent("active-mock.json")}
+private var answerEventsURL: URL { quizDirectory.appendingPathComponent("answer-events.json")}
+private var sequenceProgressURL: URL { quizDirectory.appendingPathComponent("sequence-progress.json")}
 
 private init() {
 bank = QuizSampleBank.envelope
@@ -651,9 +676,17 @@ if resetForUITest {
 records = [:]
 session = nil
 favoriteIds = []
+mockRecords = []
+activeMockSession = nil
+answerEvents = []
+sequenceProgress = [:]
 saveRecords()
 saveSession()
 saveFavorites()
+saveMockRecords()
+saveActiveMock()
+saveAnswerEvents()
+saveSequenceProgress()
 return
 }
 if let data = try? Data(contentsOf: activeBankURL),
@@ -687,11 +720,43 @@ if let data = try? Data(contentsOf: sessionURL),
 let loaded = try? decoder.decode(QuizSessionState.self, from: data) {
 session = loaded
 }
+if let data = try? Data(contentsOf: mockRecordsURL),
+let loaded = try? decoder.decode([QuizMockRecord].self, from: data) {
+mockRecords = loaded
+}
+if let data = try? Data(contentsOf: activeMockURL),
+let loaded = try? decoder.decode(QuizSessionState.self, from: data),
+!loaded.submitted {
+activeMockSession = loaded
+}
+let answerEventsFileExisted = fileManager.fileExists(atPath: answerEventsURL.path)
+if let data = try? Data(contentsOf: answerEventsURL),
+let loaded = try? decoder.decode([QuizAnswerEvent].self, from: data) {
+answerEvents = loaded
+}
+if let data = try? Data(contentsOf: sequenceProgressURL),
+let loaded = try? decoder.decode([String: Int].self, from: data) {
+sequenceProgress = loaded
+}
+// 旧版本没有作答事件日志：首次升级用每题首次作答时间播种，
+// 按天趋势不至于从零开始；之后的新作答逐条追加（见 recordAnswer）。
+if !answerEventsFileExisted, answerEvents.isEmpty, !records.isEmpty {
+answerEvents = records.compactMap { questionId, record in
+guard let at = record.firstAnsweredAt, let correct = record.firstCorrect else { return nil }
+return QuizAnswerEvent(id: "seed-\(questionId)", questionId: questionId,
+correct: correct, answeredAt: at)
+}.sorted { $0.answeredAt < $1.answeredAt }
+saveAnswerEvents()
+}
 // 跳转种子模式：会话与记录也清内存，保证刷题页从首题开始、结果确定
 // （只清内存不落盘，种子参数只在 UI 测试出现）。
 if QuizJumpSeedArgs.isActive {
 records = [:]
 session = nil
+mockRecords = []
+activeMockSession = nil
+answerEvents = []
+sequenceProgress = [:]
 }
 }
 
@@ -931,6 +996,179 @@ copy.index = 0
 }
 session = copy
 saveSession()
+// 顺序练：记住离开时的全科位置，下次打开接着做。
+if copy.sessionKind == "sequence" {
+let globalIndex = (copy.sequenceStartIndex ?? 0) + copy.index
+if sequenceProgress[copy.subject.rawValue] != globalIndex {
+sequenceProgress[copy.subject.rawValue] = globalIndex
+saveSequenceProgress()
+}
+}
+// 模考：进行中单独存一份（切去做别的练习也不丢卷）；交卷后清掉。
+if copy.sessionKind == "mock" {
+if copy.submitted {
+if activeMockSession != nil {
+activeMockSession = nil
+saveActiveMock()
+}
+} else {
+activeMockSession = copy
+saveActiveMock()
+}
+}
+}
+
+
+// MARK: v2.13.6 自定义题单会话（顺序 / 随机 / 专项 / 模考 / 回顾）
+
+/// 自定义题单会话：题目快照由调用方组好（顺序批次 / 随机抽题 /
+/// 专项筛选 / 模考组卷 / 成绩单回顾）。resumeExisting 时同 id 同题单
+/// 的未完成会话直接续做（顺序练退出再进接着上次位置）；
+/// forceRestart 每次重开（随机/专项/新模考）。
+func startCustomSession(
+id: String, title: String, questionIds: [String],
+mode: QuizMode, filter: QuizFilter, kind: String,
+timeLimitSeconds: Int? = nil,
+sequenceStartIndex: Int? = nil,
+mockScope: QuizSubjectScope? = nil,
+resumeExisting: Bool = false,
+forceRestart: Bool = false,
+initialSelections: [String: [String]] = [:],
+initialMarkedIds: [String] = [],
+submitted: Bool = false,
+initialIndex: Int = 0
+) -> QuizSessionState {
+let validIds = questionIds.filter { question(id: $0) != nil }
+if resumeExisting, !forceRestart, let existing = session,
+existing.categoryId == id,
+existing.sessionKind == kind,
+existing.mode == mode,
+existing.filter == filter,
+existing.questionIds == validIds,
+!existing.questionIds.isEmpty,
+!existing.finished {
+return existing
+}
+var optionOrders: [String: [String]] = [:]
+if filter == .wrong {
+for qid in validIds {
+if let q = question(id: qid) {
+optionOrders[qid] = shuffledOptionKeys(for: q)
+}
+}
+}
+let now = Date()
+let newSession = QuizSessionState(
+categoryId: id,
+categoryTitle: title,
+subject: validIds.first.flatMap { question(id: $0)?.subject } ?? .beisong,
+partId: nil,
+chapterId: id,
+subchapterId: nil,
+mode: mode,
+filter: filter,
+questionIds: validIds,
+index: validIds.isEmpty ? 0 : min(max(initialIndex, 0), validIds.count - 1),
+selections: initialSelections,
+revealedIds: submitted ? validIds : [],
+optionOrders: optionOrders,
+submitted: submitted,
+finished: submitted,
+startedAt: now,
+updatedAt: now,
+markedIds: initialMarkedIds,
+skippedIds: [],
+sessionKind: kind,
+timeLimitSeconds: timeLimitSeconds,
+deadline: (kind == "mock" && !submitted)
+? timeLimitSeconds.map { now.addingTimeInterval(TimeInterval($0)) } : nil,
+mockRecordId: kind == "mock" ? id : nil,
+sequenceStartIndex: sequenceStartIndex,
+mockScope: mockScope
+)
+session = newSession
+saveSession()
+if kind == "mock", !submitted {
+activeMockSession = newSession
+saveActiveMock()
+}
+return newSession
+}
+
+/// 顺序练当前进度下标（全科顺序，0 起）；无记录为 0。
+func sequenceCursor(subject: QuizSubject) -> Int {
+max(sequenceProgress[subject.rawValue] ?? 0, 0)
+}
+
+func resetSequence(subject: QuizSubject) {
+sequenceProgress[subject.rawValue] = 0
+saveSequenceProgress()
+if session?.sessionKind == "sequence", session?.subject == subject {
+session = nil
+saveSession()
+}
+}
+
+/// 继续进行中的模考（题单仍有效才恢复）。
+func resumeActiveMock() -> QuizSessionState? {
+guard let active = activeMockSession,
+!active.questionIds.isEmpty,
+active.questionIds.allSatisfy({ question(id: $0) != nil }) else {
+return nil
+}
+session = active
+saveSession()
+return active
+}
+
+func discardActiveMock() {
+activeMockSession = nil
+saveActiveMock()
+if session?.sessionKind == "mock", session?.submitted == false {
+session = nil
+saveSession()
+}
+}
+
+/// 模考交卷结算：生成成绩单记录并本地保存（同 id 幂等，自动交卷与
+/// 手动交卷重复触发不重复记）。chapterLabels 为章节键→中文名映射。
+@discardableResult
+func finalizeMock(session submittedSession: QuizSessionState,
+chapterLabels: [String: String]) -> QuizMockRecord? {
+guard submittedSession.sessionKind == "mock" else { return nil }
+let recordId = submittedSession.mockRecordId ?? submittedSession.categoryId
+if let existing = mockRecords.first(where: { $0.id == recordId }) {
+return existing
+}
+let questions = submittedSession.questionIds.compactMap { question(id: $0) }
+let submittedAt = Date()
+let limit = submittedSession.timeLimitSeconds ?? 0
+let rawElapsed = Int(submittedAt.timeIntervalSince(submittedSession.startedAt))
+let elapsed = limit > 0 ? min(max(rawElapsed, 0), limit) : max(rawElapsed, 0)
+let record = QuizMockRecord(
+id: recordId,
+title: submittedSession.categoryTitle,
+scope: submittedSession.mockScope ?? .all,
+questionIds: submittedSession.questionIds,
+selections: submittedSession.selections,
+markedIds: submittedSession.markedIds ?? [],
+startedAt: submittedSession.startedAt,
+submittedAt: submittedAt,
+timeLimitSeconds: limit,
+elapsedSeconds: elapsed,
+correctCount: QuizMockScorer.correctCount(
+questions: questions, selections: submittedSession.selections),
+breakdown: QuizMockScorer.breakdown(
+questions: questions, selections: submittedSession.selections,
+chapterLabels: chapterLabels)
+)
+mockRecords.insert(record, at: 0)
+saveMockRecords()
+if activeMockSession?.mockRecordId == recordId {
+activeMockSession = nil
+saveActiveMock()
+}
+return record
 }
 
 /// 错题重练时重排选项，避免只记住位置。顺序随作答次数变化。
@@ -957,11 +1195,18 @@ return keys
 
 func recordAnswer(question: QuizQuestion, selected: [String], shuffledRetry: Bool) {
 let correct = question.isCorrect(selected: selected)
+let now = Date()
 var record = records[question.id] ?? QuizAttemptRecord()
-record.applyAnswer(correct: correct, selected: selected, shuffledRetry: shuffledRetry, now: Date())
+record.applyAnswer(correct: correct, selected: selected, shuffledRetry: shuffledRetry, now: now)
 records[question.id] = record
+answerEvents.append(QuizAnswerEvent(
+id: UUID().uuidString, questionId: question.id, correct: correct, answeredAt: now))
+if answerEvents.count > 20000 {
+answerEvents.removeFirst(answerEvents.count - 20000)
+}
 invalidateRecordCaches()
 saveRecords()
+saveAnswerEvents()
 }
 
 // MARK: 导入
@@ -1307,6 +1552,50 @@ try fileManager.removeItem(at: sessionURL)
 }
 } catch {
 // 会话落盘失败不打断答题。
+}
+}
+
+private func saveMockRecords() {
+do {
+try ensureQuizDirectory()
+let data = try encoder.encode(mockRecords)
+try data.write(to: mockRecordsURL, options:.atomic)
+} catch {
+// 模考记录落盘失败不打断答题；内存记录仍在。
+}
+}
+
+private func saveActiveMock() {
+do {
+try ensureQuizDirectory()
+if let activeMockSession {
+let data = try encoder.encode(activeMockSession)
+try data.write(to: activeMockURL, options:.atomic)
+} else if fileManager.fileExists(atPath: activeMockURL.path) {
+try fileManager.removeItem(at: activeMockURL)
+}
+} catch {
+// 进行中模考落盘失败不打断答题。
+}
+}
+
+private func saveAnswerEvents() {
+do {
+try ensureQuizDirectory()
+let data = try encoder.encode(answerEvents)
+try data.write(to: answerEventsURL, options:.atomic)
+} catch {
+// 事件日志落盘失败不打断答题。
+}
+}
+
+private func saveSequenceProgress() {
+do {
+try ensureQuizDirectory()
+let data = try encoder.encode(sequenceProgress)
+try data.write(to: sequenceProgressURL, options:.atomic)
+} catch {
+// 顺序进度落盘失败不打断答题。
 }
 }
 }

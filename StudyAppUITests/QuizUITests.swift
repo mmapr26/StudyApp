@@ -327,4 +327,188 @@ final class QuizUITests: XCTestCase {
         XCTAssertFalse(element("quiz.favorites.row.sample-beisong-001").exists, "取消收藏后题目还留在列表里")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
+
+    // MARK: - v2.13.6 做题模式（顺序 / 随机 / 专项 / 模考 / 统计 / 导出）
+
+    private func openQuizHome() {
+        let quizTab = app.buttons["刷题"].firstMatch
+        XCTAssertTrue(quizTab.waitForExistence(timeout: 15), "没有「刷题」入口")
+        quizTab.tap()
+    }
+
+    private func tapModeEntry(_ identifier: String, _ name: String) {
+        let entry = element(identifier)
+        for _ in 0..<6 where !entry.exists {
+            app.swipeUp()
+            _ = entry.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(entry.waitForExistence(timeout: 10), "刷题首页没有\(name)入口")
+        entry.tap()
+    }
+
+    /// 顺序练：教基样例 4 题一组，做到第 2 题退出，再进接着第 2 题。
+    func testQuizSequenceResumesPosition() {
+        openQuizHome()
+        tapModeEntry("quiz.mode.sequence", "顺序练")
+        XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 10), "顺序练没有打开")
+        XCTAssertTrue(staticText(containing: "第 1 / 4 题").waitForExistence(timeout: 5),
+                      "顺序练不在第 1 题")
+        let next = app.buttons["quiz.next"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 5), "没有下一题按钮")
+        next.tap()
+        XCTAssertTrue(staticText(containing: "第 2 / 4 题").waitForExistence(timeout: 5),
+                      "顺序练没有切到第 2 题")
+        add(XCTAttachment(screenshot: app.screenshot()))
+
+        goBackFromSession()
+        tapModeEntry("quiz.mode.sequence", "顺序练")
+        XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 10), "顺序练二次打开失败")
+        XCTAssertTrue(staticText(containing: "第 2 / 4 题").waitForExistence(timeout: 5),
+                      "顺序练没有续上次位置（应停在第 2 题）")
+    }
+
+    /// 随机练：全库抽题进答题页，标记与跳过可用。
+    func testQuizRandomPracticeMarkAndSkip() {
+        openQuizHome()
+        tapModeEntry("quiz.mode.random", "随机练")
+        let start = app.buttons["quiz.random.start"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 10), "随机练没有开始按钮")
+        start.tap()
+        XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 10), "随机练没有打开答题页")
+
+        let mark = app.buttons["quiz.markButton"].firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 5), "答题页没有标记按钮")
+        mark.tap()
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline && mark.label != "取消标记" {
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        XCTAssertEqual(mark.label, "取消标记", "标记后按钮状态没有切换")
+
+        let skip = app.buttons["quiz.skip"].firstMatch
+        XCTAssertTrue(skip.waitForExistence(timeout: 5), "答题页没有跳过按钮")
+        skip.tap()
+        XCTAssertTrue(staticText(containing: "第 2 /").waitForExistence(timeout: 5),
+                      "跳过后没有去下一题")
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
+    /// 专项练：单选筛选（样例单选共 4 道）进答题页并逐题判分。
+    func testQuizSpecialFilterSingleChoice() {
+        openQuizHome()
+        tapModeEntry("quiz.mode.special", "专项练")
+        let typePicker = app.segmentedControls["quiz.special.type"]
+        XCTAssertTrue(typePicker.waitForExistence(timeout: 10), "专项练没有题型筛选")
+        typePicker.buttons["单选"].firstMatch.tap()
+        XCTAssertTrue(staticText(containing: "符合 4 道").waitForExistence(timeout: 5),
+                      "单选筛选数量不对（样例单选应为 4 道）")
+        let start = app.buttons["quiz.special.start"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 5), "专项练没有开始按钮")
+        start.tap()
+        XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 10), "专项练没有打开答题页")
+        XCTAssertTrue(staticText(containing: "第 1 / 4 题").waitForExistence(timeout: 5),
+                      "专项练题量不对")
+        let optionA = app.buttons["quiz.option.A"].firstMatch
+        XCTAssertTrue(optionA.waitForExistence(timeout: 5), "专项练没有 A 选项")
+        optionA.tap()
+        let confirm = app.buttons["quiz.confirm"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "专项练没有确认按钮")
+        confirm.tap()
+        XCTAssertTrue(element("quiz.result").waitForExistence(timeout: 5),
+                      "专项练确认后没有判题结果")
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
+    /// 计时模考全流程：组卷（教基样例 4 题）→ 标记/跳过/答题卡 →
+    /// 交卷 → 成绩单 → 逐题回顾。
+    func testQuizMockExamFullFlow() {
+        openQuizHome()
+        tapModeEntry("quiz.mode.mock", "计时模考")
+        let start = app.buttons["quiz.mock.start"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 10), "模考没有开始按钮")
+        start.tap()
+        XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 10), "模考没有打开答题页")
+        XCTAssertTrue(element("quiz.mock.countdown").waitForExistence(timeout: 5),
+                      "模考没有倒计时")
+        XCTAssertTrue(staticText(containing: "第 1 / 4 题").waitForExistence(timeout: 5),
+                      "模考题量不对（教基样例应为 4 题）")
+
+        // 第 1 题标记待复查，再跳过到第 2 题
+        let mark = app.buttons["quiz.markButton"].firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 5), "模考没有标记按钮")
+        mark.tap()
+        let skip = app.buttons["quiz.skip"].firstMatch
+        XCTAssertTrue(skip.waitForExistence(timeout: 5), "模考没有跳过按钮")
+        skip.tap()
+        XCTAssertTrue(staticText(containing: "第 2 / 4 题").waitForExistence(timeout: 5),
+                      "模考跳过后没有去下一题")
+
+        // 第 2 题选 A（多选题不自动切），答题卡跳到第 4 题选 A
+        let optionA = app.buttons["quiz.option.A"].firstMatch
+        XCTAssertTrue(optionA.waitForExistence(timeout: 5), "模考没有 A 选项")
+        optionA.tap()
+        let answerCard = app.buttons["quiz.answerCardButton"].firstMatch
+        XCTAssertTrue(answerCard.waitForExistence(timeout: 5), "模考没有答题卡按钮")
+        answerCard.tap()
+        let fourth = app.buttons["quiz.answerCard.4"].firstMatch
+        XCTAssertTrue(fourth.waitForExistence(timeout: 5), "答题卡没有第 4 题")
+        add(XCTAttachment(screenshot: app.screenshot()))
+        fourth.tap()
+        XCTAssertTrue(staticText(containing: "第 4 / 4 题").waitForExistence(timeout: 5),
+                      "答题卡没有跳到第 4 题")
+        optionA.tap()
+
+        // 交卷（有未答题先确认）
+        let submit = app.buttons["quiz.submit"].firstMatch
+        XCTAssertTrue(submit.waitForExistence(timeout: 5), "模考没有交卷按钮")
+        submit.tap()
+        let stillSubmit = app.buttons["仍要提交"].firstMatch
+        if stillSubmit.waitForExistence(timeout: 3) {
+            stillSubmit.tap()
+        }
+
+        // 成绩单弹出：分数 + 章节分布 + 逐题回顾
+        XCTAssertTrue(element("quiz.mock.report.score").waitForExistence(timeout: 10),
+                      "交卷后没有成绩单分数")
+        XCTAssertTrue(staticText(containing: "按章节对错分布").waitForExistence(timeout: 5),
+                      "成绩单没有章节分布")
+        add(XCTAttachment(screenshot: app.screenshot()))
+        let review = app.buttons["quiz.mock.report.review"].firstMatch
+        XCTAssertTrue(review.waitForExistence(timeout: 5), "成绩单没有逐题回顾")
+        review.tap()
+        XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 10),
+                      "逐题回顾没有打开")
+        XCTAssertTrue(element("quiz.result").waitForExistence(timeout: 5),
+                      "逐题回顾没有判题结果")
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
+    /// 学习统计页可打开（总览/趋势/薄弱章节分区都在）。
+    func testQuizStatsPageOpens() {
+        openQuizHome()
+        tapModeEntry("quiz.mode.stats", "学习统计")
+        XCTAssertTrue(staticText(containing: "近 14 天趋势").waitForExistence(timeout: 10),
+                      "统计页没有趋势区")
+        XCTAssertTrue(staticText(containing: "薄弱章节").waitForExistence(timeout: 5),
+                      "统计页没有薄弱章节区")
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
+    /// 错题本导出入口：答错一题后错题本工具栏出现导出菜单。
+    func testQuizWrongBookExportEntry() {
+        openQuizFirstChapter()
+        let optionB = app.buttons["quiz.option.B"].firstMatch
+        XCTAssertTrue(optionB.waitForExistence(timeout: 5), "没有 B 选项")
+        optionB.tap()
+        let confirm = app.buttons["quiz.confirm"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "没有确认按钮")
+        confirm.tap()
+        XCTAssertTrue(staticText(containing: "回答错误").waitForExistence(timeout: 5),
+                      "选错后没有显示回答错误")
+        goBackFromSession()
+        tapHomeEntry("quiz.wrongBookEntry", "错题本")
+        let export = element("quiz.wrongBook.export")
+        XCTAssertTrue(export.waitForExistence(timeout: 10), "错题本没有导出入口")
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
 }

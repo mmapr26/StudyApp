@@ -1,4 +1,6 @@
 import SwiftUI
+import UIKit
+import CoreText
 
 // MARK: - v2.9.0 错题本 / 收藏列表
 //
@@ -26,6 +28,7 @@ private func quizListRowSubtitle(_ question: QuizQuestion) -> String {
 
 struct QuizWrongBookView: View {
     @ObservedObject private var store = QuizStore.shared
+    @State private var exportPDFURL: URL?
 
     var body: some View {
         let wrong = store.wrongQuestions()
@@ -76,6 +79,30 @@ struct QuizWrongBookView: View {
         .background(AppTheme.pageBackground.ignoresSafeArea())
         .navigationTitle("错题本")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if !wrong.isEmpty {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        ShareLink(item: QuizWrongExport.text(
+                            questions: wrong, records: store.records)) {
+                            Label("导出为文本", systemImage: "doc.text")
+                        }
+                        if let exportPDFURL {
+                            ShareLink(item: exportPDFURL) {
+                                Label("导出为 PDF", systemImage: "doc.richtext")
+                            }
+                        }
+                    } label: {
+                        Label("导出", systemImage: "square.and.arrow.up")
+                    }
+                    .accessibilityIdentifier("quiz.wrongBook.export")
+                }
+            }
+        }
+        .task(id: wrong.map(\.id).joined(separator: ",")) {
+            exportPDFURL = QuizWrongPDFExporter.makePDF(
+                text: QuizWrongExport.text(questions: wrong, records: store.records))
+        }
     }
 
     private func wrongRow(_ question: QuizQuestion) -> some View {
@@ -213,5 +240,58 @@ struct QuizFavoritesView: View {
         }
         .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+
+// MARK: - 错题 PDF 导出（系统分享面板用，本地生成不联网）
+
+enum QuizWrongPDFExporter {
+    /// 把错题文本排成 A4 PDF 写到临时目录，返回文件 URL；失败返回 nil
+    /// （文本导出仍可用，不阻塞）。
+    static func makePDF(text: String) -> URL? {
+        let pageRect = CGRect(x: 0, y: 0, width: 595, height: 842)
+        let margin: CGFloat = 48
+        let textRect = pageRect.insetBy(dx: margin, dy: margin)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = 5
+        paragraph.paragraphSpacing = 4
+        let attributed = NSAttributedString(
+            string: text,
+            attributes: [
+                .font: UIFont.systemFont(ofSize: 12),
+                .foregroundColor: UIColor.black,
+                .paragraphStyle: paragraph,
+            ])
+        let framesetter = CTFramesetterCreateWithAttributedString(attributed)
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("wrong-questions.pdf")
+        let renderer = UIGraphicsPDFRenderer(bounds: pageRect)
+        do {
+            try renderer.writePDF(to: url) { context in
+                var range = CFRange(location: 0, length: 0)
+                let totalLength = attributed.length
+                while range.location < totalLength {
+                    context.beginPage()
+                    let path = CGPath(rect: textRect, transform: nil)
+                    let frame = CTFramesetterCreateFrame(
+                        framesetter, range, path, nil)
+                    let cgContext = context.cgContext
+                    cgContext.saveGState()
+                    // CoreText 原点在左下，翻转到 UIKit 坐标。
+                    cgContext.translateBy(x: 0, y: pageRect.height)
+                    cgContext.scaleBy(x: 1, y: -1)
+                    CTFrameDraw(frame, cgContext)
+                    cgContext.restoreGState()
+                    let visible = CTFrameGetVisibleStringRange(frame)
+                    if visible.length == 0 { break }
+                    range.location += visible.length
+                    range.length = 0
+                }
+            }
+            return url
+        } catch {
+            return nil
+        }
     }
 }

@@ -23,6 +23,8 @@ struct QuizView: View {
     @State private var showNavCategory = false
     @State private var navSubjectName: String?
     @State private var showNavSubject = false
+    @State private var sequenceDescriptor: QuizCustomDescriptor?
+    @State private var showSequence = false
 
     var body: some View {
         NavigationStack {
@@ -42,6 +44,8 @@ struct QuizView: View {
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("quiz.subjectPicker")
                 }
+
+                modesSection
 
                 // v2.9.0：错题本 / 收藏入口（跨科目，数量实时派生）。
                 Section {
@@ -98,6 +102,11 @@ struct QuizView: View {
                     QuizSessionView(category: navCategory)
                 }
             }
+            .navigationDestination(isPresented: $showSequence) {
+                if let sequenceDescriptor {
+                    QuizSessionView(custom: sequenceDescriptor)
+                }
+            }
             .navigationDestination(isPresented: $showNavSubject) {
                 if let navSubjectName {
                     QuizTiyuSubjectView(subjectName: navSubjectName,
@@ -126,6 +135,136 @@ struct QuizView: View {
                 Text(store.message ?? "")
             }
         }
+    }
+
+    // MARK: 做题模式入口（顺序 / 随机 / 专项 / 模考 / 统计）
+
+    private var modesContext: QuizModesContext {
+        QuizModesContext.build(content: contentStore.content)
+    }
+
+    @ViewBuilder
+    private var modesSection: some View {
+        let context = modesContext
+        Section("做题模式") {
+            Button {
+                sequenceDescriptor = makeSequenceDescriptor(context: context)
+                showSequence = sequenceDescriptor != nil
+            } label: {
+                modeRow(title: "顺序练 · \(subject.title)",
+                        subtitle: sequenceSubtitle,
+                        systemImage: "list.number")
+            }
+            .buttonStyle(.plain)
+            .disabled(store.questions.filter { $0.subject == subject }.isEmpty)
+            .accessibilityIdentifier("quiz.mode.sequence")
+
+            NavigationLink {
+                QuizRandomSetupView(context: context)
+            } label: {
+                modeRow(title: "随机练", subtitle: "全库或按科目随机抽题",
+                        systemImage: "shuffle")
+            }
+            .accessibilityIdentifier("quiz.mode.random")
+
+            NavigationLink {
+                QuizSpecialSetupView(context: context)
+            } label: {
+                modeRow(title: "专项练", subtitle: "题型 / 星级 / 真题 / 未做 / 错题筛选",
+                        systemImage: "scope")
+            }
+            .accessibilityIdentifier("quiz.mode.special")
+
+            NavigationLink {
+                QuizMockSetupView(context: context)
+            } label: {
+                modeRow(title: "计时模考",
+                        subtitle: store.activeMockSession == nil
+                            ? "组卷倒计时 · 成绩单 · 记录回看"
+                            : "有一卷进行中，点开继续",
+                        systemImage: "timer")
+            }
+            .accessibilityIdentifier("quiz.mode.mock")
+
+            NavigationLink {
+                QuizStatsView(context: context)
+            } label: {
+                modeRow(title: "学习统计", subtitle: "章节排行 · 薄弱点 · 近 14 天趋势",
+                        systemImage: "chart.bar.fill")
+            }
+            .accessibilityIdentifier("quiz.mode.stats")
+        }
+    }
+
+    private func modeRow(title: String, subtitle: String, systemImage: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: systemImage)
+                .appFont(17, .semibold)
+                .foregroundColor(AppTheme.blue)
+                .frame(width: 30, height: 30)
+                .background(AppTheme.noteBackground)
+                .cornerRadius(8)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .appFont(16, .semibold)
+                    .foregroundColor(.primary)
+                Text(subtitle)
+                    .appFont(13, .medium)
+                    .foregroundColor(AppTheme.deepSecondaryText)
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+                .appFont(12, .semibold)
+                .foregroundColor(AppTheme.secondaryText)
+                .accessibilityHidden(true)
+        }
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+    }
+
+    private var sequenceSubtitle: String {
+        let total = store.questions.filter { $0.subject == subject }.count
+        guard total > 0 else { return "暂无题目" }
+        let cursor = min(store.sequenceCursor(subject: subject), total)
+        if cursor >= total {
+            return "已完成一轮 · 共 \(total) 题，点开重新开始"
+        }
+        return "按章节顺序 · 进度 \(cursor) / \(total)，接着上次做"
+    }
+
+    /// 顺序练组批：全科顺序 100 题一组。未完成批次按原批次恢复
+    /// （位置/selections 不丢）；已完成批次进下一组；做完一轮从头。
+    private func makeSequenceDescriptor(context: QuizModesContext) -> QuizCustomDescriptor? {
+        let pool = store.questions.filter { $0.subject == subject }
+        guard !pool.isEmpty else { return nil }
+        let batchSize = 100
+        var start = min(store.sequenceCursor(subject: subject), pool.count)
+        if let existing = store.session,
+           existing.sessionKind == "sequence",
+           existing.subject == subject,
+           let existingStart = existing.sequenceStartIndex {
+            if existing.finished {
+                start = min(existingStart + existing.questionIds.count, pool.count)
+            } else {
+                start = min(existingStart, pool.count - 1)
+            }
+        }
+        if start >= pool.count {
+            store.resetSequence(subject: subject)
+            start = 0
+        }
+        let end = min(start + batchSize, pool.count)
+        let batch = Array(pool[start..<end])
+        return QuizCustomDescriptor(
+            id: "sequence-\(subject.rawValue)",
+            title: "顺序练 · \(subject.title)",
+            questionIds: batch.map(\.id),
+            mode: .practice,
+            kind: "sequence",
+            sequenceStartIndex: start,
+            resumeExisting: true,
+            chapterLabels: context.chapterLabels
+        )
     }
 
     // MARK: 头部：来源、统计、私有同步/导入
@@ -549,17 +688,32 @@ struct QuizSessionView: View {
     /// v2.9.0：非 nil 时为跨分类题单模式（错题本/收藏），题目不走章节分类。
     let listKind: QuizListKind?
     let listStartIndex: Int
+    /// v2.13.6：非 nil 时为自定义题单（顺序/随机/专项/模考/回顾）。
+    let custom: QuizCustomDescriptor?
 
     init(category: QuizCategory) {
         self.category = category
         self.listKind = nil
         self.listStartIndex = 0
+        self.custom = nil
     }
 
     init(listKind: QuizListKind, startIndex: Int = 0) {
         self.category = listKind.syntheticCategory
         self.listKind = listKind
         self.listStartIndex = startIndex
+        self.custom = nil
+    }
+
+    init(custom: QuizCustomDescriptor) {
+        self.category = QuizCategory(
+            id: custom.id, title: custom.title, subtitle: "",
+            subject: .beisong, partId: nil,
+            chapterId: custom.id, chapterTitle: custom.title,
+            subchapterId: nil, subchapterTitle: nil)
+        self.listKind = nil
+        self.listStartIndex = custom.initialIndex
+        self.custom = custom
     }
 
     @Environment(\.dismiss) private var dismiss
@@ -570,6 +724,8 @@ struct QuizSessionView: View {
     @State private var session: QuizSessionState?
     @State private var showAnswerCard = false
     @State private var showSubmitConfirm = false
+    @State private var mockReport: QuizMockRecord?
+    @State private var nowDate = Date()
 
     var body: some View {
         Group {
@@ -581,8 +737,19 @@ struct QuizSessionView: View {
             }
         }
         .background(AppTheme.pageBackground.ignoresSafeArea())
-        .navigationTitle(category.title)
+        .navigationTitle(custom?.title ?? category.title)
         .navigationBarTitleDisplayMode(.inline)
+        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { tick in
+            nowDate = tick
+            checkMockDeadline()
+        }
+        .sheet(item: $mockReport) { record in
+            NavigationStack {
+                QuizMockReportView(
+                    record: record,
+                    context: QuizModesContext(chapterLabels: custom?.chapterLabels ?? [:]))
+            }
+        }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -607,7 +774,33 @@ struct QuizSessionView: View {
         }
         .onAppear {
             guard session == nil else { return }
-            if let listKind {
+            if let custom {
+                mode = custom.mode
+                filter = custom.filter
+                if custom.resumeActiveMock, let resumed = store.resumeActiveMock() {
+                    session = resumed
+                } else {
+                    session = store.startCustomSession(
+                        id: custom.id,
+                        title: custom.title,
+                        questionIds: custom.questionIds,
+                        mode: custom.mode,
+                        filter: custom.filter,
+                        kind: custom.kind,
+                        timeLimitSeconds: custom.timeLimitSeconds,
+                        sequenceStartIndex: custom.sequenceStartIndex,
+                        mockScope: custom.mockScope,
+                        resumeExisting: custom.resumeExisting,
+                        forceRestart: custom.forceRestart,
+                        initialSelections: custom.initialSelections,
+                        initialMarkedIds: custom.initialMarkedIds,
+                        submitted: custom.submitted,
+                        initialIndex: custom.initialIndex
+                    )
+                }
+                nowDate = Date()
+                checkMockDeadline()
+            } else if let listKind {
                 if let existing = store.session, existing.categoryId == listKind.sessionId {
                     mode = existing.mode
                 }
@@ -683,7 +876,20 @@ struct QuizSessionView: View {
     }
 
     private func restartCurrentSession() {
-        if let listKind {
+        if let custom {
+            // 自定义题单再做一遍：同题单重开（模考不走这里，成绩单已保存）。
+            session = store.startCustomSession(
+                id: custom.id,
+                title: custom.title,
+                questionIds: custom.questionIds,
+                mode: custom.mode,
+                filter: custom.filter,
+                kind: custom.kind,
+                sequenceStartIndex: custom.sequenceStartIndex,
+                mockScope: custom.mockScope,
+                forceRestart: true
+            )
+        } else if let listKind {
             // 「再做一遍」必须真重开：已答的题在新会话里恢复未答状态，
             // 错题本里靠这个完成第 2 次重排连对（掌握口径）。
             session = store.startListSession(
@@ -700,7 +906,10 @@ struct QuizSessionView: View {
     }
 
     private func controls(_ current: QuizSessionState) -> some View {
-        VStack(spacing: 10) {
+        if custom != nil {
+            return AnyView(customControls(current))
+        }
+        return AnyView(VStack(spacing: 10) {
             Picker("模式", selection: $mode) {
                 ForEach(QuizMode.allCases, id: \.self) { item in
                     Text(item.title).tag(item)
@@ -739,6 +948,67 @@ struct QuizSessionView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .background(AppTheme.cardBackground)
+        )
+    }
+
+    /// 自定义题单信息栏：模式固定不切换，显示已答/标记/跳过与模考倒计时。
+    private func customControls(_ current: QuizSessionState) -> some View {
+        let answered = current.questionIds.filter {
+            !(current.selections[$0] ?? []).isEmpty
+        }.count
+        return HStack(spacing: 12) {
+            Text(customKindTitle(current))
+                .appFont(15, .bold)
+                .foregroundColor(.primary)
+            Text("已答 \(answered)/\(current.questionIds.count)")
+                .appFont(13, .medium)
+                .foregroundColor(AppTheme.deepSecondaryText)
+            if !(current.markedIds ?? []).isEmpty {
+                Label("\(current.markedIds?.count ?? 0)", systemImage: "flag.fill")
+                    .appFont(13, .semibold)
+                    .foregroundColor(.orange)
+            }
+            if !(current.skippedIds ?? []).isEmpty {
+                Label("\(current.skippedIds?.count ?? 0)", systemImage: "forward.fill")
+                    .appFont(13, .semibold)
+                    .foregroundColor(AppTheme.deepSecondaryText)
+            }
+            Spacer()
+            if current.sessionKind == "mock", !current.submitted,
+               let deadline = current.deadline {
+                let remaining = max(Int(deadline.timeIntervalSince(nowDate)), 0)
+                Label(countdownText(remaining), systemImage: "timer")
+                    .appFont(16, .bold)
+                    .foregroundColor(remaining <= 60 ? .red : AppTheme.blue)
+                    .accessibilityIdentifier("quiz.mock.countdown")
+            } else if current.sessionKind == "sequence" {
+                Text("全科第 \((current.sequenceStartIndex ?? 0) + current.index + 1) 题")
+                    .appFont(13, .semibold)
+                    .foregroundColor(AppTheme.blue)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(AppTheme.cardBackground)
+    }
+
+    private func customKindTitle(_ current: QuizSessionState) -> String {
+        switch current.sessionKind {
+        case "sequence": return "顺序练"
+        case "random": return "随机练"
+        case "special": return "专项练"
+        case "mock": return current.submitted ? "模考已交卷" : "计时模考"
+        case "review": return "逐题回顾"
+        default: return current.mode.title + "模式"
+        }
+    }
+
+    private func countdownText(_ seconds: Int) -> String {
+        let h = seconds / 3600
+        let m = (seconds % 3600) / 60
+        let sec = seconds % 60
+        if h > 0 { return String(format: "%d:%02d:%02d", h, m, sec) }
+        return String(format: "%02d:%02d", m, sec)
     }
 
     private func emptyState(_ current: QuizSessionState) -> some View {
@@ -754,7 +1024,7 @@ struct QuizSessionView: View {
                 .foregroundColor(AppTheme.deepSecondaryText)
                 .multilineTextAlignment(.center)
                 .lineSpacing(5)
-            if current.filter != .all && listKind == nil {
+            if current.filter != .all && listKind == nil && custom == nil {
                 Button("查看全部题目") {
                     filter = .all
                 }
@@ -767,6 +1037,7 @@ struct QuizSessionView: View {
     }
 
     private func emptyTitle(_ current: QuizSessionState) -> String {
+        if custom != nil { return "暂无符合条件的题目" }
         if listKind == .favorites { return "暂无收藏题目" }
         switch current.filter {
         case .all: return "本章暂无题目"
@@ -776,6 +1047,7 @@ struct QuizSessionView: View {
     }
 
     private func emptyMessage(_ current: QuizSessionState) -> String {
+        if custom != nil { return "换个筛选条件或科目再试。" }
         if listKind == .favorites { return "在答题页点题干上方的星标就能收藏题目，收藏的题会集中在这里。" }
         switch current.filter {
         case .all: return "正式题库灌入后会显示在这里；当前可先用样例题联调。"
@@ -787,10 +1059,30 @@ struct QuizSessionView: View {
     private func progressHeader(_ current: QuizSessionState, pageIndex: Int) -> some View {
         let answered = current.questionIds.filter { !(current.selections[$0] ?? []).isEmpty }.count
         return VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            HStack(spacing: 10) {
                 Text("第 \(pageIndex + 1) / \(current.questionIds.count) 题")
                     .appFont(15, .bold)
                     .foregroundColor(.primary)
+                if current.questionIds.indices.contains(pageIndex) {
+                    let qid = current.questionIds[pageIndex]
+                    let marked = (current.markedIds ?? []).contains(qid)
+                    Button {
+                        toggleMark(questionId: qid)
+                    } label: {
+                        Label(marked ? "已标记" : "标记待复查",
+                              systemImage: marked ? "flag.fill" : "flag")
+                            .appFont(13, .semibold)
+                            .foregroundColor(marked ? .orange : AppTheme.deepSecondaryText)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("quiz.markButton")
+                    .accessibilityLabel(marked ? "取消标记" : "标记待复查")
+                    if (current.skippedIds ?? []).contains(qid) {
+                        Label("已跳过", systemImage: "forward.fill")
+                            .appFont(13, .semibold)
+                            .foregroundColor(AppTheme.deepSecondaryText)
+                    }
+                }
                 Spacer()
                 Text("已选 \(answered) · \(current.mode.title)模式")
                     .appFont(13, .medium)
@@ -815,17 +1107,23 @@ struct QuizSessionView: View {
             $0.isCorrect(selected: current.selections[$0.id] ?? [])
         }.count
         // 题单模式没有章节统计口径，用本组题目现算；章节模式沿用分类统计。
-        let stats = listKind == nil ? store.stats(for: category) : store.stats(for: questions)
+        let stats = (listKind == nil && custom == nil)
+            ? store.stats(for: category) : store.stats(for: questions)
+        let mockRecord = current.sessionKind == "mock"
+            ? store.mockRecords.first { $0.id == (current.mockRecordId ?? current.categoryId) }
+            : nil
         return VStack(alignment: .leading, spacing: 12) {
-            Text("本组完成：答对 \(correct) / \(questions.count)")
+            Text(mockRecord.map { "模考完成：\($0.score) 分 · 答对 \(correct) / \(questions.count)" }
+                 ?? "本组完成：答对 \(correct) / \(questions.count)")
+                .accessibilityIdentifier("quiz.summary")
                 .appFont(18, .bold)
                 .foregroundColor(.primary)
-            Text("\(listKind == nil ? "本章" : "本组")首次正确率 \(percentText(stats.firstAccuracy)) · 当前正确率 \(percentText(stats.currentAccuracy)) · 错题 \(stats.wrong) · 已掌握 \(stats.mastered)")
+            Text("\(listKind == nil && custom == nil ? "本章" : "本组")首次正确率 \(percentText(stats.firstAccuracy)) · 当前正确率 \(percentText(stats.currentAccuracy)) · 错题 \(stats.wrong) · 已掌握 \(stats.mastered)")
                 .appFont(14, .medium)
                 .foregroundColor(AppTheme.deepSecondaryText)
                 .lineSpacing(4)
             HStack(spacing: 10) {
-                if listKind == nil {
+                if listKind == nil && custom == nil {
                     Button("错题重练") {
                         mode = .practice
                         filter = .wrong
@@ -836,13 +1134,22 @@ struct QuizSessionView: View {
                     .accessibilityIdentifier("quiz.retryWrong")
                 }
 
-                Button("再做一遍") {
-                    restartCurrentSession()
+                if let mockRecord {
+                    Button("查看成绩单") {
+                        self.mockReport = mockRecord
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .appFont(15, .semibold)
+                    .accessibilityIdentifier("quiz.mock.reportButton")
+                } else if current.sessionKind != "review" {
+                    Button("再做一遍") {
+                        restartCurrentSession()
+                    }
+                    .buttonStyle(.bordered)
+                    .appFont(15, .semibold)
                 }
-                .buttonStyle(.bordered)
-                .appFont(15, .semibold)
 
-                Button("返回目录") { dismiss() }
+                Button(custom == nil ? "返回目录" : "返回刷题首页") { dismiss() }
                     .buttonStyle(.bordered)
                     .appFont(15, .semibold)
             }
@@ -1096,6 +1403,18 @@ struct QuizSessionView: View {
             primaryButton(current, question: question)
 
             Button {
+                skipQuestion(question: question)
+            } label: {
+                Label("跳过", systemImage: "forward.fill")
+                    .appFont(15, .semibold)
+                    .padding(.vertical, 12)
+                    .padding(.horizontal, 4)
+            }
+            .buttonStyle(.bordered)
+            .disabled(current.finished || current.submitted)
+            .accessibilityIdentifier("quiz.skip")
+
+            Button {
                 move(to: current.index + 1)
             } label: {
                 Label("下一题", systemImage: "chevron.right")
@@ -1158,7 +1477,7 @@ struct QuizSessionView: View {
                     submitExam()
                 }
             } label: {
-                Text(current.submitted ? "已提交" : "提交")
+                Text(current.submitted ? "已提交" : (current.sessionKind == "mock" ? "交卷" : "提交"))
                     .appFont(16, .bold)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
@@ -1174,10 +1493,16 @@ struct QuizSessionView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(spacing: 14) {
-                        legend(color: AppTheme.blue, title: "当前/已答")
+                        legend(color: AppTheme.blue, title: "已答")
                         legend(color: .green, title: "答对")
                         legend(color: .red, title: "答错")
                         legend(color: AppTheme.divider, title: "未答")
+                        Label("标记", systemImage: "flag.fill")
+                            .appFont(13, .medium)
+                            .foregroundColor(.orange)
+                        Label("跳过", systemImage: "forward.fill")
+                            .appFont(13, .medium)
+                            .foregroundColor(AppTheme.deepSecondaryText)
                     }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 52), spacing: 12)], spacing: 12) {
                         ForEach(Array(current.questionIds.enumerated()), id: \.element) { index, questionId in
@@ -1197,9 +1522,27 @@ struct QuizSessionView: View {
                                         )
                                     )
                                     .clipShape(Circle())
+                                    .overlay(alignment: .topTrailing) {
+                                        if (current.markedIds ?? []).contains(questionId) {
+                                            Image(systemName: "flag.fill")
+                                                .font(.system(size: 11, weight: .bold))
+                                                .foregroundColor(.orange)
+                                                .offset(x: 3, y: -3)
+                                        }
+                                    }
+                                    .overlay(alignment: .bottomTrailing) {
+                                        if (current.skippedIds ?? []).contains(questionId),
+                                           (current.selections[questionId] ?? []).isEmpty {
+                                            Image(systemName: "forward.fill")
+                                                .font(.system(size: 10, weight: .bold))
+                                                .foregroundColor(AppTheme.deepSecondaryText)
+                                                .offset(x: 3, y: 3)
+                                        }
+                                    }
                             }
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("quiz.answerCard.\(index + 1)")
+                            .accessibilityLabel(answerCardLabel(current, index: index, questionId: questionId))
                         }
                     }
                 }
@@ -1273,6 +1616,9 @@ struct QuizSessionView: View {
                 selected = [key]
             }
             state.selections[question.id] = selected
+            if !selected.isEmpty {
+                state.skippedIds = (state.skippedIds ?? []).filter { $0 != question.id }
+            }
         }
         // v2.8.5：提交模式（未判分前）单选/判断点选后自动切下一题——
         // 先记答案（上面的 selections 更新）再切题，切题走 move 驱动
@@ -1299,6 +1645,7 @@ struct QuizSessionView: View {
             if !state.revealedIds.contains(question.id) {
                 state.revealedIds.append(question.id)
             }
+            state.skippedIds = (state.skippedIds ?? []).filter { $0 != question.id }
         }
     }
 
@@ -1317,6 +1664,73 @@ struct QuizSessionView: View {
             state.finished = true
             state.revealedIds = state.questionIds
         }
+        if current.sessionKind == "mock", let submittedSession = session {
+            mockReport = store.finalizeMock(
+                session: submittedSession,
+                chapterLabels: custom?.chapterLabels ?? [:])
+        }
+    }
+
+    /// 模考到时自动交卷（倒计时归零或离开后回来已超时都走这里）。
+    private func checkMockDeadline() {
+        guard let current = session,
+              current.sessionKind == "mock",
+              !current.submitted,
+              let deadline = current.deadline,
+              Date() >= deadline else { return }
+        submitExam()
+    }
+
+    private func toggleMark(questionId: String) {
+        mutateSession { state in
+            var marked = state.markedIds ?? []
+            if marked.contains(questionId) {
+                marked.removeAll { $0 == questionId }
+            } else {
+                marked.append(questionId)
+            }
+            state.markedIds = marked
+        }
+    }
+
+    /// 跳过：未作答记为已跳过并去下一题；最后一题跳过打开答题卡。
+    private func skipQuestion(question: QuizQuestion) {
+        guard let current = session, !current.finished, !current.submitted else { return }
+        if (current.selections[question.id] ?? []).isEmpty,
+           !isRevealed(current, question: question) {
+            mutateSession { state in
+                var skipped = state.skippedIds ?? []
+                if !skipped.contains(question.id) {
+                    skipped.append(question.id)
+                }
+                state.skippedIds = skipped
+            }
+        }
+        if current.index < current.questionIds.count - 1 {
+            move(to: current.index + 1)
+        } else {
+            showAnswerCard = true
+        }
+    }
+
+    private func answerCardLabel(_ current: QuizSessionState, index: Int, questionId: String) -> String {
+        var parts = ["第 \(index + 1) 题"]
+        if index == current.index { parts.append("当前") }
+        if let question = store.question(id: questionId),
+           isRevealed(current, question: question) {
+            parts.append(question.isCorrect(selected: current.selections[questionId] ?? [])
+                ? "答对" : "答错")
+        } else if !(current.selections[questionId] ?? []).isEmpty {
+            parts.append("已答")
+        } else if (current.skippedIds ?? []).contains(questionId) {
+            parts.append("已跳过")
+        } else {
+            parts.append("未答")
+        }
+        if (current.markedIds ?? []).contains(questionId) {
+            parts.append("已标记待复查")
+        }
+        return parts.joined(separator: "，")
     }
 
     private func move(to index: Int) {
@@ -1342,8 +1756,11 @@ struct QuizSessionView: View {
                 ? Color.green.opacity(0.18)
                 : Color.red.opacity(0.16)
         }
-        if index == current.index || !selected.isEmpty {
+        if !selected.isEmpty {
             return AppTheme.blue.opacity(0.16)
+        }
+        if (current.skippedIds ?? []).contains(questionId) {
+            return AppTheme.divider.opacity(0.55)
         }
         return AppTheme.cardBackground
     }
@@ -1354,7 +1771,7 @@ struct QuizSessionView: View {
         if isRevealed(current, question: question) {
             return question.isCorrect(selected: selected) ? .green : .red
         }
-        return index == current.index || !selected.isEmpty ? AppTheme.blue : .primary
+        return !selected.isEmpty ? AppTheme.blue : .primary
     }
 
     private func metaText(_ question: QuizQuestion) -> String {
