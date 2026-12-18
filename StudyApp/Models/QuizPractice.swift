@@ -14,7 +14,7 @@ import Foundation
 extension QuizQuestion {
 /// 是否真题（结构化来源键口径，见文件头）。
 var isRealExam: Bool {
-guard let source,!source.isEmpty else { return false}
+guard let source, !source.isEmpty else { return false}
 let parts = source.split(separator: "-", omittingEmptySubsequences: false)
 guard parts.count >= 4 else { return false}
 let yearPart = String(parts[0])
@@ -31,7 +31,7 @@ switch subject {
 case.beisong:
 return "beisong|\(chapterId)"
 case.tiyu:
-return "tiyu|\(chapterId)|\(subchapterId?? "")"
+return "tiyu|\(chapterId)|\(subchapterId ?? "")"
 }
 }
 
@@ -39,12 +39,12 @@ return "tiyu|\(chapterId)|\(subchapterId?? "")"
 var chapterGroupTitle: String {
 switch subject {
 case.beisong:
-return chapterTitle?? chapterId
+return chapterTitle ?? chapterId
 case.tiyu:
-if let sub = subchapterTitle?? subchapterId,!sub.isEmpty {
-return "\(chapterTitle?? chapterId) · \(sub)"
+if let sub = subchapterTitle ?? subchapterId, !sub.isEmpty {
+return "\(chapterTitle ?? chapterId) · \(sub)"
 }
-return chapterTitle?? chapterId
+return chapterTitle ?? chapterId
 }
 }
 }
@@ -69,7 +69,7 @@ return 0
 
 static func primaryKnowledgeByQuestion(mappings: [QuizMapping]) -> [String: String] {
 var result: [String: String] = [:]
-for mapping in mappings where mapping.role == "primary" &&!mapping.uncertain {
+for mapping in mappings where mapping.role == "primary" && !mapping.uncertain {
 if result[mapping.questionId] == nil {
 result[mapping.questionId] = mapping.knowledgeId
 }
@@ -141,7 +141,7 @@ var realOnly: Bool = false
 var attemptState: QuizAttemptStateFilter = .any
 
 var summary: String {
-var parts = [scope.title, type?.title?? "全部题型", star.title]
+var parts = [scope.title, type?.title ?? "全部题型", star.title]
 if realOnly { parts.append("只练真题")}
 if attemptState != .any { parts.append(attemptState.title)}
 return parts.joined(separator: " · ")
@@ -160,12 +160,12 @@ starLevel: (QuizQuestion) -> Int
 var result = questions.filter { q in
 guard filter.scope.contains(q) else { return false}
 if let type = filter.type, q.type != type { return false}
-if filter.realOnly,!q.isRealExam { return false}
+if filter.realOnly, !q.isRealExam { return false}
 switch filter.attemptState {
 case.any:
 break
 case.unanswered:
-if (records[q.id]?.attempts?? 0) > 0 { return false}
+if (records[q.id]?.attempts ?? 0) > 0 { return false}
 case.wrong:
 guard let record = records[q.id], record.wrongCount > 0 else { return false}
 }
@@ -178,14 +178,14 @@ let sa = starLevel(a.element)
 let sb = starLevel(b.element)
 if sa != sb { return sa > sb}
 return a.offset < b.offset
-}.map(\.element)
+}.map { $0.element }
 }
 return result
 }
 
 /// 无放回随机抽题（题量超过池子时取全部）。
 static func randomSample(from pool: [QuizQuestion], count: Int) -> [QuizQuestion] {
-guard count > 0,!pool.isEmpty else { return []}
+guard count > 0, !pool.isEmpty else { return []}
 return Array(pool.shuffled().prefix(min(count, pool.count)))
 }
 
@@ -232,7 +232,7 @@ var total: Int
 var correct: Int
 
 var id: String { key}
-var accuracy: Double? { total > 0 ? Double(correct) / Double(total): nil}
+var accuracy: Double? { total > 0 ? Double(correct) / Double(total) : nil}
 }
 
 struct QuizMockRecord: Codable, Identifiable {
@@ -250,7 +250,7 @@ var correctCount: Int
 var breakdown: [QuizChapterBreakdown]
 
 var total: Int { questionIds.count}
-var accuracy: Double? { total > 0 ? Double(correctCount) / Double(total): nil}
+var accuracy: Double? { total > 0 ? Double(correctCount) / Double(total) : nil}
 /// 百分制得分（答对比例 × 100，四舍五入到整数）。
 var score: Int {
 guard total > 0 else { return 0}
@@ -270,11 +270,11 @@ if byKey[key] == nil {
 order.append(key)
 byKey[key] = QuizChapterBreakdown(
 key: key,
-title: chapterLabels[key]?? q.chapterGroupTitle,
+title: chapterLabels[key] ?? q.chapterGroupTitle,
 total: 0, correct: 0)
 }
 byKey[key]?.total += 1
-if q.isCorrect(selected: selections[q.id]?? []) {
+if q.isCorrect(selected: selections[q.id] ?? []) {
 byKey[key]?.correct += 1
 }
 }
@@ -283,7 +283,7 @@ return order.compactMap { byKey[$0]}
 
 static func correctCount(questions: [QuizQuestion],
 selections: [String: [String]]) -> Int {
-questions.filter { $0.isCorrect(selected: selections[$0.id]?? [])}.count
+questions.filter { $0.isCorrect(selected: selections[$0.id] ?? [])}.count
 }
 }
 
@@ -304,7 +304,7 @@ var answered: Int
 var correct: Int
 
 var id: Date { day}
-var accuracy: Double? { answered > 0 ? Double(correct) / Double(answered): nil}
+var accuracy: Double? { answered > 0 ? Double(correct) / Double(answered) : nil}
 }
 
 struct QuizGroupStat: Identifiable {
@@ -317,7 +317,7 @@ var wrong: Int
 
 var id: String { key}
 /// 当前正确率（最近一次作答口径，与头部「当前正确率」一致）。
-var accuracy: Double? { attempted > 0 ? Double(correct) / Double(attempted): nil}
+var accuracy: Double? { attempted > 0 ? Double(correct) / Double(attempted) : nil}
 }
 
 enum QuizStatisticsEngine {
@@ -330,7 +330,7 @@ let today = calendar.startOfDay(for: now)
 var byDay: [Date: (answered: Int, correct: Int)] = [:]
 for event in events {
 let day = calendar.startOfDay(for: event.answeredAt)
-var entry = byDay[day]?? (0, 0)
+var entry = byDay[day] ?? (0, 0)
 entry.answered += 1
 if event.correct { entry.correct += 1}
 byDay[day] = entry
@@ -339,7 +339,7 @@ return (0..<max(days, 1)).reversed().compactMap { offset in
 guard let day = calendar.date(byAdding:.day, value: -offset, to: today) else {
 return nil
 }
-let entry = byDay[day]?? (0, 0)
+let entry = byDay[day] ?? (0, 0)
 return QuizDailyStat(day: day, answered: entry.answered, correct: entry.correct)
 }
 }
@@ -355,7 +355,7 @@ groupTitle: (String) -> String
 var byKey: [String: QuizGroupStat] = [:]
 for q in questions {
 guard let key = groupKey(q) else { continue}
-var stat = byKey[key]?? QuizGroupStat(
+var stat = byKey[key] ?? QuizGroupStat(
 key: key, title: groupTitle(key), total: 0, attempted: 0, correct: 0, wrong: 0)
 stat.total += 1
 if let record = records[q.id], record.attempts > 0 {
@@ -371,8 +371,8 @@ return Array(byKey.values)
 static func weakestFirst(_ stats: [QuizGroupStat], limit: Int) -> [QuizGroupStat] {
 stats.filter { $0.attempted > 0}
 .sorted { a, b in
-let aa = a.accuracy?? 1
-let ba = b.accuracy?? 1
+let aa = a.accuracy ?? 1
+let ba = b.accuracy ?? 1
 if aa != ba { return aa < ba}
 if a.attempted != b.attempted { return a.attempted > b.attempted}
 return a.title < b.title
@@ -397,7 +397,7 @@ var lines: [String] = [
 ]
 for (index, q) in questions.enumerated() {
 lines.append("\(q.subject.title) · \(q.chapterGroupTitle) · \(q.type.title)")
-if let material = q.material,!material.isEmpty {
+if let material = q.material, !material.isEmpty {
 lines.append(material)
 }
 lines.append(q.stem)
@@ -406,11 +406,11 @@ lines.append("\(option.key). \(option.text)")
 }
 let answerText = q.answer.sorted().joined(separator: "、")
 lines.append("正确答案：\(answerText)")
-if let record = records[q.id],!record.lastSelected.isEmpty {
+if let record = records[q.id], !record.lastSelected.isEmpty {
 lines.append("我的答案：\(record.lastSelected.sorted().joined(separator: "、"))（错了 \(record.wrongCount) 次）")
 }
-lines.append("解析：\(q.explanation.isEmpty? "暂无解析。": q.explanation)")
-if let source = q.source,!source.isEmpty {
+lines.append("解析：\(q.explanation.isEmpty ? "暂无解析。" : q.explanation)")
+if let source = q.source, !source.isEmpty {
 lines.append("来源：\(source)")
 }
 lines.append("")
