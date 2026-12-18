@@ -407,6 +407,10 @@ final class QuizUITests: XCTestCase {
         typePicker.buttons["单选"].firstMatch.tap()
         let matchedButton = app.buttons.matching(
             NSPredicate(format: "label CONTAINS %@", "符合 4 道")).firstMatch
+        for _ in 0..<4 where !matchedButton.exists {
+            app.swipeUp()
+            _ = matchedButton.waitForExistence(timeout: 1)
+        }
         XCTAssertTrue(matchedButton.waitForExistence(timeout: 5),
                       "单选筛选数量不对（样例单选应为 4 道）")
         let start = app.buttons["quiz.special.start"].firstMatch
