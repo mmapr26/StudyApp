@@ -32,6 +32,7 @@ import WebKit
 // - 预热：见 AnatomySession / AnatomyPrewarmHost 的注释。
 
 struct AnatomyWebViewScreen: View {
+    @EnvironmentObject var display: DisplaySettings
     @ObservedObject private var session = AnatomySession.shared
     // 必须直接观察 store：SwiftUI 不传递观察嵌套 ObservableObject——只观察
     // session 时 store.note/fail 改了 @Published 也不会触发本视图重渲染，
@@ -45,26 +46,31 @@ struct AnatomyWebViewScreen: View {
             if case .failed(let message) = store.phase {
                 failureView(message: message)
             } else {
-                AnatomyWebView(session: session)
+                AnatomyWebView(session: session, pageZoom: display.webPageZoom)
                     .id(session.generation)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             // 低调状态条：可见文字只是友好文案，原始状态串放无障碍标签。
             HStack(spacing: 6) {
                 Text(store.statusText)
-                    .font(.system(size: 9))
+                    .appFont(9)
                     .foregroundColor(AppTheme.secondaryText)
                     .lineLimit(1)
                     .accessibilityIdentifier("anatomy.status")
                     .accessibilityLabel(store.status)
                 Spacer()
             }
-            .frame(height: 16)
+            .frame(minHeight: 16)
             .padding(.horizontal, 8)
             .background(AppTheme.pageBackground)
         }
         .navigationTitle("3D 解剖与训练")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                FontSettingsButton()
+            }
+        }
         .background(AppTheme.pageBackground)
         .onAppear { session.beginScreenPresentation() }
         .onDisappear { session.endScreenPresentation() }
@@ -79,7 +85,7 @@ struct AnatomyWebViewScreen: View {
     private func failureView(message: String) -> some View {
         VStack(spacing: 14) {
             Image(systemName: "exclamationmark.triangle")
-                .font(.system(size: 36))
+                .appFont(36)
                 .foregroundColor(AppTheme.secondaryText)
             Text("3D 模型加载失败")
                 .appFont(17, .semibold)
@@ -458,11 +464,16 @@ final class AnatomySession: ObservableObject {
 
 struct AnatomyWebView: UIViewRepresentable {
     @ObservedObject var session: AnatomySession
+    /// 界面字号档位对应的页面缩放（DisplaySettings.webPageZoom，
+    /// 0.92–1.25）；调档后 SwiftUI 重绘经 updateUIView 同步到
+    /// 已打开的页面，即时生效、不重载模型。
+    var pageZoom: CGFloat = 1
 
     func makeUIView(context: Context) -> UIView {
         let container = UIView()
         container.backgroundColor = .clear
         let webView = session.ensureWebView()
+        applyPageZoom(webView)
         session.attach(webView, to: container)
         return container
     }
@@ -471,8 +482,15 @@ struct AnatomyWebView: UIViewRepresentable {
         // SwiftUI 重绘不重载页面（模型 16MB，重载既慢又丢视角）；
         // 只保证共享实例仍挂在本容器里（预热宿主与正式页之间换父视图）。
         let webView = session.ensureWebView()
+        applyPageZoom(webView)
         if webView.superview !== uiView {
             session.attach(webView, to: uiView)
+        }
+    }
+
+    private func applyPageZoom(_ webView: WKWebView) {
+        if abs(webView.pageZoom - pageZoom) > 0.001 {
+            webView.pageZoom = pageZoom
         }
     }
 
