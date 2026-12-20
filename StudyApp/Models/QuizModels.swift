@@ -3,8 +3,10 @@ import Foundation
 // MARK: - 刷题题库 schema（v2.8.0）
 //
 // 商业题库不进公开仓库 / 公开 content.json / 公开网页 / 公开包。
-// App 只带少量自写样例联调；正式题库走登录后的 Firestore 私有集合
-// quizPrivate，或由用户从“文件”导入 JSON。导入与私有同步共用同一校验器。
+// 公开包只带少量自写样例联调；正式题库优先私人包 Bundle 内置
+// quiz-bank.json（装上即离线可刷，见 QuizBankSelection.swift），
+// 登录后的 Firestore 私有集合 quizPrivate 同步降为可选的检查更新，
+// 也可由用户从“文件”导入 JSON。导入与私有同步共用同一校验器。
 //
 // ID 按来源稳定，不编码映射后的章节；章节归属只放在 subject / partId /
 // chapterId / subchapterId 字段里，后续改映射不牵动错题记录。
@@ -612,7 +614,27 @@ static let shared = QuizStore()
 @Published private(set) var isSyncing = false
 /// 跳转按需下载分片中（QuizJumpView 加载态文案用）。
 @Published private(set) var isFetchingChunk = false
+/// 弹窗消息：只留给导入等显式操作；同步（可选更新）改走 syncNotice
+/// inline 通知，不再弹窗打断刷题。
 @Published var message: String?
+/// 当前题库来源（内置 / 本机 / 样例），刷题页头部据此显示口径。
+@Published private(set) var bankOrigin: QuizBankOrigin = .sample
+/// 私人包内置题库元信息；公开包无内置或内置损坏时为 nil。
+@Published private(set) var bundledBankInfo: QuizBundledBankInfo?
+/// 题库加载诊断（内置损坏 / 缓存损坏 / 落盘失败）：刷题页头部
+/// 非阻断提示，不静默回退样例题。
+@Published private(set) var bankDiagnostic: String?
+/// 同步（检查题库更新）的 inline 通知：成功 / 失败 / 未登录都走这里。
+@Published private(set) var syncNotice: QuizSyncNotice?
+
+/// 是否已有完整本地题库（内置或本机同步/导入），可离线刷。
+var hasCompleteBank: Bool { bankOrigin != .sample }
+/// 包内是否有可用的内置题库（私人包）。
+var hasBundledBank: Bool { bundledBankInfo != nil }
+
+func clearSyncNotice() {
+syncNotice = nil
+}
 
 // v2.8.4 性能：派生数据缓存。原先 `questions` 每次访问都对全库（6768 题）
 // 重新排序，列表每行调 questions(in:)/stats 时又整库 filter，滚动时反复
@@ -671,7 +693,9 @@ private var sequenceProgressURL: URL { quizDirectory.appendingPathComponent("seq
 
 private init() {
 bank = QuizSampleBank.envelope
+// 内置种子（UI 测试）优先于 reset：它要验的正是内置选择路径。
 let resetForUITest = ProcessInfo.processInfo.arguments.contains("-uitest-quiz-reset")
+&& !QuizBundledBankSeed.isActive
 if resetForUITest {
 records = [:]
 session = nil
@@ -689,25 +713,61 @@ saveAnswerEvents()
 saveSequenceProgress()
 return
 }
-if let data = try? Data(contentsOf: activeBankURL),
-let loaded = try? decoder.decode(QuizBankEnvelope.self, from: data),
-QuizBankValidator.validate(schemaVersion: loaded.schemaVersion, questions: loaded.questions).isEmpty {
-bank = loaded
+// 题库选择（QuizBankSelector 纯逻辑，单测钉死）：私人包内置
+// quiz-bank.json 存在且校验通过时，优先于样例题 / 旧 revision /
+// 同 revision 更小题量的本机缓存；仅本机同步/导入题库 revision
+// 更高（或同 revision 题量不少于内置）才保留本机。内置损坏产出
+// 诊断文案 + 日志，不静默样例；公开包无内置文件不报诊断。
+let localLoad = loadLocalBank()
+let bundledLoad: (bank: QuizBankEnvelope?, diagnostic: String?,
+infoOverride: QuizBundledBankInfo?)
+let localForSelection: QuizBankEnvelope?
+let localDiagnosticForSelection: String?
+if QuizBundledBankSeed.isActive {
+// UI 测试内置种子：合成全量题库模拟私人包内置，并模拟本机留有
+// 样例 active-bank 的用户场景，走同一条选择路径；不落盘。
+bundledLoad = (QuizBundledBankSeed.envelope(), nil, nil)
+localForSelection = QuizSampleBank.envelope
+localDiagnosticForSelection = nil
+} else {
+bundledLoad = loadBundledBank(local: localLoad.bank)
+localForSelection = localLoad.bank
+localDiagnosticForSelection = localLoad.diagnostic
 }
-// 私人包内置题库：quiz-bank.json 只在给用户本人的包里注入，不进公开仓库；
-// 有它时装上就能离线刷，不依赖账号登录与网络。同步/导入的题库优先于内置。
-if bank.sourceKind == "sample",
-let url = Bundle.main.url(forResource: "quiz-bank", withExtension: "json"),
-let data = try? Data(contentsOf: url),
-let loaded = try? decoder.decode(QuizBankEnvelope.self, from: data),
-QuizBankValidator.validate(schemaVersion: loaded.schemaVersion, questions: loaded.questions).isEmpty {
-bank = loaded
+let selection = QuizBankSelector.select(
+local: localForSelection,
+localDiagnostic: localDiagnosticForSelection,
+bundled: bundledLoad.bank,
+bundledDiagnostic: bundledLoad.diagnostic,
+bundledInfoOverride: bundledLoad.infoOverride,
+sample: QuizSampleBank.envelope)
+bank = selection.bank
+bankOrigin = selection.origin
+bundledBankInfo = selection.bundledInfo
+bankDiagnostic = selection.diagnostic
+AppLog.event(.quiz, "quiz_bank_selected origin=\(selection.origin.rawValue) revision=\(bank.revision) questions=\(bank.questions.count) bundled=\(bundledBankInfo != nil)")
+if selection.shouldPersistBundled, !QuizBundledBankSeed.isActive {
+// 首次采用内置即落盘 active-bank，后续启动零网络直达；
+// 落盘失败不打断本次刷题（内存里已是全量题库），但要明示。
+do {
+try saveActiveBank(bank)
+AppLog.event(.quiz, "quiz_bank_bundled_persisted revision=\(bank.revision) questions=\(bank.questions.count)")
+} catch {
+AppLog.error(.quiz, "quiz_bank_bundled_persist_failed")
+bankDiagnostic = "内置题库已加载，但写入本机缓存失败；本次可离线刷，重启后会重新从包内读取。"
+}
 }
 // UI 测试跳转种子：合成自写题覆盖本机题库，保证结果确定、不落盘。
 if ProcessInfo.processInfo.arguments.contains(QuizJumpSeedArgs.cached) {
 bank = QuizJumpSeed.envelope(questions: QuizJumpSeed.cachedQuestions)
+bankOrigin = .sample
+bundledBankInfo = nil
+bankDiagnostic = nil
 } else if ProcessInfo.processInfo.arguments.contains(QuizJumpSeedArgs.download) {
 bank = QuizJumpSeed.envelope(questions: QuizJumpSeed.downloadQuestions)
+bankOrigin = .sample
+bundledBankInfo = nil
+bankDiagnostic = nil
 }
 if let data = try? Data(contentsOf: recordsURL),
 let loaded = try? decoder.decode([String: QuizAttemptRecord].self, from: data) {
@@ -748,9 +808,9 @@ correct: correct, answeredAt: at)
 }.sorted { $0.answeredAt < $1.answeredAt }
 saveAnswerEvents()
 }
-// 跳转种子模式：会话与记录也清内存，保证刷题页从首题开始、结果确定
-// （只清内存不落盘，种子参数只在 UI 测试出现）。
-if QuizJumpSeedArgs.isActive {
+// 跳转 / 内置种子模式：会话与记录也清内存，保证刷题页从首题开始、
+// 结果确定（只清内存不落盘，种子参数只在 UI 测试出现）。
+if QuizJumpSeedArgs.isActive || QuizBundledBankSeed.isActive {
 records = [:]
 session = nil
 mockRecords = []
@@ -1245,18 +1305,133 @@ mappings: mappings
 )
 try saveActiveBank(imported)
 bank = imported
+bankOrigin = .local
+bankDiagnostic = nil
+syncNotice = nil
 invalidateBankCaches()
 session = nil
 saveSession()
-message = "导入成功：共 \(questions.count) 题。"
+message = "导入成功：共 \(QuizCountFormatter.string(questions.count)) 题。"
+if let info = bundledBankInfo,
+!QuizBankSelector.localShouldWin(
+localRevision: revision, localQuestionCount: questions.count,
+localSourceKind: imported.sourceKind,
+bundledRevision: info.revision, bundledQuestionCount: info.questionCount) {
+// 导入是显式操作，本次照用；但它压不过内置，重启会恢复内置，
+// 先说清，免得下次打开题量变回去以为丢了数据。
+message = (message ?? "") + "\n注意：该题库版本 / 题量低于包内内置题库，重启 App 后将恢复内置题库。"
+}
 } catch {
 message = "导入失败：文件不是有效的题库 JSON，或字段不符合刷题 schema。"
 }
 }
 
+/// 读本机缓存题库：文件不存在返回 (nil, nil)；存在但读取 / 解码 /
+/// 校验失败返回诊断文案并记日志，不静默当作没有缓存。
+private func loadLocalBank() -> (bank: QuizBankEnvelope?, diagnostic: String?) {
+guard fileManager.fileExists(atPath: activeBankURL.path) else {
+return (nil, nil)
+}
+do {
+let data = try Data(contentsOf: activeBankURL)
+switch QuizBankLoader.decode(
+data: data, sourceName: "本机题库缓存",
+fallbackSourceKind: "private", fallbackSourceLabel: "本机题库") {
+case .success(let loaded):
+return (loaded, nil)
+case .failure(let failure):
+AppLog.error(.quiz, "quiz_bank_local_load_failed \(failure.logDetail)")
+return (nil, failure.diagnostic)
+}
+} catch {
+AppLog.error(.quiz, "quiz_bank_local_read_failed")
+return (nil, "本机题库缓存读取失败，未使用缓存题库。")
+}
+}
+
+/// 读私人包内置题库：包内无 quiz-bank.json（公开包）返回全 nil
+/// 不报诊断；文件在但读取 / 解码 / 校验失败返回诊断文案并记日志，
+/// 刷题页头部非阻断提示，绝不静默回退样例题。
+/// 本机题库已确认压过内置（revision 更高，或同 revision 题量不少于
+/// 内置）时只 peek 内置元信息、不整库解码，稳态启动不解码第二遍
+/// 全量题库；peek 不出元信息时走完整解码产出诊断。
+private func loadBundledBank(local: QuizBankEnvelope?)
+-> (bank: QuizBankEnvelope?, diagnostic: String?,
+infoOverride: QuizBundledBankInfo?) {
+guard let url = QuizBankLoader.bundledBankURL() else {
+return (nil, nil, nil)
+}
+do {
+let data = try Data(contentsOf: url)
+if let local, let info = QuizBankLoader.peekMetadata(data: data),
+QuizBankSelector.localShouldWin(
+localRevision: local.revision,
+localQuestionCount: local.questions.count,
+localSourceKind: local.sourceKind,
+bundledRevision: info.revision,
+bundledQuestionCount: info.questionCount) {
+return (nil, nil, info)
+}
+switch QuizBankLoader.decode(
+data: data, sourceName: "内置题库",
+fallbackSourceKind: "bundled", fallbackSourceLabel: "正式题库") {
+case .success(let loaded):
+return (loaded, nil, nil)
+case .failure(let failure):
+AppLog.error(.quiz, "quiz_bank_bundled_load_failed \(failure.logDetail)")
+return (nil, failure.diagnostic, nil)
+}
+} catch {
+AppLog.error(.quiz, "quiz_bank_bundled_read_failed")
+return (nil, "内置题库文件读取失败，未使用包内题库。", nil)
+}
+}
+
+/// 回到默认题库：有内置题库时恢复内置（绝不把用户带回 8 道样例题），
+/// 无内置（公开包）时才切回自写样例题。
 func clearCustomBank() {
+if hasBundledBank {
+let bundledLoad: (bank: QuizBankEnvelope?, diagnostic: String?,
+infoOverride: QuizBundledBankInfo?) =
+QuizBundledBankSeed.isActive
+? (QuizBundledBankSeed.envelope(), nil, nil)
+: loadBundledBank(local: nil)
+guard let bundled = bundledLoad.bank else {
+// 内置此刻读不到：保留当前题库并明示，不静默切样例。
+bankDiagnostic = bundledLoad.diagnostic
+syncNotice = QuizSyncNotice(
+text: QuizSyncNoticeText.failure(
+"恢复内置题库失败。", hasCompleteBank: hasCompleteBank),
+isError: true)
+return
+}
+let selection = QuizBankSelector.select(
+local: nil, bundled: bundled, sample: QuizSampleBank.envelope)
+bank = selection.bank
+bankOrigin = .bundled
+bundledBankInfo = selection.bundledInfo
+bankDiagnostic = nil
+invalidateBankCaches()
+session = nil
+saveSession()
+if !QuizBundledBankSeed.isActive {
+do {
+try saveActiveBank(bank)
+} catch {
+AppLog.error(.quiz, "quiz_bank_bundled_persist_failed")
+bankDiagnostic = "内置题库已加载，但写入本机缓存失败；本次可离线刷，重启后会重新从包内读取。"
+}
+}
+syncNotice = QuizSyncNotice(
+text: "已恢复内置题库：共 \(QuizCountFormatter.string(bank.questions.count)) 题（revision \(bank.revision)），可离线刷。",
+isError: false)
+return
+}
 try? fileManager.removeItem(at: activeBankURL)
 bank = QuizSampleBank.envelope
+bankOrigin = .sample
+bankDiagnostic = nil
+syncNotice = nil
 invalidateBankCaches()
 session = nil
 saveSession()
@@ -1264,6 +1439,16 @@ message = "已切回自写样例题。"
 }
 
 // MARK: Firestore 私有同步
+
+/// 同步失败 / 格式问题的统一出口：inline 通知（刷题页头部可见），
+/// 不走 message 弹窗；已有完整题库时文案明确可继续离线刷。
+private func setSyncFailure(_ detail: String) {
+syncNotice = QuizSyncNotice(
+text: QuizSyncNoticeText.failure(detail, hasCompleteBank: hasCompleteBank),
+isError: true)
+AppLog.error(.quiz, "quiz_sync_failed hasCompleteBank=\(hasCompleteBank)")
+}
+
 
 /// 私有集合结构：
 /// - quizPrivate/meta：{schemaVersion, revision, totalQuestions, chunkIds[],
@@ -1273,10 +1458,20 @@ message = "已切回自写样例题。"
 /// payloadJson 是 QuizQuestion 数组的 JSON 字符串，按序列化字节拆片（≤700KB）。
 /// 图片不进 Firestore，只存 URL。规则必须只允许本人账号读取，并与现有
 /// beisong/tiyu 规则合并测试，不能覆盖现有规则。
+/// 检查题库更新（可选操作）：本地已有完整题库时，失败 / 未登录 /
+/// 云端无更新都不影响离线刷，结果只在刷题页头部 inline 提示。
 func syncPrivateBank() async {
 guard !isSyncing else { return}
+if QuizBundledBankSeed.isActive {
+// UI 测试种子：模拟一次检查更新失败，验 inline 通知且无弹窗
+// （合成场景，不联网、不依赖登录态）。
+setSyncFailure("检查题库更新失败，请检查网络后重试。")
+return
+}
 guard auth.isSignedIn else {
-message = "请先登录，再同步私有题库。"
+syncNotice = QuizSyncNotice(
+text: QuizSyncNoticeText.notSignedIn(hasCompleteBank: hasCompleteBank),
+isError: true)
 return
 }
 isSyncing = true
@@ -1289,12 +1484,12 @@ guard let schemaVersion = meta.fields["schemaVersion"]?.intValue,
 let revision = meta.fields["revision"]?.intValue,
 let totalQuestions = meta.fields["totalQuestions"]?.intValue,
 let chunkValues = meta.fields["chunkIds"]?.arrayValue else {
-message = "私有题库清单格式不对，暂未同步。"
+setSyncFailure("云端题库清单格式不对，未替换当前题库。")
 return
 }
 let chunkIds = chunkValues.compactMap(\.stringValue)
 guard !chunkIds.isEmpty, chunkIds.count == chunkValues.count else {
-message = "私有题库清单里没有有效分片。"
+setSyncFailure("云端题库清单里没有有效分片，未替换当前题库。")
 return
 }
 // 可选：题目→分片索引（跳转按需下载用）与映射分片清单（autoFreq/跳转用）。
@@ -1310,29 +1505,29 @@ collection: "quizPrivate", docId: chunkId, idToken: token)
 guard chunk.fields["schemaVersion"]?.intValue == schemaVersion,
 chunk.fields["revision"]?.intValue == revision,
 let payload = chunk.fields["payloadJson"]?.stringValue else {
-message = "私有题库分片 \(chunkId) 格式不对，暂未同步。"
+setSyncFailure("云端题库分片 \(chunkId) 格式不对，未替换当前题库。")
 return
 }
 let chunkErrors = QuizBankValidator.validateChunkPayload(payload)
 guard chunkErrors.isEmpty else {
-message = chunkErrors.joined(separator: "\n")
+setSyncFailure(chunkErrors.joined(separator: "\n"))
 return
 }
 let decoded = try decoder.decode([QuizQuestion].self, from: Data(payload.utf8))
 if let expected = chunk.fields["questionCount"]?.intValue,
 expected != decoded.count {
-message = "私有题库分片 \(chunkId) 题量对不上，暂未同步。"
+setSyncFailure("云端题库分片 \(chunkId) 题量对不上，未替换当前题库。")
 return
 }
 allQuestions += decoded
 }
 guard allQuestions.count == totalQuestions else {
-message = "私有题库总题量对不上（清单 \(totalQuestions)，实际 \(allQuestions.count)），暂未同步。"
+setSyncFailure("云端题库总题量对不上（清单 \(totalQuestions)，实际 \(allQuestions.count)），未替换当前题库。")
 return
 }
 let errors = QuizBankValidator.validate(schemaVersion: schemaVersion, questions: allQuestions)
 guard errors.isEmpty else {
-message = "私有题库校验未通过：\n" + errors.prefix(8).joined(separator: "\n")
+setSyncFailure("云端题库校验未通过（\(errors.count) 处问题），未替换当前题库。")
 return
 }
 var allMappings: [QuizMapping] = []
@@ -1342,12 +1537,12 @@ collection: "quizPrivate", docId: mappingChunkId, idToken: token)
 guard chunk.fields["schemaVersion"]?.intValue == schemaVersion,
 chunk.fields["revision"]?.intValue == revision,
 let payload = chunk.fields["payloadJson"]?.stringValue else {
-message = "私有题库映射分片 \(mappingChunkId) 格式不对，暂未同步。"
+setSyncFailure("云端题库映射分片 \(mappingChunkId) 格式不对，未替换当前题库。")
 return
 }
 let chunkErrors = QuizBankValidator.validateChunkPayload(payload)
 guard chunkErrors.isEmpty else {
-message = chunkErrors.joined(separator: "\n")
+setSyncFailure(chunkErrors.joined(separator: "\n"))
 return
 }
 allMappings += try decoder.decode([QuizMapping].self, from: Data(payload.utf8))
@@ -1362,25 +1557,48 @@ questions: allQuestions,
 mappings: allMappings,
 chunkIndex: chunkIndex
 )
+if hasCompleteBank, revision == bank.revision,
+allQuestions.count == bank.questions.count, bankOrigin == .bundled {
+// 云端与内置同版同量：已是最新，不替换、不丢「已内置」口径。
+syncNotice = QuizSyncNotice(
+text: "已是最新：当前内置题库 revision \(bank.revision)，共 \(QuizCountFormatter.string(bank.questions.count)) 题，可继续离线刷。",
+isError: false)
+return
+}
+if hasCompleteBank,
+!(revision > bank.revision
+|| (revision == bank.revision && allQuestions.count >= bank.questions.count)) {
+// 云端不比本机新：检查更新不做降级替换。
+syncNotice = QuizSyncNotice(
+text: "云端题库 revision \(revision) 未高于当前本地 revision \(bank.revision)，未替换。\(QuizSyncNoticeText.offlineHint)",
+isError: false)
+return
+}
 try saveActiveBank(synced)
 bank = synced
+bankOrigin = .local
+bankDiagnostic = nil
 invalidateBankCaches()
 session = nil
 saveSession()
-message = "私有题库同步成功：共 \(allQuestions.count) 题（revision \(revision)）。"
+syncNotice = QuizSyncNotice(
+text: QuizSyncNoticeText.success(
+questionCount: allQuestions.count, revision: revision),
+isError: false)
+AppLog.event(.quiz, "quiz_sync_succeeded revision=\(revision) questions=\(allQuestions.count)")
 } catch let error as FirestoreError {
 switch error {
 case .notFound:
-message = "私有题库还没有灌入，当前继续使用本机题库。"
+setSyncFailure("云端还没有可更新的题库。")
 case .permissionDenied:
-message = "私有题库暂时读不到：请确认 quizPrivate 规则已合并为仅本人账号可读。"
+setSyncFailure("云端题库暂时读不到：请确认已用本人账号登录。")
 default:
-message = error.userMessage
+setSyncFailure(error.userMessage)
 }
 } catch let error as AuthError {
-message = error.userMessage
+setSyncFailure(error.userMessage)
 } catch {
-message = "私有题库同步失败，请检查网络后重试。"
+setSyncFailure("检查题库更新失败，请检查网络后重试。")
 }
 }
 
@@ -1470,7 +1688,7 @@ throw error
 } catch let error as FirestoreError {
 switch error {
 case .notFound:
-throw QuizJumpFetchError.message("私有题库还没有灌入，未缓存的题目下不了；请先同步私有题库或导入题库后重试。")
+throw QuizJumpFetchError.message("私有题库还没有灌入，未缓存的题目下不了；请先检查题库更新或导入题库后重试。")
 case .permissionDenied:
 throw QuizJumpFetchError.message("私有题库暂时读不到：请确认已用本人账号登录、quizPrivate 规则已合并为仅本人可读。")
 default:
@@ -1503,6 +1721,9 @@ merged.chunkIndex = chunkIndex
 }
 merged.savedAt = Date()
 bank = merged
+if bankOrigin == .sample {
+bankOrigin = .local
+}
 invalidateBankCaches()
 if !QuizJumpSeedArgs.isActive {
 try? saveActiveBank(merged)
@@ -1800,7 +2021,7 @@ switch self {
 case .needsLogin:
 return "这道题不在本机缓存里，需要登录后下载所在分片。登录后点重试。"
 case .notFound:
-return "私有题库分片里没有这道题，题库可能已更新；请先同步私有题库或重新导入带 mappings 的题库后重试。"
+return "私有题库分片里没有这道题，题库可能已更新；请先检查题库更新或重新导入带 mappings 的题库后重试。"
 case .message(let text):
 return text
 }

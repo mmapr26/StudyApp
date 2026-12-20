@@ -43,13 +43,22 @@ final class FontSettingsUITests: XCTestCase {
         _ = exp
     }
 
+    /// 当前屏上可点的 Aa（TabView 里其他 Tab 的 Aa 也可能留在层级里，
+    /// firstMatch 会点到隐藏的那个；按 isHittable 挑当前页的）。
     private func fontButton() -> XCUIElement {
-        app.buttons["fontSettings.button"].firstMatch
+        let all = app.buttons.matching(identifier: "fontSettings.button")
+            .allElementsBoundByIndex
+        return all.first(where: { $0.isHittable }) ?? app.buttons["fontSettings.button"].firstMatch
     }
 
     private func openPanel() {
-        let btn = fontButton()
-        XCTAssertTrue(btn.waitForExistence(timeout: 10), "没有「Aa」字体按钮")
+        var btn = fontButton()
+        let deadline = Date().addingTimeInterval(10)
+        while Date() < deadline, !btn.isHittable {
+            Thread.sleep(forTimeInterval: 0.3)
+            btn = fontButton()
+        }
+        XCTAssertTrue(btn.exists && btn.isHittable, "没有可点的「Aa」字体按钮")
         btn.tap()
         let preview = app.descendants(matching: .any)["fontSettings.preview"].firstMatch
         XCTAssertTrue(preview.waitForExistence(timeout: 5), "字体面板没打开")
@@ -128,6 +137,72 @@ final class FontSettingsUITests: XCTestCase {
         XCTAssertTrue(chapter.waitForExistence(timeout: 10), "切回教基目录失败")
         openPanel()
         pickInPanel("fontSettings.color.default", label: "默认黑圆点")
+        openPanel()
+        pickInPanel("fontSettings.size.system", label: "跟随系统档")
+    }
+
+    // MARK: - 全局界面字号：刷题页 Aa 调大一档，刷题/目录/卡片同步变大
+
+    /// 轮询元素 frame 高度满足条件（调档后布局动画需要一两帧才落定）。
+    private func waitHeight(_ element: XCUIElement,
+                            _ predicate: (CGFloat) -> Bool,
+                            timeout: TimeInterval = 6) -> CGFloat {
+        let deadline = Date().addingTimeInterval(timeout)
+        var height = element.frame.height
+        while Date() < deadline, !predicate(height) {
+            Thread.sleep(forTimeInterval: 0.3)
+            height = element.frame.height
+        }
+        return height
+    }
+
+    func testQuizFontButtonScalesQuizDirectoryAndCards() {
+        // 标准档起步（参数域喂设置，起点确定）；调大一档到「大」。
+        launch(arguments: ["-display.fontSize", "standard"])
+        let chapter = app.descendants(matching: .any)["beisong.chapter.ch-edu-1"].firstMatch
+        XCTAssertTrue(chapter.waitForExistence(timeout: 15), "教基目录没加载出来")
+        let chapterHeightStandard = chapter.frame.height
+
+        // 刷题首页：工具栏 Aa 入口 + 「错题本」行文字高度作基线
+        let quizTab = app.buttons["刷题"].firstMatch
+        XCTAssertTrue(quizTab.waitForExistence(timeout: 10), "没有刷题 tab")
+        quizTab.tap()
+        let wrongBookEntry = app.descendants(matching: .any)["quiz.wrongBookEntry"].firstMatch
+        XCTAssertTrue(wrongBookEntry.waitForExistence(timeout: 10), "刷题首页没加载出来")
+        let wrongBookText = app.staticTexts["错题本"].firstMatch
+        XCTAssertTrue(wrongBookText.waitForExistence(timeout: 5), "刷题首页没有错题本行")
+        let quizTextHeightStandard = wrongBookText.frame.height
+        shot("11-刷题页-标准档")
+
+        openPanel()
+        pickInPanel("fontSettings.size.large", label: "大档")
+        let quizTextHeightLarge = waitHeight(wrongBookText) { $0 > quizTextHeightStandard + 1 }
+        XCTAssertGreaterThan(quizTextHeightLarge, quizTextHeightStandard + 1,
+                             "刷题页调大一档后行文字高度没变大（\(quizTextHeightStandard) → \(quizTextHeightLarge)）")
+        shot("12-刷题页-大档")
+
+        // 目录：同一份设置，切回教基目录行应同步变高
+        app.buttons["教基"].firstMatch.tap()
+        XCTAssertTrue(chapter.waitForExistence(timeout: 10), "切回教基目录失败")
+        let chapterHeightLarge = waitHeight(chapter) { $0 > chapterHeightStandard + 1 }
+        XCTAssertGreaterThan(chapterHeightLarge, chapterHeightStandard + 1,
+                             "目录调大一档后章节行高度没变大（\(chapterHeightStandard) → \(chapterHeightLarge)）")
+        shot("13-教基目录-大档")
+
+        // 卡片：大档下记录第一张卡高度，再在卡片页调回标准档对比变矮
+        chapter.tap()
+        let firstCard = app.descendants(matching: .any)["beisong.card.bs-ch-edu-1-001"].firstMatch
+        XCTAssertTrue(firstCard.waitForExistence(timeout: 10), "教基第一章卡片没出现")
+        let cardHeightLarge = firstCard.frame.height
+        shot("14-教基卡片-大档")
+        openPanel()
+        pickInPanel("fontSettings.size.standard", label: "标准档")
+        let cardHeightStandard = waitHeight(firstCard) { $0 < cardHeightLarge - 1 }
+        XCTAssertLessThan(cardHeightStandard, cardHeightLarge - 1,
+                          "卡片调回标准档后高度没变小（大档 \(cardHeightLarge) → 标准 \(cardHeightStandard)）")
+        shot("15-教基卡片-标准档")
+
+        // 收尾恢复默认（跟随系统），不给后续用例留状态
         openPanel()
         pickInPanel("fontSettings.size.system", label: "跟随系统档")
     }

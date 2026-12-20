@@ -167,6 +167,10 @@ enum DirectoryLayout {
     static let sectionHeaderTop: CGFloat = 6
     /// 分组标题下方间距（标题与本组第一行之间）
     static let sectionHeaderBottom: CGFloat = 0
+    /// 筛选 chips 横向间距（紧贴排布，不按列撑开；见 DirectoryChipFlowLayout）
+    static let chipHorizontalSpacing: CGFloat = 8
+    /// 筛选 chips 行距（换行时上下两行之间）
+    static let chipRowSpacing: CGFloat = 6
     /// 目录行内容高下限（入口行单行文字约 20，补到 32 保点按区；
     /// 加上下内边距整行 36；章节行内容约 40，不受影响）
     static let minRowContentHeight: CGFloat = 28
@@ -199,5 +203,63 @@ struct DirectorySectionHeader: View {
             .padding(.top, DirectoryLayout.sectionHeaderTop)
             .padding(.bottom, DirectoryLayout.sectionHeaderBottom)
             .background(AppTheme.cardBackground)
+    }
+}
+
+/// 目录筛选 chips 的左对齐紧凑流式排布（2026-12-20 用户第三次报目录
+/// 空格，iPad 截图圈出教基顶部 chips 横向大空档）。
+/// 根因：原先 LazyVGrid 三列 flexible——列宽按容器均分，短 chip 靠列
+/// 左侧、列内剩余宽全是空白，相邻 chip 视觉间隙达几十 pt，行/列
+/// 间距参数再小也收不掉。这里按每个 chip 的固有宽从左往右紧贴排，
+/// 横向只留 chipHorizontalSpacing，放不下才换行、下一行仍左对齐；
+/// 窄侧栏（300）与 iPhone 兼容宽（320）自动换行，chip 不压缩、
+/// 不截断、全部可见。sizeThatFits 返回提案全宽，容器在 VStack 里
+/// 不会被居中，首行/次行左缘都与目录左右边距对齐。
+struct DirectoryChipFlowLayout: Layout {
+    var horizontalSpacing: CGFloat = DirectoryLayout.chipHorizontalSpacing
+    var rowSpacing: CGFloat = DirectoryLayout.chipRowSpacing
+
+    /// 按固有尺寸逐个排位：返回每个子视图的左上角（相对容器原点）
+    /// 与容器尺寸。maxWidth 为无穷（无宽度提案）时单行排完。
+    private func arrange(subviews: Subviews, maxWidth: CGFloat) -> (positions: [CGPoint], size: CGSize) {
+        var positions: [CGPoint] = []
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        var contentWidth: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > maxWidth {
+                contentWidth = max(contentWidth, x - horizontalSpacing)
+                x = 0
+                y += rowHeight + rowSpacing
+                rowHeight = 0
+            }
+            positions.append(CGPoint(x: x, y: y))
+            x += size.width + horizontalSpacing
+            rowHeight = max(rowHeight, size.height)
+        }
+        if !subviews.isEmpty {
+            contentWidth = max(contentWidth, x - horizontalSpacing)
+            y += rowHeight
+        }
+        // 有宽度提案时占满提案宽（左对齐靠 placeSubviews 从 minX 排），
+        // 免得 VStack 把窄于容器的 chips 块居中、左缘又飘出空档。
+        let width = maxWidth.isFinite ? maxWidth : contentWidth
+        return (positions, CGSize(width: width, height: y))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(subviews: subviews, maxWidth: proposal.width ?? .infinity).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let result = arrange(subviews: subviews, maxWidth: bounds.width)
+        for (subview, position) in zip(subviews, result.positions) {
+            // 按固有尺寸放置：chip 永不被压窄截断，放不下靠换行解决。
+            subview.place(at: CGPoint(x: bounds.minX + position.x,
+                                      y: bounds.minY + position.y),
+                          proposal: ProposedViewSize(subview.sizeThatFits(.unspecified)))
+        }
     }
 }

@@ -130,7 +130,7 @@ struct QuizWrongBookView: View {
     private var emptyState: some View {
         VStack(spacing: 12) {
             Image(systemName: "checkmark.seal.fill")
-                .font(.system(size: 42, weight: .medium))
+                .appFont(42, .medium)
                 .foregroundColor(AppTheme.blue)
             Text("暂无错题")
                 .appFont(18, .bold)
@@ -226,7 +226,7 @@ struct QuizFavoritesView: View {
     private var emptyState: some View {
         VStack(spacing: 12) {
             Image(systemName: "star")
-                .font(.system(size: 42, weight: .medium))
+                .appFont(42, .medium)
                 .foregroundColor(AppTheme.blue)
             Text("暂无收藏题目")
                 .appFont(18, .bold)

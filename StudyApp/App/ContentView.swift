@@ -64,6 +64,11 @@ struct ContentView: View {
         .background(AppTheme.pageBackground.ignoresSafeArea())
         // 外观按「显示与布局」里的设置来（跟随系统 / 浅色 / 深色）
         .preferredColorScheme(display.colorScheme)
+        // 界面字号全 App 统一：根部按档位设 dynamicTypeSize，让没走
+        // appFont 的系统文字（导航/Tab/Picker/分节头/系统控件）同档跟随。
+        // appFont 是固定磅值、不响应 dynamicTypeSize，不会双重放大
+        // （映射与理由见 DisplaySettings.dynamicTypeSize）。
+        .dynamicTypeSize(display.dynamicTypeSize)
         // 启动自动检查弹的轻提示：点「下载」拿安装包，点「稍后」这次就不再弹
         .alert(item: $updateChecker.launchPrompt) { prompt in
             Alert(

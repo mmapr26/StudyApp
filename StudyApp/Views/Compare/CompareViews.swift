@@ -224,6 +224,7 @@ struct CompareView: View {
                         .accessibilityIdentifier("compare.syncToggle")
                 }
             }
+            FontSettingsButton()
             Button("保存") {
                 saveName = SavedCompareStore.autoName(for: basket.refs)
                 showSaveSheet = true

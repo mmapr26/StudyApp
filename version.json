@@ -1,5 +1,5 @@
 {
-  "version": "2.13.6",
-  "notes": "刷题补齐顺序/随机/专项/计时模考/统计/错题导出；目录空格收掉、分栏防遮挡",
-  "ipa_url": "https://github.com/mmapr26/StudyApp/releases/download/v2.13.6/StudyApp-v2.13.6.ipa"
+  "version": "2.13.7",
+  "notes": "目录 chips 紧凑流式排布；界面字号全App动态调整；私人包内置题库全量优先、同步改为可选更新",
+  "ipa_url": "https://github.com/mmapr26/StudyApp/releases/download/v2.13.7/StudyApp-v2.13.7.ipa"
 }

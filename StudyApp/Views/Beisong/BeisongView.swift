@@ -370,19 +370,20 @@ struct BeisongView: View {
     }
 
     /// 顶部筛选 chips（普通按钮，不放在 List 行里，点按不再被 List 吃掉）。
+    /// 教基 iPad 侧栏与 iPhone 列表共用这一份，改一处两边都生效。
     private var partChips: some View {
-        // 侧栏只有 340pt，横滑会把最后一个 chip 切一半；改换行排布，全部露全。
-        // v2.8.4：固定 3 列（adaptive 在 VStack+List 组合里实测会量成单列、
-        // 把目录又顶下去几行），行数确定：全部+4 部分 = 3+2 两行。
-        // 列最小宽 82：「教育心理学」五字 chip（约 65 字宽 + 16 内边距）
-        // 在窄列里不折行；82*3+间距8=254，窄侧栏 300 与 iPhone 兼容
-        // 模式 320 宽都放得下。
-        LazyVGrid(columns: [GridItem(.flexible(minimum: 82), spacing: 4), GridItem(.flexible(minimum: 82), spacing: 4), GridItem(.flexible(minimum: 82), spacing: 4)], alignment: .leading, spacing: 4) {
+        // 左对齐紧凑流式排布（2026-12-20 用户截图圈出横向大空档）：
+        // 原 LazyVGrid 三列 flexible 把列宽均分给短 chip，列内空白
+        // 就是截图里的大空档。改 DirectoryChipFlowLayout 按固有宽
+        // 紧贴排（横向间距 8、行距 6），侧栏 340 / 窄侧栏 300 /
+        // iPhone 兼容宽 320 都自动换行，全部露全、不截断。
+        DirectoryChipFlowLayout {
             partChip(label: "全部", id: "全部")
             ForEach(parts) { part in
                 partChip(label: part.name, id: part.id)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, DirectoryLayout.horizontal)
         .padding(.top, DirectoryLayout.segmentSpacing)
         .padding(.bottom, DirectoryLayout.segmentSpacing)
@@ -391,6 +392,9 @@ struct BeisongView: View {
         .overlay(alignment: .bottom) {
             Divider().padding(.leading, DirectoryLayout.horizontal)
         }
+        // 容器标识供 UI 测试截 chips 区特写；contain 不合并子按钮
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("beisong.partChips")
     }
 
     private func partChip(label: String, id: String) -> some View {
@@ -399,6 +403,7 @@ struct BeisongView: View {
             Text(label)
                 .appFont(13, .semibold)
                 .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
                 .foregroundColor(selected ? .white : AppTheme.blue)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
@@ -406,6 +411,7 @@ struct BeisongView: View {
                 .cornerRadius(14)
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("beisong.partChip.\(id)")
     }
 
     /// 大类标题：点一下展开/收起该部分。

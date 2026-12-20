@@ -1,6 +1,6 @@
 # StudyApp 刷题私有题库通道（v2.8.0）
 
-商业题库不进公开仓库、公开 `content.json`、公开网页或公开安装包。App 只带自写样例题；正式题库走登录后的 Firestore 私有集合 `quizPrivate`，或用户本机导入 JSON。
+商业题库不进公开仓库、公开 `content.json`、公开网页或公开安装包。公开包只带自写样例题；正式题库优先私人包 Bundle 内置 `quiz-bank.json`（离线可刷），登录后的 Firestore 私有集合 `quizPrivate` 同步为可选更新，也可用户本机导入 JSON。
 
 ## Schema
 
@@ -158,12 +158,43 @@ match /quizPrivate/{docId} {
   部署前提：`quizPrivate` 规则合并 + 规则测试完成且题库已灌入，
   否则页面只能走本地导入。
 
-App 侧离线口径：私人包内置 `StudyApp/Resources/quiz-bank.json`
-（`.gitignore` 拦截、只注入本人包，公开 CI 打包后有防泄漏断言）；
-导入/私有同步后写入 `Documents/quiz/active-bank.json`（原子写），
-启动优先读本机缓存、校验通过才用，缓存损坏回退内置题库/样例题；
-按需下载的分片题目合并后同样落盘。Swift 编译与模拟器 UI 测试走 CI，
-本地（Linux）只能做校验器/分片/缓存逻辑模拟验证。
+App 侧离线口径（v2.13.6 实锤后修订）：私人包内置题库是正式题库的
+首选来源，装上即离线可刷，不依赖登录与网络；Firestore 私有同步降为
+可选的「检查题库更新」，失败 / 未登录只在刷题页头部 inline 提示，
+不弹窗、不影响本地题库继续刷。
+
+- 注入位置（规范）：IPA 内 `Payload/Study.app/quiz-bank.json`
+  （App Bundle 根目录）。把文件放进 `StudyApp/Resources/quiz-bank.json`
+  再构建时可能落到包内 `Resources/` 子目录，App 兼容读取该位置并
+  枚举包内兜底，但注入与交付断言一律以根目录为准。
+  `.gitignore` 拦截该文件、只注入本人包，公开 CI 打包后有防泄漏断言，
+  绝不把 `quiz-bank.json` 提交进仓库。
+- 注入后回读断言（交付前必跑，任一不符禁止交付）：
+
+  ```bash
+  python3 tools/quiz/check_private_pack.py /private/path/StudyApp-private.ipa \
+      --expect-revision 6 --expect-questions 11104
+  python3 tools/quiz/check_private_pack.py --self-test
+  ```
+
+  断言包内恰有一份 `quiz-bank.json` 且在规范位置、JSON 可解析、
+  schemaVersion 受支持、revision 与题量符合预期、题目 id 唯一。
+  只输出聚合计数，不打印题目内容。
+- 启动选择（`StudyApp/Models/QuizBankSelection.swift` 纯逻辑，单测钉死）：
+  内置存在且校验通过时，优先于样例题、旧 revision 本机缓存、
+  同 revision 但题量更少的本机缓存；仅本机同步/导入题库 revision
+  更高（或同 revision 题量不少于内置）才保留本机。首次采用内置即
+  落盘 `Documents/quiz/active-bank.json`（原子写），后续零网络。
+  内置文件存在但读取/解码/校验失败时记日志并在刷题页头部非阻断
+  提示，不静默回退样例题；公开包无内置文件不报诊断、保留样例口径。
+  内置文件接受完整 envelope、导入格式（缺 sourceKind/sourceLabel/
+  savedAt）与裸题目数组三种写法。
+- 检查更新不做降级替换：云端 revision 未高于当前本地题库时保留
+  本地并 inline 说明；成功更新后落盘 active-bank 并 inline 提示。
+  导入错误仍弹窗（显式操作）；有内置时刷题页只提供「恢复内置题库」，
+  不提供切回样例题。按需下载的分片题目合并后同样落盘。
+  Swift 编译与模拟器 UI 测试走 CI，本地（Linux）只能做校验器/分片/
+  缓存逻辑模拟验证。
 
 ## 规则现状核对（2026-12-05，只读）
 

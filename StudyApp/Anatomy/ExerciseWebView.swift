@@ -19,6 +19,7 @@ import WebKit
 // 内容进程二次终止 → 失败态（中文说明 + 重试 = 整只 WebView 重建）。
 
 struct ExerciseWebViewScreen: View {
+    @EnvironmentObject var display: DisplaySettings
     @ObservedObject private var session = ExerciseSession.shared
     // 必须直接观察 store（同 AnatomyWebViewScreen 的观察链教训）。
     @ObservedObject private var store = ExerciseSession.shared.store
@@ -28,25 +29,30 @@ struct ExerciseWebViewScreen: View {
             if case .failed(let message) = store.phase {
                 failureView(message: message)
             } else {
-                ExerciseWebView(session: session)
+                ExerciseWebView(session: session, pageZoom: display.webPageZoom)
                     .id(session.generation)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             HStack(spacing: 6) {
                 Text(store.statusText)
-                    .font(.system(size: 9))
+                    .appFont(9)
                     .foregroundColor(AppTheme.secondaryText)
                     .lineLimit(1)
                     .accessibilityIdentifier("exercise.status")
                     .accessibilityLabel(store.status)
                 Spacer()
             }
-            .frame(height: 16)
+            .frame(minHeight: 16)
             .padding(.horizontal, 8)
             .background(AppTheme.pageBackground)
         }
         .navigationTitle("训练动作")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                FontSettingsButton()
+            }
+        }
         .background(AppTheme.pageBackground)
         .onAppear { session.beginScreenPresentation() }
         .onDisappear { session.endScreenPresentation() }
@@ -56,7 +62,7 @@ struct ExerciseWebViewScreen: View {
     private func failureView(message: String) -> some View {
         VStack(spacing: 14) {
             Image(systemName: "exclamationmark.triangle")
-                .font(.system(size: 36))
+                .appFont(36)
                 .foregroundColor(AppTheme.secondaryText)
             Text("训练动作加载失败")
                 .appFont(17, .semibold)
@@ -340,19 +346,31 @@ final class ExerciseSession: ObservableObject {
 
 struct ExerciseWebView: UIViewRepresentable {
     @ObservedObject var session: ExerciseSession
+    /// 界面字号档位对应的页面缩放（DisplaySettings.webPageZoom，
+    /// 0.92–1.25）；调档后 SwiftUI 重绘经 updateUIView 同步到
+    /// 已打开的页面，即时生效、不重载模型。
+    var pageZoom: CGFloat = 1
 
     func makeUIView(context: Context) -> UIView {
         let container = UIView()
         container.backgroundColor = .clear
         let webView = session.ensureWebView()
+        applyPageZoom(webView)
         attach(webView, to: container)
         return container
     }
 
     func updateUIView(_ uiView: UIView, context: Context) {
         let webView = session.ensureWebView()
+        applyPageZoom(webView)
         if webView.superview !== uiView {
             attach(webView, to: uiView)
+        }
+    }
+
+    private func applyPageZoom(_ webView: WKWebView) {
+        if abs(webView.pageZoom - pageZoom) > 0.001 {
+            webView.pageZoom = pageZoom
         }
     }
 
