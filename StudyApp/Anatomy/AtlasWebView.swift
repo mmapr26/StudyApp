@@ -46,6 +46,7 @@ import WebKit
 //    图谱不做预热（只在用户点开时创建，避免体育 Tab 一进就吃内存）。
 
 struct AtlasWebViewScreen: View {
+    @EnvironmentObject var display: DisplaySettings
     @ObservedObject private var session = AtlasSession.shared
     // 必须直接观察 store（同 AnatomyWebViewScreen 的实测教训：
     // 只观察 session 时 store 的 @Published 变化不触发重渲染）。
@@ -56,7 +57,7 @@ struct AtlasWebViewScreen: View {
             if case .failed(let message) = store.phase {
                 failureView(message: message)
             } else {
-                AtlasWebView(session: session)
+                AtlasWebView(session: session, pageZoom: display.webPageZoom)
                     .id(session.generation)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -65,7 +66,7 @@ struct AtlasWebViewScreen: View {
             // 原始状态串放无障碍标签供 UI 测试轮询；加载中带进度条。
             HStack(spacing: 8) {
                 Text(store.statusText)
-                    .font(.system(size: 9))
+                    .appFont(9)
                     .foregroundColor(AppTheme.secondaryText)
                     .lineLimit(1)
                     .accessibilityIdentifier("atlas.status")
@@ -77,12 +78,17 @@ struct AtlasWebViewScreen: View {
                 }
                 Spacer()
             }
-            .frame(height: 16)
+            .frame(minHeight: 16)
             .padding(.horizontal, 8)
             .background(AppTheme.pageBackground)
         }
         .navigationTitle("人体图谱")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                FontSettingsButton()
+            }
+        }
         .background(AppTheme.pageBackground)
         .onAppear { session.beginScreenPresentation() }
         .onDisappear { session.endScreenPresentation() }
@@ -93,7 +99,7 @@ struct AtlasWebViewScreen: View {
     private func failureView(message: String) -> some View {
         VStack(spacing: 14) {
             Image(systemName: "exclamationmark.triangle")
-                .font(.system(size: 36))
+                .appFont(36)
                 .foregroundColor(AppTheme.secondaryText)
             Text("人体图谱加载失败")
                 .appFont(17, .semibold)
@@ -499,19 +505,31 @@ final class AtlasSession: ObservableObject {
 
 struct AtlasWebView: UIViewRepresentable {
     @ObservedObject var session: AtlasSession
+    /// 界面字号档位对应的页面缩放（DisplaySettings.webPageZoom，
+    /// 0.92–1.25）；调档后 SwiftUI 重绘经 updateUIView 同步到
+    /// 已打开的页面，即时生效、不重载模型。
+    var pageZoom: CGFloat = 1
 
     func makeUIView(context: Context) -> UIView {
         let container = UIView()
         container.backgroundColor = .clear
         let webView = session.ensureWebView()
+        applyPageZoom(webView)
         session.attach(webView, to: container)
         return container
     }
 
     func updateUIView(_ uiView: UIView, context: Context) {
         let webView = session.ensureWebView()
+        applyPageZoom(webView)
         if webView.superview !== uiView {
             session.attach(webView, to: uiView)
+        }
+    }
+
+    private func applyPageZoom(_ webView: WKWebView) {
+        if abs(webView.pageZoom - pageZoom) > 0.001 {
+            webView.pageZoom = pageZoom
         }
     }
 
