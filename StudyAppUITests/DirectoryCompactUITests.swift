@@ -224,7 +224,7 @@ final class DirectoryCompactUITests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(gap, -1,
                                             "第 \(index + 1) 行 chip 重叠：\(prev.identifier) 与 \(next.identifier) 间隙 \(gap)pt")
                 XCTAssertLessThanOrEqual(gap, 10,
-                                         "第 \(index + 1) 行相邻 chip 横向间隙 \(gap)pt，仍有大空档（设计 8pt）")
+                                         "第 \(index + 1) 行相邻 chip 横向间隙 \(gap)pt，仍有大空档（设计 7pt）")
             }
         }
         // 第二行左对齐 + 行距紧凑
