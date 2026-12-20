@@ -12,7 +12,9 @@ import UIKit
 ///    筛选态、滚到附录/图谱入口区都验（2026-12-18 真机仍见中间空格，
 ///    目录已换 spacing=0 连续栈，间隙只剩行内边距+分组标题本身）；
 /// 4. 打开章节/卡片内容后目录栏与内容栏 frame 不重叠（iPad 分栏），
-///    iPhone 推入详情后目录不再压在内容上。
+///    iPhone 推入详情后目录不再压在内容上；
+/// 5. 教基顶部筛选 chips 左对齐紧凑流式排布（2026-12-20 用户截图
+///    圈出横向大空档）：同排相邻间隙 ≤10pt、第二行左对齐。
 /// 实测数值打进日志（DIRECTORY-COMPACT 前缀），截图留证。
 final class DirectoryCompactUITests: XCTestCase {
     private var app: XCUIApplication!
@@ -151,6 +153,89 @@ final class DirectoryCompactUITests: XCTestCase {
         XCTAssertLessThan((firstChapter.frame.minY - win.minY) / win.height,
                           isPad ? 0.46 : 0.65,
                           "第一章被顶部区域顶到屏幕下部")
+    }
+
+    /// 教基顶部筛选 chips 紧凑流式排布（2026-12-20 用户第三次报目录
+    /// 空格，iPad 截图圈出 chips 横向大空档：原三列 flexible 网格把
+    /// 列宽均分给短 chip，列内留白即空档）。iPad 侧栏与 iPhone 共用
+    /// 同一份 partChips，两边都验：同排相邻 chip 横向间隙 ≤10pt
+    /// （设计间距 8 + frame 容差 2）、第二行与首行左缘对齐（≤2pt）、
+    /// 行距 ≤8pt（设计 6 + 容差 2）、全部 chip 可见可点不截断。
+    func testBeisongPartChipsAreCompactFlow() {
+        // id 与数据 parts 一致：全部 / edu 教育学 / psy 心理学 /
+        // edpsy 教育心理学 / small4 小四门
+        let chipIds = ["全部", "edu", "psy", "edpsy", "small4"]
+        var chips: [XCUIElement] = []
+        for id in chipIds {
+            let chip = element("beisong.partChip.\(id)")
+            XCTAssertTrue(chip.waitForExistence(timeout: 15),
+                          "筛选 chip beisong.partChip.\(id) 没出现")
+            chips.append(chip)
+        }
+
+        // 全部可见、不截断：frame 落在窗口内且可点；
+        // 五字「教育心理学」必须宽于三字「教育学」（被压窄截断会等宽）
+        let window = app.windows.firstMatch.frame
+        for chip in chips {
+            XCTAssertTrue(chip.isHittable, "chip \(chip.identifier) 不可点 frame=\(chip.frame)")
+            XCTAssertGreaterThanOrEqual(chip.frame.minX, window.minX - 1,
+                                        "chip \(chip.identifier) 左缘出窗口 frame=\(chip.frame)")
+            XCTAssertLessThanOrEqual(chip.frame.maxX, window.maxX + 1,
+                                     "chip \(chip.identifier) 右缘出窗口被切 frame=\(chip.frame)")
+        }
+        XCTAssertGreaterThan(chips[3].frame.width, chips[1].frame.width,
+                             "「教育心理学」chip 宽 \(chips[3].frame.width) 不大于「教育学」\(chips[1].frame.width)，疑被截断")
+
+        // 按 minY 分行（同排 minY 差 ≤2pt 容差），行内按 minX 排序
+        var rows: [[XCUIElement]] = []
+        for chip in chips.sorted(by: { $0.frame.minY < $1.frame.minY }) {
+            if let first = rows.last?.first,
+               abs(chip.frame.minY - first.frame.minY) <= 2 {
+                rows[rows.count - 1].append(chip)
+            } else {
+                rows.append([chip])
+            }
+        }
+        rows = rows.map { $0.sorted { $0.frame.minX < $1.frame.minX } }
+        NSLog("DIRECTORY-COMPACT partChips %@ rows=%@",
+              isPad ? "iPad" : "iPhone",
+              rows.map { row in
+                  row.map { "\($0.identifier)@\(Int($0.frame.minX)),\(Int($0.frame.minY))w\(Int($0.frame.width))" }
+                      .joined(separator: " ")
+              }.joined(separator: " | "))
+
+        // chips 区特写截图留证（只截容器区，空档一眼可见）
+        let chipsArea = element("beisong.partChips")
+        XCTAssertTrue(chipsArea.exists, "chips 容器 beisong.partChips 没出现")
+        let att = XCTAttachment(screenshot: chipsArea.screenshot())
+        att.name = isPad ? "directory-top-chips-closeup-ipad" : "directory-top-chips-closeup-iphone"
+        att.lifetime = .keepAlways
+        add(att)
+
+        // 侧栏 340 / iPhone 兼容宽 320 下五 chip 总宽放不下一行，
+        // 应换行成两行（全部可见靠换行，不靠横滑切一半）
+        XCTAssertGreaterThanOrEqual(rows.count, 2,
+                                    "chips 只有 \(rows.count) 行，窄宽下没换行（疑被压窄或切掉）")
+        for (index, row) in rows.enumerated() {
+            for (prev, next) in zip(row, row.dropFirst()) {
+                let gap = next.frame.minX - prev.frame.maxX
+                NSLog("DIRECTORY-COMPACT partChips row%d %@->%@ gap=%.1f",
+                      index + 1, prev.identifier, next.identifier, gap)
+                XCTAssertGreaterThanOrEqual(gap, -1,
+                                            "第 \(index + 1) 行 chip 重叠：\(prev.identifier) 与 \(next.identifier) 间隙 \(gap)pt")
+                XCTAssertLessThanOrEqual(gap, 10,
+                                         "第 \(index + 1) 行相邻 chip 横向间隙 \(gap)pt，仍有大空档（设计 8pt）")
+            }
+        }
+        // 第二行左对齐 + 行距紧凑
+        if rows.count >= 2, let firstRowFirst = rows[0].first, let secondRowFirst = rows[1].first {
+            XCTAssertLessThanOrEqual(abs(secondRowFirst.frame.minX - firstRowFirst.frame.minX), 2,
+                                     "第二行没左对齐：首行左缘 \(firstRowFirst.frame.minX)，第二行左缘 \(secondRowFirst.frame.minX)")
+            let rowGap = secondRowFirst.frame.minY - firstRowFirst.frame.maxY
+            NSLog("DIRECTORY-COMPACT partChips rowGap=%.1f", rowGap)
+            XCTAssertGreaterThanOrEqual(rowGap, -1, "chips 两行重叠，行距 \(rowGap)pt")
+            XCTAssertLessThanOrEqual(rowGap, 8, "chips 行距 \(rowGap)pt 仍有空档（设计 6pt）")
+        }
     }
 
     /// 体育目录：同口径验学科行（无 chips，顶部只有搜索+对比，首屏应更多）。

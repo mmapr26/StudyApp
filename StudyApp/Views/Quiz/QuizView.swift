@@ -5,7 +5,8 @@ import UniformTypeIdentifiers
 // MARK: - 刷题首页（v2.8.0）
 //
 // 教基按四大部分 → 超格 32 章；体育按学科 → 子章节。
-// 正式题库走私有同步/本地导入；未灌入前只显示自写样例题并明确标注来源。
+// 正式题库优先私人包内置（离线可刷），私有同步降为可选的检查更新，
+// 也可本地导入；公开包未灌入前只显示自写样例题并明确标注来源。
 // 刷题页字体先按清晰标准做：题干 18 semibold、选项 16 medium、
 // 次要信息不低于 13 且用深次要色；全量字体审计拆 v2.8.1。
 
@@ -95,6 +96,11 @@ struct QuizView: View {
             }
             .pageListStyle()
             .navigationTitle("刷题")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    FontSettingsButton()
+                }
+            }
             // P0-2 懒解析：刷题分类要读完整章节/学科数据，进刷题 Tab 时物化。
             .onAppear { contentStore.ensureFullContent() }
             .accessibilityIdentifier("quiz.home")
@@ -268,22 +274,35 @@ struct QuizView: View {
         )
     }
 
-    // MARK: 头部：来源、统计、私有同步/导入
+    // MARK: 头部：来源、统计、检查更新（可选）/导入
 
     private var headerCard: some View {
         let stats = store.overallStats()
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(store.bank.sourceLabel)
+                    Text(store.bankOrigin == .bundled ? "正式题库" : store.bank.sourceLabel)
                         .appFont(18, .bold)
                         .foregroundColor(.primary)
-                    Text("共 \(store.questions.count) 题 · revision \(store.bank.revision)")
+                        .accessibilityIdentifier("quiz.bankTitle")
+                    Text("共 \(QuizCountFormatter.string(store.questions.count)) 题 · revision \(store.bank.revision)")
                         .appFont(13, .medium)
                         .foregroundColor(AppTheme.deepSecondaryText)
+                        .accessibilityIdentifier("quiz.bankMeta")
+                    if store.bankOrigin == .bundled {
+                        Label("已内置本地 · 离线可刷", systemImage: "checkmark.circle.fill")
+                            .appFont(13, .semibold)
+                            .foregroundColor(.green)
+                            .accessibilityIdentifier("quiz.bankOfflineBadge")
+                    } else if store.bankOrigin == .local {
+                        Label("本地题库 · 离线可刷", systemImage: "checkmark.circle.fill")
+                            .appFont(13, .semibold)
+                            .foregroundColor(.green)
+                            .accessibilityIdentifier("quiz.bankOfflineBadge")
+                    }
                 }
                 Spacer()
-                if store.bank.sourceKind == "sample" {
+                if store.bankOrigin == .sample {
                     Text("样例")
                         .appFont(13, .bold)
                         .foregroundColor(.white)
@@ -292,6 +311,20 @@ struct QuizView: View {
                         .background(AppTheme.star2Background)
                         .cornerRadius(999)
                 }
+            }
+
+            // 题库加载诊断（内置损坏 / 缓存损坏等）：非阻断提示，
+            // 不弹窗、不挡刷题，但绝不静默回退样例题。
+            if let diagnostic = store.bankDiagnostic {
+                noticeBanner(text: diagnostic, isError: true,
+                             identifier: "quiz.bankDiagnostic", onDismiss: nil)
+            }
+
+            // 检查题库更新的结果（成功 / 失败 / 未登录）：inline 通知。
+            if let notice = store.syncNotice {
+                noticeBanner(text: notice.text, isError: notice.isError,
+                             identifier: "quiz.syncNotice",
+                             onDismiss: { store.clearSyncNotice() })
             }
 
             HStack(spacing: 10) {
@@ -303,15 +336,13 @@ struct QuizView: View {
 
             HStack(spacing: 10) {
                 Button {
-                    if auth.isSignedIn {
-                        Task { await store.syncPrivateBank() }
-                    } else {
-                        showLogin = true
-                    }
+                    // 同步是可选更新：未登录也只出 inline 提示，不弹登录页；
+                    // 登录入口单独放在下方小按钮。
+                    Task { await store.syncPrivateBank() }
                 } label: {
                     Label(
-                        store.isSyncing ? "同步中" : (auth.isSignedIn ? "同步私有题库" : "登录后同步"),
-                        systemImage: "lock.shield.fill"
+                        store.isSyncing ? "检查中" : "检查题库更新",
+                        systemImage: "arrow.triangle.2.circlepath"
                     )
                     .appFont(15, .semibold)
                     .frame(maxWidth: .infinity)
@@ -333,20 +364,85 @@ struct QuizView: View {
                 .accessibilityIdentifier("quiz.import")
             }
 
-            if store.bank.sourceKind != "sample" {
-                Button("切回自写样例题", role: .destructive) {
-                    store.clearCustomBank()
+            if !auth.isSignedIn
+                || (store.hasBundledBank && store.bankOrigin == .local)
+                || (!store.hasBundledBank && store.bankOrigin != .sample) {
+            HStack(spacing: 16) {
+                if !auth.isSignedIn {
+                    Button("登录账号") {
+                        showLogin = true
+                    }
+                    .appFont(14, .medium)
+                    .accessibilityIdentifier("quiz.login")
                 }
-                .appFont(14, .medium)
+                if store.hasBundledBank, store.bankOrigin == .local {
+                    // 有内置时只给「恢复内置题库」，不提供切回样例题，
+                    // 免得误触把全量题库换成 8 道样例。
+                    Button("恢复内置题库") {
+                        store.clearCustomBank()
+                    }
+                    .appFont(14, .medium)
+                    .accessibilityIdentifier("quiz.restoreBundled")
+                } else if !store.hasBundledBank, store.bankOrigin != .sample {
+                    Button("切回自写样例题", role: .destructive) {
+                        store.clearCustomBank()
+                    }
+                    .appFont(14, .medium)
+                    .accessibilityIdentifier("quiz.clearCustom")
+                }
+            }
             }
 
-            Text("正式题库只走登录后的私有通道或本机导入，不进公开包和公开网页。")
+            Text(headerFooterText)
                 .appFont(13, .medium)
                 .foregroundColor(AppTheme.deepSecondaryText)
                 .lineSpacing(4)
         }
         .padding(16)
         .studyCard()
+    }
+
+    private var headerFooterText: String {
+        switch store.bankOrigin {
+        case .bundled:
+            return "题库已随私人包内置到本机，无需登录或联网即可刷；检查题库更新只是可选操作。"
+        case .local:
+            return "当前题库已保存在本机，可离线刷；检查题库更新只是可选操作。"
+        case .sample:
+            return "正式题库只走私人包内置、登录后的私有通道或本机导入，不进公开包和公开网页。"
+        }
+    }
+
+    /// 头部非阻断通知条（诊断 / 同步结果共用）。
+    private func noticeBanner(text: String, isError: Bool,
+                              identifier: String,
+                              onDismiss: (() -> Void)?) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: isError
+                  ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                .appFont(14, .semibold)
+                .foregroundColor(isError ? .orange : .green)
+            Text(text)
+                .appFont(13, .medium)
+                .foregroundColor(.primary)
+                .lineSpacing(3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let onDismiss {
+                Button {
+                    onDismiss()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .appFont(14, .semibold)
+                        .foregroundColor(AppTheme.secondaryText)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("关闭提示")
+            }
+        }
+        .padding(10)
+        .background(isError ? AppTheme.warnBackground : AppTheme.noteBackground)
+        .cornerRadius(10)
+        .accessibilityIdentifier(identifier)
     }
 
     private func statBlock(title: String, value: String) -> some View {
@@ -1015,7 +1111,7 @@ struct QuizSessionView: View {
     private func emptyState(_ current: QuizSessionState) -> some View {
         VStack(spacing: 12) {
             Image(systemName: current.filter == .wrong ? "checkmark.seal.fill" : "tray")
-                .font(.system(size: 42, weight: .medium))
+                .appFont(42, .medium)
                 .foregroundColor(AppTheme.blue)
             Text(emptyTitle(current))
                 .appFont(18, .bold)
@@ -1526,7 +1622,7 @@ struct QuizSessionView: View {
                                     .overlay(alignment: .topTrailing) {
                                         if (current.markedIds ?? []).contains(questionId) {
                                             Image(systemName: "flag.fill")
-                                                .font(.system(size: 11, weight: .bold))
+                                                .appFont(11, .bold)
                                                 .foregroundColor(.orange)
                                                 .offset(x: 3, y: -3)
                                         }
@@ -1535,7 +1631,7 @@ struct QuizSessionView: View {
                                         if (current.skippedIds ?? []).contains(questionId),
                                            (current.selections[questionId] ?? []).isEmpty {
                                             Image(systemName: "forward.fill")
-                                                .font(.system(size: 10, weight: .bold))
+                                                .appFont(10, .bold)
                                                 .foregroundColor(AppTheme.deepSecondaryText)
                                                 .offset(x: 3, y: 3)
                                         }

@@ -4,7 +4,9 @@ import UIKit
 // MARK: - 显示与布局设置（v2.1.0 新增）
 ///
 /// 6 项设置全部存在本机 UserDefaults，改完即时生效；iPhone 与 iPad 各自独立保存（不跨设备同步）。
-/// 字号：跟随系统时读系统字号档（preferredContentSizeCategory）换算缩放；其余档是固定倍率。
+/// 界面字号（全 App 统一一套 5 档）：appFont 原生文字、根部 dynamicTypeSize
+/// 驱动的系统控件、Web 模块 pageZoom 三处同档跟随。跟随系统时读系统字号档
+/// （preferredContentSizeCategory）换算缩放；其余档是固定倍率。
 /// iPad 再放大 7%；标准档以上正文不低于 12pt。
 final class DisplaySettings: ObservableObject {
     enum FontSizeOption: String, CaseIterable {
@@ -154,6 +156,63 @@ final class DisplaySettings: ObservableObject {
 
     /// 字号下限（字体全量审计定版）：任何档位不低于 12pt；详情正文（宋体）不低于 14pt。
     var minFontSize: CGFloat { 12 }
+
+    // MARK: 全局界面字号映射（同一套 5 档，不新增第二套档位）
+    //
+    // appFont 用的是固定磅值 Font.system(size:) / Font.custom(size:)，
+    // 不响应环境 dynamicTypeSize，所以根部设 dynamicTypeSize 只会驱动
+    // 没走 appFont 的系统文字（导航标题、Tab 标签、Picker 分段、
+    // List 分节头、Form/TextField/Toggle 等系统控件），不会与 appFont
+    // 双重放大。映射按各档 fontScale 对 DynamicTypeSize.large（默认档，
+    // 正文 17pt）的相对比例就近取档：小 0.92→medium、标准 1.0→large、
+    // 大 1.12→xLarge、特大 1.25→xxLarge；跟随系统档按 systemScale
+    // 反查回对应的系统档（无障碍大字号也原样跟随）。
+    var dynamicTypeSize: DynamicTypeSize {
+        Self.dynamicTypeSize(for: fontSize, systemScale: systemScale)
+    }
+
+    static func dynamicTypeSize(for option: FontSizeOption,
+                                systemScale: CGFloat) -> DynamicTypeSize {
+        switch option {
+        case .small: return .medium
+        case .standard: return .large
+        case .large: return .xLarge
+        case .extraLarge: return .xxLarge
+        case .system:
+            switch systemScale {
+            case ..<0.86: return .xSmall
+            case ..<0.92: return .small
+            case ..<0.97: return .medium
+            case ..<1.06: return .large
+            case ..<1.18: return .xLarge
+            case ..<1.29: return .xxLarge
+            case ..<1.43: return .xxxLarge
+            case ..<1.63: return .accessibility1
+            case ..<1.88: return .accessibility2
+            case ..<2.13: return .accessibility3
+            case ..<2.38: return .accessibility4
+            default: return .accessibility5
+            }
+        }
+    }
+
+    /// Web 模块（图谱/解剖/训练）页面缩放：与原生同一套档位倍率，
+    /// 但钳制在 0.92–1.25——页面是整屏模型+控件布局，倍率再大
+    /// 会挤坏点选与布局；跟随系统档按 systemScale 同样钳制。
+    var webPageZoom: CGFloat {
+        Self.webPageZoom(for: fontSize, systemScale: systemScale)
+    }
+
+    static func webPageZoom(for option: FontSizeOption,
+                            systemScale: CGFloat) -> CGFloat {
+        switch option {
+        case .small: return 0.92
+        case .standard: return 1.0
+        case .large: return 1.12
+        case .extraLarge: return 1.25
+        case .system: return min(max(systemScale, 0.92), 1.25)
+        }
+    }
 
     var colorScheme: ColorScheme? {
         switch appearance {

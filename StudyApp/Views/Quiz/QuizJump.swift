@@ -240,7 +240,7 @@ struct KnowledgeCardSheetView: View {
                 } else {
                     VStack(spacing: 12) {
                         Image(systemName: "tray")
-                            .font(.system(size: 40, weight: .medium))
+                            .appFont(40, .medium)
                             .foregroundColor(AppTheme.blue)
                         Text("卡片未找到")
                             .appFont(18, .bold)
@@ -358,7 +358,7 @@ struct QuizJumpView: View {
     private func failedView(_ message: String) -> some View {
         VStack(spacing: 14) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 40, weight: .medium))
+                .appFont(40, .medium)
                 .foregroundColor(.orange)
             Text("题目没打开")
                 .appFont(18, .bold)
@@ -394,7 +394,7 @@ struct QuizJumpView: View {
     private var emptyView: some View {
         VStack(spacing: 12) {
             Image(systemName: "tray")
-                .font(.system(size: 40, weight: .medium))
+                .appFont(40, .medium)
                 .foregroundColor(AppTheme.blue)
             Text("暂无可跳转的题目")
                 .appFont(18, .bold)

@@ -273,10 +273,11 @@ struct ProfileView: View {
             Text("显示与布局")
                 .appFont(isPad ? 19 : 17, .bold)
 
-            // 字体：字号与颜色统一走「Aa」面板（与教基/体育目录页、卡片页工具栏
-            // 的按钮是同一个组件、同一份 DisplaySettings 设置，不留两套入口互相打架）
+            // 界面字号：全 App 统一一套 5 档，与颜色一起走「Aa」面板
+            //（各页工具栏的按钮是同一个组件、同一份 DisplaySettings 设置，
+            // 不留两套入口互相打架；颜色只管目录/卡片主色）
             HStack {
-                Text("字体").appFont(15)
+                Text("界面字号").appFont(15)
                 Spacer()
                 Text("\(display.fontSize.label) · \(display.textColorPreset.label)")
                     .appFont(13, .medium)
