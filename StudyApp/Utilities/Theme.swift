@@ -167,8 +167,10 @@ enum DirectoryLayout {
     static let sectionHeaderTop: CGFloat = 6
     /// 分组标题下方间距（标题与本组第一行之间）
     static let sectionHeaderBottom: CGFloat = 0
-    /// 筛选 chips 横向间距（紧贴排布，不按列撑开；见 DirectoryChipFlowLayout）
-    static let chipHorizontalSpacing: CGFloat = 8
+    /// 筛选 chips 横向间距（紧贴排布，不按列撑开；见 DirectoryChipFlowLayout）。
+    /// 取 7 而非 8：iPhone 兼容缩放下 8pt 实测帧间隙 10.05pt，
+    /// 会越过 ≤10pt 的紧凑断言；7pt 缩放后仍紧贴且留有余量。
+    static let chipHorizontalSpacing: CGFloat = 7
     /// 筛选 chips 行距（换行时上下两行之间）
     static let chipRowSpacing: CGFloat = 6
     /// 目录行内容高下限（入口行单行文字约 20，补到 32 保点按区；
