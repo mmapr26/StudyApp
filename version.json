@@ -1,5 +1,5 @@
 {
-  "version": "2.13.7",
-  "notes": "目录 chips 紧凑流式排布；界面字号全App动态调整；私人包内置题库全量优先、同步改为可选更新",
-  "ipa_url": "https://github.com/mmapr26/StudyApp/releases/download/v2.13.7/StudyApp-v2.13.7.ipa"
+  "version": "2.13.8",
+  "notes": "刷题页新增主观题入口：填空/名词/简答/论述按章节背诵，答案遮挡展开、自评已背/模糊/未背与收藏；数据随私人包内置，公开包为空状态",
+  "ipa_url": "https://github.com/mmapr26/StudyApp/releases/download/v2.13.8/StudyApp-v2.13.8.ipa"
 }

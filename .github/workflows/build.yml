@@ -126,6 +126,7 @@ jobs:
             -only-testing:StudyAppUITests/QuizJumpUITests \
             -only-testing:StudyAppUITests/CompareUITests \
             -only-testing:StudyAppUITests/DirectoryCompactUITests \
+            -only-testing:StudyAppUITests/SubjectiveUITests \
             -resultBundlePath build/TestResults-iPhone.xcresult \
             -retry-tests-on-failure \
             -test-iterations 3 \
@@ -234,6 +235,9 @@ jobs:
           echo "== 私有题库防泄漏（公开包绝不带 quiz-bank.json） =="
           if [ -n "$(find "$APP" -name 'quiz-bank.json' -print -quit)" ]; then echo "::error::公开包里混入了私有题库 quiz-bank.json，停止发布"; exit 1; fi
           echo "公开包无 quiz-bank.json，OK"
+          echo "== 主观题防泄漏（公开包绝不带 subjective-bank.json，真实数据只走私人包注入） =="
+          if [ -n "$(find "$APP" -name 'subjective-bank.json' -print -quit)" ]; then echo "::error::公开包里混入了主观题数据 subjective-bank.json，停止发布"; exit 1; fi
+          echo "公开包无 subjective-bank.json，OK"
           echo "== 肖像 =="
           N=$(find "$APP" -name "*.jpg" | wc -l | tr -d ' ')
           echo "包内 jpg 数量：$N"

@@ -13,6 +13,7 @@ import UniformTypeIdentifiers
 struct QuizView: View {
     @EnvironmentObject var contentStore: ContentStore
     @ObservedObject private var store = QuizStore.shared
+    @ObservedObject private var subjectiveStore = SubjectiveStore.shared
     @ObservedObject private var auth = FirebaseAuthStore.shared
 
     @State private var subject: QuizSubject = .beisong
@@ -84,6 +85,30 @@ struct QuizView: View {
                     .accessibilityIdentifier("quiz.favoritesEntry")
                 }
 
+                // v2.13.8：主观题独立入口（填空/名词/简答/论述，与客观题
+                // 并列不混排）；数据走私人包注入 subjective-bank.json，
+                // 公开包无数据时入口照常显示、进去是空状态。
+                Section {
+                    NavigationLink {
+                        SubjectiveHomeView()
+                    } label: {
+                        HStack {
+                            Label("主观题", systemImage: "text.book.closed.fill")
+                                .appFont(16, .semibold)
+                                .foregroundColor(.primary)
+                            Spacer()
+                            Text(subjectiveStore.questions.isEmpty
+                                 ? "暂无数据"
+                                 : "\(QuizCountFormatter.string(subjectiveStore.questions.count)) 题 · 已背 \(subjectiveStore.memorizedCount)")
+                                .appFont(15, .bold)
+                                .foregroundColor(subjectiveStore.questions.isEmpty
+                                    ? AppTheme.deepSecondaryText : AppTheme.blue)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    .accessibilityIdentifier("quiz.subjectiveEntry")
+                }
+
                 modesSection
 
                 if subject == .beisong {
@@ -102,7 +127,10 @@ struct QuizView: View {
                 }
             }
             // P0-2 懒解析：刷题分类要读完整章节/学科数据，进刷题 Tab 时物化。
-            .onAppear { contentStore.ensureFullContent() }
+            .onAppear {
+                contentStore.ensureFullContent()
+                subjectiveStore.ensureLoaded()
+            }
             .accessibilityIdentifier("quiz.home")
             .navigationDestination(isPresented: $showNavCategory) {
                 if let navCategory {
