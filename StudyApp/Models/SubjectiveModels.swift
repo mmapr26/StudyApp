@@ -38,13 +38,13 @@ default: return title
 init?(normalizing raw: String) {
 switch raw.trimmingCharacters(in:.whitespacesAndNewlines).lowercased() {
 case "fill", "填空", "填空题":
-self =.fill
+self = .fill
 case "term", "名词", "名词解释":
-self =.term
+self = .term
 case "short", "简答", "简答题":
-self =.short
+self = .short
 case "essay", "论述", "论述题":
-self =.essay
+self = .essay
 default:
 return nil
 }
@@ -126,20 +126,20 @@ self.qualityFlags = qualityFlags
 init(from decoder: Decoder) throws {
 let c = try decoder.container(keyedBy: CodingKeys.self)
 id = try c.decode(String.self, forKey:.id)
-subject = try c.decodeIfPresent(String.self, forKey:.subject)?? "tiyu"
-kind = try c.decodeIfPresent(String.self, forKey:.kind)?? "subjective"
-let rawType = try c.decodeIfPresent(String.self, forKey:.type)?? ""
-type = SubjectiveType(normalizing: rawType)??.short
+subject = try c.decodeIfPresent(String.self, forKey:.subject) ?? "tiyu"
+kind = try c.decodeIfPresent(String.self, forKey:.kind) ?? "subjective"
+let rawType = try c.decodeIfPresent(String.self, forKey:.type) ?? ""
+type = SubjectiveType(normalizing: rawType) ?? .short
 chapterId = try c.decodeIfPresent(String.self, forKey:.chapterId)
 sourceChapter = try c.decodeIfPresent(String.self, forKey:.sourceChapter)
 part = try c.decodeIfPresent(String.self, forKey:.part)
-stem = try c.decodeIfPresent(String.self, forKey:.stem)?? ""
-answerText = try c.decodeIfPresent(String.self, forKey:.answerText)?? ""
+stem = try c.decodeIfPresent(String.self, forKey:.stem) ?? ""
+answerText = try c.decodeIfPresent(String.self, forKey:.answerText) ?? ""
 blankCount = try c.decodeIfPresent(Int.self, forKey:.blankCount)
 stars = try c.decodeIfPresent(Int.self, forKey:.stars)
 sourceBook = try c.decodeIfPresent(String.self, forKey:.sourceBook)
 sourceRef = try c.decodeIfPresent(SubjectiveSourceRef.self, forKey:.sourceRef)
-qualityFlags = try c.decodeIfPresent([String].self, forKey:.qualityFlags)?? []
+qualityFlags = try c.decodeIfPresent([String].self, forKey:.qualityFlags) ?? []
 }
 
 /// 是否已映射到体育章节（chapterId 非空）。
@@ -161,14 +161,14 @@ return "未分类"
 /// 列表行题干首行（去首尾空白，取第一行）。
 var stemFirstLine: String {
 let trimmed = stem.trimmingCharacters(in:.whitespacesAndNewlines)
-return trimmed.components(separatedBy:.newlines).first?? trimmed
+return trimmed.components(separatedBy:.newlines).first ?? trimmed
 }
 
 /// 来源标注：书名 + 书内章节 + 题号，缺哪项省哪项。
 var sourceLabel: String {
 var parts: [String] = []
 if let sourceBook,!sourceBook.isEmpty { parts.append(sourceBook)}
-let chapter = sourceRef?.chapter?? sourceChapter
+let chapter = sourceRef?.chapter ?? sourceChapter
 if let chapter,!chapter.isEmpty { parts.append(chapter)}
 if let no = sourceRef?.no { parts.append("第 \(no) 题")}
 return parts.joined(separator: " · ")
@@ -178,7 +178,7 @@ return parts.joined(separator: " · ")
 /// 拆不出多段时整段返回。非填空题返回整段。
 var answerSegments: [String] {
 let text = answerText.trimmingCharacters(in:.whitespacesAndNewlines)
-guard type ==.fill,!text.isEmpty else {
+guard type == .fill,!text.isEmpty else {
 return text.isEmpty? []: [text]
 }
 let separators = CharacterSet(charactersIn: "；;、\n")
@@ -245,19 +245,19 @@ where preferredIndex[name] == nil {
 preferredIndex[name] = offset
 }
 let sortedClassified = classifiedOrder.sorted { lhs, rhs in
-let li = preferredIndex[lhs]?? Int.max
-let ri = preferredIndex[rhs]?? Int.max
-if li!= ri { return li < ri}
-return (classifiedOrder.firstIndex(of: lhs)?? 0)
-< (classifiedOrder.firstIndex(of: rhs)?? 0)
+let li = preferredIndex[lhs] ?? Int.max
+let ri = preferredIndex[rhs] ?? Int.max
+if li != ri { return li < ri}
+return (classifiedOrder.firstIndex(of: lhs) ?? 0)
+< (classifiedOrder.firstIndex(of: rhs) ?? 0)
 }
 var result = sortedClassified.map { key in
 SubjectiveGroup(id: "chapter-\(key)", title: key,
-isUnclassified: false, questions: classified[key]?? [])
+isUnclassified: false, questions: classified[key] ?? [])
 }
 result += unclassifiedOrder.map { key in
 SubjectiveGroup(id: "unclassified-\(key)", title: key,
-isUnclassified: true, questions: unclassified[key]?? [])
+isUnclassified: true, questions: unclassified[key] ?? [])
 }
 return result
 }
@@ -271,14 +271,14 @@ status: (String) -> SubjectiveStatus,
 isFavorite: (String) -> Bool) -> [SubjectiveQuestion] {
 let trimmedKeyword = keyword.trimmingCharacters(in:.whitespacesAndNewlines)
 return questions.filter { question in
-if let type, question.type!= type { return false}
+if let type, question.type != type { return false}
 switch statusFilter {
 case .all:
 break
 case .pending:
-if status(question.id) ==.memorized { return false}
+if status(question.id) == .memorized { return false}
 case .memorized:
-if status(question.id)!=.memorized { return false}
+if status(question.id) != .memorized { return false}
 case .favorites:
 if!isFavorite(question.id) { return false}
 }
@@ -296,7 +296,7 @@ return true
 enum SubjectiveBankLoader {
 /// 私人包注入路径：规范位置 App Bundle 根目录 subjective-bank.json，
 /// 兼容 Resources/ 子目录，最后枚举包内兜底（与 quiz-bank.json 同规）。
-static func bundledBankURL(bundle: Bundle =.main) -> URL? {
+static func bundledBankURL(bundle: Bundle = .main) -> URL? {
 if let url = bundle.url(forResource: "subjective-bank", withExtension: "json") {
 return url
 }
@@ -330,14 +330,14 @@ let items: [SubjectiveQuestion]?
 let subjective: [SubjectiveQuestion]?
 }
 if let envelope = try? decoder.decode(Envelope.self, from: data) {
-return envelope.questions?? envelope.items?? envelope.subjective
+return envelope.questions ?? envelope.items ?? envelope.subjective
 }
 return nil
 }
 
 /// 读包内题库：无文件（公开包）返回空集；文件在但解码失败返回 nil
 /// 以便上层区分「没注入」与「注入损坏」记日志。
-static func loadBundled(bundle: Bundle =.main) -> [SubjectiveQuestion]? {
+static func loadBundled(bundle: Bundle = .main) -> [SubjectiveQuestion]? {
 guard let url = bundledBankURL(bundle: bundle) else { return []}
 guard let data = try? Data(contentsOf: url) else { return nil}
 return decode(data: data)
@@ -438,11 +438,11 @@ AppLog.event(.quiz, "subjective_bank_loaded count=\(questions.count)")
 }
 
 var memorizedCount: Int {
-questions.filter { status(for: $0.id) ==.memorized}.count
+questions.filter { status(for: $0.id) == .memorized}.count
 }
 
 func status(for id: String) -> SubjectiveStatus {
-statuses[id]??.unmemorized
+statuses[id] ?? .unmemorized
 }
 
 func setStatus(_ status: SubjectiveStatus, for id: String) {
@@ -464,7 +464,7 @@ saveProgress()
 }
 
 func memorizedCount(in group: SubjectiveGroup) -> Int {
-group.questions.filter { status(for: $0.id) ==.memorized}.count
+group.questions.filter { status(for: $0.id) == .memorized}.count
 }
 
 private func saveProgress() {

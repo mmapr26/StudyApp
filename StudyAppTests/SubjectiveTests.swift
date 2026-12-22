@@ -104,7 +104,7 @@ let questions = try fixtureQuestions()
 let statuses: [String: SubjectiveStatus] = [
 "subj-a-1":.memorized, "subj-b-1":.fuzzy,
 ]
-let status: (String) -> SubjectiveStatus = { statuses[$0]??.unmemorized}
+let status: (String) -> SubjectiveStatus = { statuses[$0] ?? .unmemorized}
 let favorites: (String) -> Bool = { $0 == "subj-b-2"}
 
 XCTAssertEqual(
