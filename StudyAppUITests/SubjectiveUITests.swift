@@ -62,7 +62,14 @@ final class SubjectiveUITests: XCTestCase {
         XCTAssertTrue(quizTab.waitForExistence(timeout: 15), "没有「刷题」入口")
         quizTab.tap()
         let entry = element("quiz.subjectiveEntry")
-        XCTAssertTrue(entry.waitForExistence(timeout: 10),
+        // 入口在刷题首页首屏下方，List 懒加载行不在无障碍树里，
+        // 先逐屏上滑找它（实测 iPhone 首屏只有头部/科目/错题收藏）。
+        var attempts = 0
+        while !entry.exists, attempts < 8 {
+            app.swipeUp()
+            attempts += 1
+        }
+        XCTAssertTrue(entry.waitForExistence(timeout: 5),
                       "刷题页没有主观题入口")
         scrollToHittable(entry)
         XCTAssertTrue(entry.isHittable, "主观题入口不可点")
@@ -91,6 +98,7 @@ final class SubjectiveUITests: XCTestCase {
         add(XCTAttachment(screenshot: app.screenshot()))
 
         // 进章节 → 题型筛选（填空）→ 只剩填空题。
+        scrollToHittable(schoolGroup)
         schoolGroup.tap()
         XCTAssertTrue(element("subjective.list").waitForExistence(timeout: 10),
                       "没进题目列表")
@@ -105,6 +113,7 @@ final class SubjectiveUITests: XCTestCase {
         add(XCTAttachment(screenshot: app.screenshot()))
 
         // 详情：答案默认遮挡，看不到答案文字；点「看答案」展开。
+        scrollToHittable(fillQuestion)
         fillQuestion.tap()
         XCTAssertTrue(element("subjective.detail").waitForExistence(timeout: 10),
                       "没进主观题详情")
@@ -128,9 +137,17 @@ final class SubjectiveUITests: XCTestCase {
                       "展开后没有来源标注")
         add(XCTAttachment(screenshot: app.screenshot()))
 
-        // 自评已背 + 收藏。
-        element("subjective.rate.memorized").tap()
-        element("subjective.favorite").tap()
+        // 自评已背 + 收藏（答案展开后自评行可能在首屏下方，先滚到可点）。
+        let memorizedButton = element("subjective.rate.memorized")
+        scrollToHittable(memorizedButton)
+        memorizedButton.tap()
+        let favoriteButton = element("subjective.favorite")
+        var favoriteAttempts = 0
+        while !favoriteButton.isHittable, favoriteAttempts < 6 {
+            app.swipeDown()
+            favoriteAttempts += 1
+        }
+        favoriteButton.tap()
 
         // 回列表：只看未背·模糊时已背题被过滤掉；切回全部能看到已背标记。
         app.navigationBars.buttons.firstMatch.tap()
