@@ -145,7 +145,7 @@ qualityFlags = try c.decodeIfPresent([String].self, forKey:.qualityFlags) ?? []
 /// 是否已映射到体育章节（chapterId 非空）。
 var isClassified: Bool {
 guard let chapterId else { return false}
-return!chapterId.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
+return !chapterId.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
 }
 
 /// 分组键：已分类用 chapterId，未分类用书内章节（缺失时统一「未分类」）。
@@ -179,13 +179,13 @@ return parts.joined(separator: " · ")
 var answerSegments: [String] {
 let text = answerText.trimmingCharacters(in:.whitespacesAndNewlines)
 guard type == .fill,!text.isEmpty else {
-return text.isEmpty? []: [text]
+return text.isEmpty ? []: [text]
 }
 let separators = CharacterSet(charactersIn: "；;、\n")
 let parts = text.components(separatedBy: separators)
 .map { $0.trimmingCharacters(in:.whitespacesAndNewlines)}
 .filter {!$0.isEmpty}
-return parts.isEmpty? [text]: parts
+return parts.isEmpty ? [text]: parts
 }
 }
 
@@ -280,9 +280,9 @@ if status(question.id) == .memorized { return false}
 case .memorized:
 if status(question.id) != .memorized { return false}
 case .favorites:
-if!isFavorite(question.id) { return false}
+if !isFavorite(question.id) { return false}
 }
-if!trimmedKeyword.isEmpty,
+if !trimmedKeyword.isEmpty,
 !question.stem.localizedCaseInsensitiveContains(trimmedKeyword) {
 return false
 }
@@ -419,7 +419,7 @@ favoriteIds = Set(progress.favorites)
 
 /// 首次进刷题页时加载包内题库（只读一次；公开包无文件即空集）。
 func ensureLoaded() {
-guard!isLoaded else { return}
+guard !isLoaded else { return}
 isLoaded = true
 if SubjectiveSeed.isActive {
 questions = SubjectiveSeed.questions
