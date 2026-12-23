@@ -168,8 +168,7 @@ enum DirectoryLayout {
     /// 分组标题下方间距（标题与本组第一行之间）
     static let sectionHeaderBottom: CGFloat = 0
     /// 筛选 chips 横向间距（紧贴排布，不按列撑开；见 DirectoryChipFlowLayout）。
-    /// 取 7 而非 8：iPhone 兼容缩放下 8pt 实测帧间隙 10.05pt，
-    /// 会越过 ≤10pt 的紧凑断言；7pt 缩放后仍紧贴且留有余量。
+    /// 取 7 而非 8：紧贴排布且给 ≤10pt 的紧凑断言留帧容差余量。
     static let chipHorizontalSpacing: CGFloat = 7
     /// 筛选 chips 行距（换行时上下两行之间）
     static let chipRowSpacing: CGFloat = 6
@@ -214,7 +213,7 @@ struct DirectorySectionHeader: View {
 /// 左侧、列内剩余宽全是空白，相邻 chip 视觉间隙达几十 pt，行/列
 /// 间距参数再小也收不掉。这里按每个 chip 的固有宽从左往右紧贴排，
 /// 横向只留 chipHorizontalSpacing，放不下才换行、下一行仍左对齐；
-/// 窄侧栏（300）与 iPhone 兼容宽（320）自动换行，chip 不压缩、
+/// 窄侧栏（300–340）自动换行、iPhone 真实宽一行排满，chip 不压缩、
 /// 不截断、全部可见。sizeThatFits 返回提案全宽，容器在 VStack 里
 /// 不会被居中，首行/次行左缘都与目录左右边距对齐。
 struct DirectoryChipFlowLayout: Layout {

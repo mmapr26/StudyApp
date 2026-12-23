@@ -1,5 +1,5 @@
 {
-  "version": "2.13.9",
-  "notes": "iPhone全面优化：补启动屏消除兼容放大与黑边，手机默认字号调小、特大档钳制，答题页底栏单行不竖排、题干选项不遮挡",
-  "ipa_url": "https://github.com/mmapr26/StudyApp/releases/download/v2.13.9/StudyApp-v2.13.9.ipa"
+  "version": "2.13.11",
+  "notes": "合并版：iPhone全面优化+章节随机刷题+自由笔记式3D医学模型（底栏五入口、逐层剥离含X光档、部位卡片、器官球形排列、心脏/肺实验曲线、单结构聚焦、卡片嵌3D模型）。",
+  "ipa_url": "https://github.com/mmapr26/StudyApp/releases/download/v2.13.11/StudyApp-v2.13.11.ipa"
 }

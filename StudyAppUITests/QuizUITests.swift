@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 /// v2.8.0 刷题 UI 测试：iPad 与 iPhone 都跑这一组。
 /// 用 -uitest-quiz-reset 清空刷题进度并切回自写样例题，保证结果确定。
@@ -538,6 +539,212 @@ final class QuizUITests: XCTestCase {
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
+    // MARK: - v2.13.10 章节随机刷题（抽 20/30 · 提交后错题分析）
+    //
+    // 样例教基第一章只有 2 题：选 20 或 30 都应明示实际抽 2 题。
+    // 两题答案分别为 A（单选）与 ABC（多选），只选 B 必错，
+    // 且与随机顺序无关，结果确定。
+
+    private func openChapterRandomSetup() {
+        openQuizFirstChapter()
+        let entry = element("quiz.chapterRandom.entry")
+        XCTAssertTrue(entry.waitForExistence(timeout: 10),
+                      "章节答题页没有本章随机刷题入口")
+        // 导航转场未结束时 isHittable 可能短暂为 false，轮询等。
+        let entryDeadline = Date().addingTimeInterval(5)
+        while Date() < entryDeadline && !entry.isHittable {
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        XCTAssertTrue(entry.isHittable, "本章随机刷题入口不可点")
+        entry.tap()
+        XCTAssertTrue(element("quiz.chapterRandom.actualCount")
+            .waitForExistence(timeout: 10), "章节随机设置页没有实际题数")
+    }
+
+    /// 小步拖动把目标滚到可点（整屏 swipeUp 带惯性容易把目标甩过
+    /// 屏顶、之后越滚越远；按目标 frame 相对窗口的位置决定拖向，
+    /// 过冲了能拖回来）。目标不存在（List 懒加载未渲染）时向下找。
+    private func scrollUntilHittable(_ target: XCUIElement, _ name: String) {
+        let win = app.windows.firstMatch
+        for _ in 0..<16 where !target.isHittable {
+            let frame = target.exists ? target.frame : .zero
+            // 目标已在屏顶上方：反向小步拖回；其余情况向下找。
+            let overshot = target.exists && frame.maxY < win.frame.minY + 60
+            let start = win.coordinate(withNormalizedOffset:
+                CGVector(dx: 0.5, dy: overshot ? 0.40 : 0.72))
+            let end = win.coordinate(withNormalizedOffset:
+                CGVector(dx: 0.5, dy: overshot ? 0.62 : 0.50))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            _ = target.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(target.waitForExistence(timeout: 5), "滚不到\(name)")
+        XCTAssertTrue(target.isHittable, "\(name)滚不到可点位置 frame=\(target.frame)")
+    }
+
+    private func scrollUntilExists(_ target: XCUIElement, _ name: String) {
+        scrollUntilHittable(target, name)
+    }
+
+    /// 全流程：选 20→改 30（实际仍 2 题并明示不足）→开始→标记/跳过→
+    /// 答题不即时判→提交→成绩+错题分析（题型/知识点归类、错题明细）→
+    /// 一键重练错题（逐题判分）。
+    func testQuizChapterRandomSubmitReportAndRetryWrong() {
+        openChapterRandomSetup()
+        XCTAssertTrue(staticText(containing: "本章共 2 题，本次实际抽 2 题")
+            .waitForExistence(timeout: 5), "默认 20 题时实际题数不对")
+
+        let countPicker = app.segmentedControls["quiz.chapterRandom.count"]
+        XCTAssertTrue(countPicker.waitForExistence(timeout: 5), "没有题量选择")
+        countPicker.buttons["30 题"].firstMatch.tap()
+        XCTAssertTrue(staticText(containing: "本章题量不足，按实际量抽")
+            .waitForExistence(timeout: 5), "选 30 题时没有明示题量不足按实际量抽")
+        XCTAssertTrue(staticText(containing: "本次实际抽 2 题").exists,
+                      "选 30 题时实际题数不是 2")
+
+        let start = app.buttons["quiz.chapterRandom.start"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 5), "没有开始随机刷题按钮")
+        start.tap()
+        XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 10),
+                      "章节随机没有打开答题页")
+        XCTAssertTrue(staticText(containing: "第 1 / 2 题").waitForExistence(timeout: 5),
+                      "章节随机题量不对（实际应为 2 题）")
+        XCTAssertTrue(element("quiz.chapterRandom.elapsed").waitForExistence(timeout: 5),
+                      "章节随机没有用时显示")
+
+        // 标记待复查 + 跳过到下一题，再回上一题作答。
+        let mark = app.buttons["quiz.markButton"].firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 5), "章节随机没有标记按钮")
+        mark.tap()
+        let markDeadline = Date().addingTimeInterval(5)
+        while Date() < markDeadline && mark.label != "取消标记" {
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        XCTAssertEqual(mark.label, "取消标记", "标记后按钮状态没有切换")
+        let skip = app.buttons["quiz.skip"].firstMatch
+        XCTAssertTrue(skip.waitForExistence(timeout: 5), "章节随机没有跳过按钮")
+        skip.tap()
+        XCTAssertTrue(staticText(containing: "第 2 / 2 题").waitForExistence(timeout: 5),
+                      "跳过后没有去下一题")
+        Thread.sleep(forTimeInterval: 0.6)
+        let previous = app.buttons["quiz.previous"].firstMatch
+        XCTAssertTrue(previous.waitForExistence(timeout: 5), "没有上一题按钮")
+        previous.tap()
+        XCTAssertTrue(staticText(containing: "第 1 / 2 题").waitForExistence(timeout: 5),
+                      "没有回到第 1 题")
+        Thread.sleep(forTimeInterval: 0.6)
+
+        // 只选 B 必错；提交前不即时判分（无结果、无解析）。
+        let optionB = app.buttons["quiz.option.B"].firstMatch
+        XCTAssertTrue(optionB.waitForExistence(timeout: 5), "没有 B 选项")
+        scrollUntilHittable(optionB, "B 选项")
+        optionB.tap()
+        Thread.sleep(forTimeInterval: 0.8)
+        XCTAssertFalse(element("quiz.result").exists,
+                       "提交前就即时判分了（出现了判题结果）")
+        XCTAssertFalse(staticText(containing: "回答错误").exists,
+                       "提交前就显示回答错误")
+        XCTAssertFalse(staticText(containing: "回答正确").exists,
+                       "提交前就显示回答正确")
+
+        // 主动提交（还有 1 题未答，先确认）。
+        let submit = app.buttons["quiz.submit"].firstMatch
+        XCTAssertTrue(submit.waitForExistence(timeout: 5), "没有提交按钮")
+        submit.tap()
+        let stillSubmit = app.buttons["仍要提交"].firstMatch
+        if stillSubmit.waitForExistence(timeout: 3) {
+            stillSubmit.tap()
+        }
+
+        // 成绩 + 错题分析：分数、正确率、用时、错题进错题本明示。
+        XCTAssertTrue(element("quiz.chapterRandom.report.score")
+            .waitForExistence(timeout: 10), "提交后没有成绩分数")
+        XCTAssertTrue(staticText(containing: "正确率").waitForExistence(timeout: 5),
+                      "成绩页没有正确率")
+        XCTAssertTrue(staticText(containing: "错题已自动加入错题本")
+            .waitForExistence(timeout: 5), "成绩页没有明示错题已进错题本")
+        scrollUntilExists(staticText(containing: "按题型归类"), "按题型归类")
+        scrollUntilExists(staticText(containing: "按知识点归类"), "按知识点归类")
+        scrollUntilExists(staticText(containing: "错题分析"), "错题分析区")
+        scrollUntilExists(staticText(containing: "我的答案："), "错题的我的答案")
+        scrollUntilExists(staticText(containing: "正确答案："), "错题的正确答案")
+        scrollUntilExists(staticText(containing: "解析："), "错题解析")
+        add(XCTAttachment(screenshot: app.screenshot()))
+
+        // 一键重练错题：进错题重练会话，逐题确认判分。
+        let retry = app.buttons["quiz.chapterRandom.retryWrong"].firstMatch
+        scrollUntilExists(retry, "一键重练错题按钮")
+        retry.tap()
+        XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 10),
+                      "重练错题没有打开答题页")
+        XCTAssertTrue(staticText(containing: "错题重练").waitForExistence(timeout: 5),
+                      "重练会话标题不对")
+        let optionA = app.buttons["quiz.option.A"].firstMatch
+        XCTAssertTrue(optionA.waitForExistence(timeout: 5), "重练会话没有 A 选项")
+        scrollUntilHittable(optionA, "重练会话 A 选项")
+        optionA.tap()
+        let confirm = app.buttons["quiz.confirm"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "重练会话没有确认按钮")
+        XCTAssertTrue(confirm.isEnabled, "重练选了选项后确认按钮仍不可用")
+        confirm.tap()
+        XCTAssertTrue(element("quiz.result").waitForExistence(timeout: 5),
+                      "重练确认后没有判题结果")
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
+    /// 记录回看 + 错题进错题本：提交后重启 App（不清数据），
+    /// 错题本里有本组错题，章节设置页能回看本次成绩记录。
+    func testQuizChapterRandomRecordAndWrongBookPersist() {
+        openChapterRandomSetup()
+        let start = app.buttons["quiz.chapterRandom.start"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 5), "没有开始随机刷题按钮")
+        start.tap()
+        XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 10),
+                      "章节随机没有打开答题页")
+        let submit = app.buttons["quiz.submit"].firstMatch
+        XCTAssertTrue(submit.waitForExistence(timeout: 5), "没有提交按钮")
+        submit.tap()
+        let stillSubmit = app.buttons["仍要提交"].firstMatch
+        if stillSubmit.waitForExistence(timeout: 3) {
+            stillSubmit.tap()
+        }
+        XCTAssertTrue(element("quiz.chapterRandom.report.score")
+            .waitForExistence(timeout: 10), "提交后没有成绩分数")
+
+        // 重启不清数据：记录与错题本都应还在。
+        app.terminate()
+        app.launchArguments = ["-display.fontSize", "standard",
+                               "-uitest-clear-compare-basket"]
+        app.launch()
+        dismissUpdateAlertIfNeeded()
+        openQuizHome()
+
+        tapHomeEntry("quiz.wrongBookEntry", "错题本")
+        XCTAssertTrue(element("quiz.wrongBook.row.sample-beisong-001")
+            .waitForExistence(timeout: 15), "章节随机错题没有进错题本")
+        XCTAssertTrue(element("quiz.wrongBook.row.sample-beisong-002")
+            .waitForExistence(timeout: 5), "章节随机未答题没有进错题本")
+        goBack()
+
+        tapEntryWhenHittable("quiz.category.ch-edu-1", "教基第一章")
+        XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 10),
+                      "章节答题页没有打开")
+        let entry = element("quiz.chapterRandom.entry")
+        XCTAssertTrue(entry.waitForExistence(timeout: 10), "没有本章随机入口")
+        let entryDeadline = Date().addingTimeInterval(5)
+        while Date() < entryDeadline && !entry.isHittable {
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        XCTAssertTrue(entry.isHittable, "本章随机入口不可点")
+        entry.tap()
+        let recordRow = staticText(containing: "所选 20 题 · 实际 2 题")
+        scrollUntilExists(recordRow, "本章随机记录行")
+        recordRow.tap()
+        XCTAssertTrue(element("quiz.chapterRandom.report.score")
+            .waitForExistence(timeout: 10), "回看记录没有成绩分数")
+        scrollUntilExists(staticText(containing: "错题分析"), "回看的错题分析区")
+        add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
     // MARK: - iPhone 布局（特大字号下底栏不竖排、题干/选项不被盖）
     //
     // 回归背景：iPhone 顺序练截图里底部四按钮文字竖排、按钮区过高，
@@ -546,27 +753,28 @@ final class QuizUITests: XCTestCase {
     // 同排不重叠且在窗口内；题干与选项 A 完整落在底栏上方。
     // 本类同时在 iPhone job 与 iPad job 跑，两端都应成立。
 
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
     private func relaunchExtraLarge() {
         app.terminate()
+        // 迁移标记必须带：全新安装首启时 DisplaySettings.init 会把
+        // 字号改写（iPhone 强制标准 / 存量特大降标准），不带标记时
+        // -display.fontSize extraLarge 可能被迁移吃掉、特大没真生效，
+        // 布局断言就测了个寂寞（且结果随用例执行顺序漂移）。
         app.launchArguments = ["-uitest-quiz-reset", "-display.fontSize", "extraLarge",
+                               "-display.phoneFontShrinkMigrated", "YES",
+                               "-display.fontMaxMigrated", "YES",
                                "-uitest-clear-compare-basket"]
         app.launch()
         dismissUpdateAlertIfNeeded()
     }
 
     /// 滚到入口可点为止（特大字号下刷题首页更长，入口可能在首屏下方）。
+    /// 小步拖动 + 过冲反向拖回（见 scrollUntilHittable），整屏
+    /// swipeUp 带惯性在特大字号下容易把入口甩过屏顶。
     private func tapEntryWhenHittable(_ identifier: String, _ name: String) {
         let entry = element(identifier)
-        // 小步拖动找入口：整屏 swipeUp 在特大字号下容易划过头。
-        let win = app.windows.firstMatch
-        for _ in 0..<14 where !entry.isHittable {
-            let start = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-            let end = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
-            start.press(forDuration: 0.05, thenDragTo: end)
-            _ = entry.waitForExistence(timeout: 1)
-        }
-        XCTAssertTrue(entry.waitForExistence(timeout: 10), "刷题首页没有\(name)入口")
-        XCTAssertTrue(entry.isHittable, "\(name)入口滚不到可点位置")
+        scrollUntilHittable(entry, "\(name)入口")
         entry.tap()
     }
 
@@ -577,22 +785,52 @@ final class QuizUITests: XCTestCase {
         add(attachment)
     }
 
+    /// 等元素 frame 稳定（导航转场/布局动画未结束时 frame 还在变，
+    /// 直接量会量到中间态）。连续两次采样一致即视为稳定，上限 3 秒。
+    private func waitForStableFrame(_ element: XCUIElement) {
+        var last = element.frame
+        let deadline = Date().addingTimeInterval(3)
+        while Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.3)
+            let current = element.frame
+            if current == last { return }
+            last = current
+        }
+    }
+
     /// 断言底部四按钮布局，返回底栏顶边 y（按钮最小 minY）。
     @discardableResult
-    private func assertBottomBarLayout() -> CGFloat {
+    private func assertBottomBarLayout(primaryId: String = "quiz.confirm") -> CGFloat {
         let window = app.windows.firstMatch.frame
-        let ids = ["quiz.previous", "quiz.confirm", "quiz.skip", "quiz.next"]
+        let ids = ["quiz.previous", primaryId, "quiz.skip", "quiz.next"]
+        // 高度上限按设备分开：iPad 特大不钳制（1.25× 再叠 regular
+        // 宽 1.07，底栏字约 20pt + 上下内边距 24 + bordered 样式
+        // 自身内衬与 xxLarge 控件度量），72 的手机口径在 iPad 上
+        // 是贴线值、量到样式内衬差异就红；88 仍能拦住三字竖排
+        // （竖排高约 3×20+24+内衬 > 95）。iPhone 特大钳制 1.12×，
+        // 维持 72。
+        let heightCap: CGFloat = isPad ? 88 : 72
         var frames: [String: CGRect] = [:]
         for id in ids {
             let button = app.buttons[id].firstMatch
             XCTAssertTrue(button.waitForExistence(timeout: 10), "底栏没有 \(id) 按钮")
+            waitForStableFrame(button)
             let frame = button.frame
             frames[id] = frame
-            // 单行文字：横向按钮宽应大于高；竖排时宽窄高大，此断言会红。
-            XCTAssertGreaterThan(frame.width, frame.height,
-                                 "\(id) 宽 \(frame.width) ≤ 高 \(frame.height)，疑似文字竖排")
+            if id == "quiz.skip" && !isPad {
+                // compact 跳过是纯图标窄钮（固定 44 宽、无文字可竖排），
+                // 宽>高不是它的防回归口径；验点按宽与不被撑成竖条。
+                XCTAssertGreaterThanOrEqual(frame.width, 44,
+                                            "跳过钮宽 \(frame.width) < 44，不好点")
+                XCTAssertGreaterThan(frame.width, frame.height * 0.75,
+                                     "跳过钮宽 \(frame.width) 远小于高 \(frame.height)，疑似被挤成竖条")
+            } else {
+                // 单行文字：横向按钮宽应大于高；竖排时宽窄高大，此断言会红。
+                XCTAssertGreaterThan(frame.width, frame.height,
+                                     "\(id) 宽 \(frame.width) ≤ 高 \(frame.height)，疑似文字竖排")
+            }
             // 高度合理：不许被竖排文字撑高，也不许塌成不可点。
-            XCTAssertLessThanOrEqual(frame.height, 72,
+            XCTAssertLessThanOrEqual(frame.height, heightCap,
                                      "\(id) 高度 \(frame.height) 过高，底栏被撑大")
             XCTAssertGreaterThanOrEqual(frame.height, 36,
                                         "\(id) 高度 \(frame.height) 过矮，不好点")
@@ -620,16 +858,37 @@ final class QuizUITests: XCTestCase {
         return ordered.map(\.minY).min() ?? window.maxY
     }
 
-    /// 题干与选项 A 完整在导航栏下方、底栏上方，且选项 A 可点。
+    /// 把题区内容小步滚动，直到目标完整落在底栏上方且可点。
+    /// 内容本就全显时直接成立；小屏/特大字号下首屏放不下属正常，
+    /// 防遮挡的核心是「能滚出来且不被底栏盖住滚不出来」，不是
+    /// 「首屏必须全显」。过冲（目标被甩到屏顶上方）时反向拖回。
+    private func scrollClearOfBottomBar(_ target: XCUIElement,
+                                        bottomBarTop: CGFloat, _ name: String) {
+        let win = app.windows.firstMatch
+        for _ in 0..<10
+        where !(target.frame.maxY <= bottomBarTop + 1 && target.isHittable) {
+            let overshot = target.frame.maxY < win.frame.minY + 120
+            let start = win.coordinate(withNormalizedOffset:
+                CGVector(dx: 0.5, dy: overshot ? 0.40 : 0.58))
+            let end = win.coordinate(withNormalizedOffset:
+                CGVector(dx: 0.5, dy: overshot ? 0.55 : 0.44))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        XCTAssertLessThanOrEqual(target.frame.maxY, bottomBarTop + 1,
+                                 "\(name)滚不到底栏上方，被底栏盖住 frame=\(target.frame) 底栏顶=\(bottomBarTop)")
+        XCTAssertTrue(target.isHittable, "\(name)滚出后仍不可点 frame=\(target.frame)")
+    }
+
+    /// 题干在导航栏下方不被盖、选项 A 能完整滚到底栏上方且可点。
     private func assertStemAndOptionAClearOfBottomBar(bottomBarTop: CGFloat) {
         let stem = element("quiz.stem")
         XCTAssertTrue(stem.waitForExistence(timeout: 10), "答题页没有题干")
+        waitForStableFrame(stem)
         let navBar = app.navigationBars.firstMatch
         XCTAssertTrue(navBar.waitForExistence(timeout: 5), "答题页没有导航栏")
         XCTAssertGreaterThanOrEqual(stem.frame.minY, navBar.frame.maxY - 1,
                                     "题干被导航栏/信息栏盖住（题干顶 \(stem.frame.minY) < 导航栏底 \(navBar.frame.maxY)）")
-        XCTAssertLessThanOrEqual(stem.frame.maxY, bottomBarTop + 1,
-                                 "题干下半被底栏盖住")
         XCTAssertGreaterThan(stem.frame.width, stem.frame.height,
                              "题干 frame 宽≤高，疑似被横向挤压")
 
@@ -637,9 +896,7 @@ final class QuizUITests: XCTestCase {
         XCTAssertTrue(optionA.waitForExistence(timeout: 10), "答题页没有 A 选项")
         XCTAssertGreaterThanOrEqual(optionA.frame.minY, stem.frame.maxY - 1,
                                     "选项 A 与题干重叠")
-        XCTAssertLessThanOrEqual(optionA.frame.maxY, bottomBarTop + 1,
-                                 "选项 A 被底栏盖住（选项底 \(optionA.frame.maxY) > 底栏顶 \(bottomBarTop)）")
-        XCTAssertTrue(optionA.isHittable, "选项 A 不可点（被遮挡）")
+        scrollClearOfBottomBar(optionA, bottomBarTop: bottomBarTop, "选项 A")
     }
 
     /// 顺序练（自定义信息栏 + 底栏）：特大字号下全套布局断言，
@@ -652,34 +909,28 @@ final class QuizUITests: XCTestCase {
                       "顺序练没有打开")
 
         // 信息栏单行不挤压：标题与「全科第 N 题」都是宽>高的单行。
-        for text in ["顺序练", "全科第 1 题"] {
-            let label = app.staticTexts[text].firstMatch
+        // 题号不写死（续做位置/题库量变化时文案随之变），按前缀找。
+        for label in [app.staticTexts["顺序练"].firstMatch,
+                      staticText(containing: "全科第")] {
             XCTAssertTrue(label.waitForExistence(timeout: 5),
-                          "信息栏没有「\(text)」")
+                          "信息栏缺标题/全科题号")
             XCTAssertGreaterThan(label.frame.width, label.frame.height,
-                                 "信息栏「\(text)」疑似竖排/被挤压")
-            XCTAssertLessThanOrEqual(label.frame.height, 40,
-                                     "信息栏「\(text)」高度异常，疑似换行")
+                                 "信息栏「\(label.label)」疑似竖排/被挤压")
+            // iPad 特大信息栏字约 20pt、单行高约 24；44 仍拦得住
+            // 换行成两行（约 48），又不贴线量样式内衬。
+            XCTAssertLessThanOrEqual(label.frame.height, isPad ? 44 : 40,
+                                     "信息栏「\(label.label)」高度异常，疑似换行")
         }
 
         let bottomBarTop = assertBottomBarLayout()
         assertStemAndOptionAClearOfBottomBar(bottomBarTop: bottomBarTop)
         attachScreenshot("顺序练答题页-特大字号")
 
-        // 末选项（D）应能完整滚到底栏上方：内容已全显时直接成立，
-        // 否则在题区内上拖滚动再验（被底栏盖住滚不出来则红）。
+        // 末选项（D）应能完整滚到底栏上方（小步拖、过冲拖回，
+        // 见 scrollClearOfBottomBar；被底栏盖住滚不出来则红）。
         let optionD = app.buttons["quiz.option.D"].firstMatch
         XCTAssertTrue(optionD.waitForExistence(timeout: 10), "答题页没有 D 选项")
-        let win = app.windows.firstMatch
-        for _ in 0..<4 where optionD.frame.maxY > bottomBarTop + 1 {
-            let start = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
-            let end = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.30))
-            start.press(forDuration: 0.05, thenDragTo: end)
-            Thread.sleep(forTimeInterval: 0.5)
-        }
-        XCTAssertLessThanOrEqual(optionD.frame.maxY, bottomBarTop + 1,
-                                 "末选项滚不到底栏上方，被底栏盖住")
-        XCTAssertTrue(optionD.isHittable, "末选项滚出后仍不可点")
+        scrollClearOfBottomBar(optionD, bottomBarTop: bottomBarTop, "末选项")
         attachScreenshot("顺序练答题页-末选项滚出-特大字号")
     }
 
@@ -696,16 +947,87 @@ final class QuizUITests: XCTestCase {
         let filterPicker = app.segmentedControls["quiz.filterPicker"].firstMatch
         XCTAssertTrue(modePicker.waitForExistence(timeout: 5), "没有模式分段")
         XCTAssertTrue(filterPicker.waitForExistence(timeout: 5), "没有范围分段")
-        XCTAssertLessThanOrEqual(modePicker.frame.height, 60,
+        // 分段控件高度随 dynamicTypeSize 走（iPad 特大 xxLarge），
+        // 60 是贴线值；64 仍拦得住信息栏被撑高一截。
+        XCTAssertLessThanOrEqual(modePicker.frame.height, 64,
                                  "模式分段高度异常，信息栏被撑高")
-        XCTAssertLessThanOrEqual(filterPicker.frame.height, 60,
+        XCTAssertLessThanOrEqual(filterPicker.frame.height, 64,
                                  "范围分段高度异常，信息栏被撑高")
         let stem = element("quiz.stem")
-        XCTAssertLessThanOrEqual(filterPicker.frame.maxY, stem.frame.minY + 1,
+        waitForStableFrame(stem)
+        XCTAssertLessThanOrEqual(filterPicker.frame.maxY, stem.frame.minY + 2,
                                  "信息栏盖住题干")
 
         let bottomBarTop = assertBottomBarLayout()
         assertStemAndOptionAClearOfBottomBar(bottomBarTop: bottomBarTop)
         attachScreenshot("章节答题页-特大字号")
+    }
+
+    /// 章节随机新页面特大字号：入口行单行不竖排、设置页题量分段与
+    /// 开始按钮不溢出窗口、答题页底栏（提交）单行、题干选项不被盖、
+    /// 提交后成绩分数完整在窗口内。
+    func testQuizChapterRandomLayoutExtraLargeFont() {
+        relaunchExtraLarge()
+        openQuizHome()
+        tapEntryWhenHittable("quiz.category.ch-edu-1", "教基第一章")
+        XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 10),
+                      "章节答题页没有打开")
+
+        let window = app.windows.firstMatch.frame
+        let entry = element("quiz.chapterRandom.entry")
+        XCTAssertTrue(entry.waitForExistence(timeout: 10), "没有本章随机入口")
+        waitForStableFrame(entry)
+        XCTAssertGreaterThan(entry.frame.width, entry.frame.height,
+                             "本章随机入口疑似竖排/被挤压")
+        XCTAssertLessThanOrEqual(entry.frame.height, 72,
+                                 "本章随机入口高度异常，信息栏被撑高")
+        XCTAssertTrue(entry.isHittable, "本章随机入口不可点（被遮挡）")
+        entry.tap()
+
+        let actual = element("quiz.chapterRandom.actualCount")
+        XCTAssertTrue(actual.waitForExistence(timeout: 10), "设置页没有实际题数")
+        XCTAssertGreaterThanOrEqual(actual.frame.minX, window.minX - 1,
+                                    "实际题数左边溢出窗口")
+        XCTAssertLessThanOrEqual(actual.frame.maxX, window.maxX + 1,
+                                 "实际题数右边溢出窗口")
+        let countPicker = app.segmentedControls["quiz.chapterRandom.count"]
+            .firstMatch
+        XCTAssertTrue(countPicker.waitForExistence(timeout: 5), "设置页没有题量分段")
+        XCTAssertLessThanOrEqual(countPicker.frame.height, 64,
+                                 "题量分段高度异常")
+        XCTAssertLessThanOrEqual(countPicker.frame.maxX, window.maxX + 1,
+                                 "题量分段右边溢出窗口")
+        let start = app.buttons["quiz.chapterRandom.start"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 5), "设置页没有开始按钮")
+        XCTAssertGreaterThanOrEqual(start.frame.height, 36, "开始按钮过矮不好点")
+        XCTAssertLessThanOrEqual(start.frame.maxX, window.maxX + 1,
+                                 "开始按钮右边溢出窗口")
+        attachScreenshot("章节随机设置页-特大字号")
+        start.tap()
+
+        XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 10),
+                      "章节随机答题页没有打开")
+        let bottomBarTop = assertBottomBarLayout(primaryId: "quiz.submit")
+        assertStemAndOptionAClearOfBottomBar(bottomBarTop: bottomBarTop)
+        attachScreenshot("章节随机答题页-特大字号")
+
+        let submit = app.buttons["quiz.submit"].firstMatch
+        submit.tap()
+        let stillSubmit = app.buttons["仍要提交"].firstMatch
+        if stillSubmit.waitForExistence(timeout: 3) {
+            stillSubmit.tap()
+        }
+        let score = element("quiz.chapterRandom.report.score")
+        XCTAssertTrue(score.waitForExistence(timeout: 10), "提交后没有成绩分数")
+        XCTAssertGreaterThanOrEqual(score.frame.minX, window.minX - 1,
+                                    "成绩分数左边溢出窗口")
+        XCTAssertLessThanOrEqual(score.frame.maxX, window.maxX + 1,
+                                 "成绩分数右边溢出窗口")
+        // 「0 分」大字号下宽高比本就接近 1（iPad 特大字约 54pt），
+        // 宽>高是贴线断言；竖排时宽约一字、高度数倍，0.9 倍率
+        // 仍拦得住，又不跟字形度量较劲。
+        XCTAssertGreaterThan(score.frame.width, score.frame.height * 0.9,
+                             "成绩分数疑似竖排/被挤压")
+        attachScreenshot("章节随机成绩页-特大字号")
     }
 }

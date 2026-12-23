@@ -57,9 +57,8 @@ final class DirectoryCompactUITests: XCTestCase {
 
     /// 首屏完全可见的目录行（identifier 前缀匹配）：frame 落在窗口内才算同屏。
     /// 按 identifier 去重（List 选择态偶尔让同一行在无障碍树里出现两次）。
-    /// 注意 iPhone 上 App 无启动屏、跑 320×480 兼容模式：app.frame 是
-    /// 兼容坐标（高 480），元素 frame 是设备坐标（高 874），两者不能混用——
-    /// 可见性与比例一律用窗口 frame（2026-12-13 CI 实测）。
+    /// 可见性与比例一律用窗口 frame，不用 app.frame（v2.13.9 已补
+    /// 启动屏、iPhone 按真实分辨率渲染，不再有 320×480 兼容坐标）。
     private func visibleRows(prefix: String) -> [XCUIElement] {
         let query = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix))
@@ -136,18 +135,17 @@ final class DirectoryCompactUITests: XCTestCase {
               rows.map { "\($0.identifier)@\(Int($0.frame.minY))" }.joined(separator: ","))
         shot(isPad ? "directory-compact-beisong-ipad" : "directory-compact-beisong-iphone")
 
-        // 连续紧凑后首屏章行数：iPad ≥10（教育学共 14 章）；iPhone 兼容模式
-        // 逻辑高只有 480、顶部导航+搜索+chips 占大半，实测 3 行、标题改
-        // inline 后应 ≥4。实测行数打日志留证。
+        // 连续紧凑后首屏章行数：iPad ≥10（教育学共 14 章）；iPhone
+        // v2.13.9 补启动屏后按真实高度渲染、首屏行数只会比旧兼容
+        // 模式更多，≥4 维持旧门槛（不贴线抬高，免得小屏机型误红）。
+        // 实测行数打日志留证。
         XCTAssertGreaterThanOrEqual(rows.count, isPad ? 10 : 4,
                                     "首屏可见章行只有 \(rows.count)，目录仍不够连续紧凑")
         // 常规行间隙中位数 ≤8pt（连续栈里只剩上下行内边距 2+2 + 分隔线）
         XCTAssertLessThanOrEqual(g.median, 8, "章行之间间隙中位数 \(g.median)pt，仍有大块留白")
         // 最大间隙（分组标题处）≤40pt：标题行约 26（上 6 下 2）+ 行内边距
         XCTAssertLessThanOrEqual(g.max, isPad ? 40 : 44, "章行最大间隙 \(g.max)pt，分组之间仍是分块大空档")
-        // 第一章不被顶部块顶下去。比例按窗口帧算且扣掉窗口原点：
-        // iPhone 兼容模式窗口居中留黑边（原点 y≈135、高 603，CI 实测），
-        // 直接拿元素 y 除窗口高会虚高。
+        // 第一章不被顶部块顶下去。比例按窗口帧算且扣掉窗口原点。
         let win = app.windows.firstMatch.frame
         // iPad 实测 338.8/768≈0.44（顶部行+搜索+对比+两行 chips+分组标题），门槛 0.46
         XCTAssertLessThan((firstChapter.frame.minY - win.minY) / win.height,
@@ -212,10 +210,38 @@ final class DirectoryCompactUITests: XCTestCase {
         att.lifetime = .keepAlways
         add(att)
 
-        // 侧栏 340 / iPhone 兼容宽 320 下五 chip 总宽放不下一行，
-        // 应换行成两行（全部可见靠换行，不靠横滑切一半）
-        XCTAssertGreaterThanOrEqual(rows.count, 2,
-                                    "chips 只有 \(rows.count) 行，窄宽下没换行（疑被压窄或切掉）")
+        // 换行口径按实测推导，不写死容器宽阈值：v2.13.9 补启动屏后
+        // iPhone 按真实宽度（≥375）渲染，五 chip 一行放得下属正常；
+        // iPad 侧栏 300–340（容器 frame 含左右 padding 12）放不下
+        // 必须换行。容器 frame 是否含 padding 在不同系统版本口径
+        // 可能漂移，故可用宽按「容器宽 − 24」保守估：五 chip 实测
+        // 总宽 + 间距超过可用宽时必须 ≥2 行，否则应恰好 1 行
+        // （多出一行说明被无谓撑开）。iPad 另加硬断言 ≥2 行，
+        // 保证侧栏换行这条防回归不被实测推导稀释。
+        let containerWidth = chipsArea.frame.width
+        let chipsTotalWidth = chips.reduce(CGFloat(0)) { $0 + $1.frame.width }
+            + 7 * CGFloat(chips.count - 1)
+        let availableWidth = containerWidth - 24
+        NSLog("DIRECTORY-COMPACT partChips container=%.1f chipsTotal=%.1f available=%.1f rows=%d",
+              containerWidth, chipsTotalWidth, availableWidth, rows.count)
+        if isPad {
+            XCTAssertGreaterThanOrEqual(rows.count, 2,
+                                        "iPad 侧栏 chips 只有 \(rows.count) 行，窄侧栏下没换行（疑被压窄或切掉）")
+        }
+        if chipsTotalWidth > availableWidth + 1 {
+            XCTAssertGreaterThanOrEqual(rows.count, 2,
+                                        "chips 总宽 \(chipsTotalWidth) 超过可用宽 \(availableWidth) 却只有 \(rows.count) 行（疑被压窄或切掉）")
+        } else {
+            XCTAssertEqual(rows.count, 1,
+                           "chips 总宽 \(chipsTotalWidth) 放得进可用宽 \(availableWidth) 却排了 \(rows.count) 行（疑被撑开）")
+        }
+        // 每 chip 不许被压窄截断：字号 13（iPad regular 宽再 ×1.07），
+        // 宽下限按字数×12 + 左右 padding 16 − 容差 2 估。
+        for (chip, charCount) in zip(chips, [2, 3, 3, 5, 3]) {
+            XCTAssertGreaterThanOrEqual(chip.frame.width,
+                                        CGFloat(charCount) * 12 + 14,
+                                        "chip \(chip.identifier) 宽 \(chip.frame.width) 过窄，疑被截断")
+        }
         for (index, row) in rows.enumerated() {
             for (prev, next) in zip(row, row.dropFirst()) {
                 let gap = next.frame.minX - prev.frame.maxX
@@ -261,7 +287,7 @@ final class DirectoryCompactUITests: XCTestCase {
               rows.map { "\($0.identifier)@\(Int($0.frame.minY))" }.joined(separator: ","))
         shot(isPad ? "directory-compact-tiyu-ipad" : "directory-compact-tiyu-iphone")
 
-        // iPhone 兼容模式实测 6 行（标题 inline 后应更多），iPad ≥10
+        // iPhone 真实分辨率下首屏只会更多行，维持 ≥6 旧门槛；iPad ≥10
         XCTAssertGreaterThanOrEqual(rows.count, isPad ? 10 : 6,
                                     "首屏可见学科行只有 \(rows.count)，目录仍不够连续紧凑")
         XCTAssertLessThanOrEqual(g.median, 8, "学科行之间间隙中位数 \(g.median)pt，仍有大块留白")

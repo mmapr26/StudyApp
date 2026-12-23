@@ -26,6 +26,11 @@ struct QuizCustomDescriptor {
     var submitted: Bool = false
     var initialIndex: Int = 0
     var chapterLabels: [String: String] = [:]
+    /// v2.13.10 章节随机：用户所选题量（20/30）与分类 id，
+    /// 结算记录据此回看；其余模式为 nil。
+    var requestedCount: Int? = nil
+    var chapterId: String? = nil
+    var knowledgeTitles: [String: String] = [:]
 }
 
 /// 章节标签 / 卡片星级 / 知识点标题（由生效内容现建，统计与专项共用）。
@@ -286,6 +291,11 @@ struct QuizMockSetupView: View {
         store.questions.filter { scope.contains($0) }.count
     }
 
+    /// 模考记录只列模考（章节随机记录在章节设置页回看）。
+    private var mockOnlyRecords: [QuizMockRecord] {
+        store.mockRecords.filter { !$0.isChapterRandom }
+    }
+
     var body: some View {
         List {
             if let active = store.activeMockSession {
@@ -386,9 +396,9 @@ struct QuizMockSetupView: View {
                     .lineSpacing(4)
             }
 
-            if !store.mockRecords.isEmpty {
+            if !mockOnlyRecords.isEmpty {
                 Section("模考记录") {
-                    ForEach(store.mockRecords) { record in
+                    ForEach(mockOnlyRecords) { record in
                         NavigationLink {
                             QuizMockReportView(record: record, context: context)
                         } label: {
@@ -435,7 +445,14 @@ struct QuizMockSetupView: View {
     }
 }
 
-// MARK: 模考成绩单
+// MARK: 成绩单 / 错题分析（模考与章节随机共用）
+//
+// 模考：分数 + 章节分布 + 逐题回顾（原样）。
+// 章节随机（record.isChapterRandom）：分数/正确率/用时 + 按题型、
+// 按章节、按知识点归类 + 错题列表（题干/我的答案/正确答案/解析）+
+// 一键重练错题（错题重练会话：选项重排、连对 2 次移出错题本，
+// 与错题本同规）。错题自动进错题本由交卷判分 recordAnswer 保证，
+// 本页只读 store.wrongQuestions() 核对并明示。
 
 struct QuizMockReportView: View {
     let record: QuizMockRecord
@@ -445,6 +462,17 @@ struct QuizMockReportView: View {
     @State private var descriptor: QuizCustomDescriptor?
     @State private var showReview = false
 
+    private var isChapterRandom: Bool { record.isChapterRandom }
+
+    /// 本组题目（按记录顺序；题库已更新缺题时跳过，不崩）。
+    private var questions: [QuizQuestion] {
+        record.questionIds.compactMap { store.question(id: $0) }
+    }
+
+    private var wrongQuestions: [QuizQuestion] {
+        questions.filter { !$0.isCorrect(selected: record.selections[$0.id] ?? []) }
+    }
+
     var body: some View {
         List {
             Section {
@@ -452,12 +480,23 @@ struct QuizMockReportView: View {
                     Text("\(record.score) 分")
                         .appFont(40, .bold)
                         .foregroundColor(AppTheme.blue)
-                        .accessibilityIdentifier("quiz.mock.report.score")
+                        .accessibilityIdentifier(isChapterRandom
+                            ? "quiz.chapterRandom.report.score"
+                            : "quiz.mock.report.score")
                     Text("答对 \(record.correctCount) / \(record.total) 题 · 正确率 \(quizPercentText(record.accuracy))")
                         .appFont(16, .semibold)
-                    Text("用时 \(quizDurationText(seconds: record.elapsedSeconds)) / 限时 \(quizDurationText(seconds: record.timeLimitSeconds)) · 标记 \(record.markedIds.count) 题")
+                        .multilineTextAlignment(.center)
+                    Text(elapsedText)
                         .appFont(14, .medium)
                         .foregroundColor(AppTheme.deepSecondaryText)
+                        .multilineTextAlignment(.center)
+                    if isChapterRandom {
+                        Text(wrongBookText)
+                            .appFont(14, .semibold)
+                            .foregroundColor(wrongQuestions.isEmpty ? .green : .red)
+                            .multilineTextAlignment(.center)
+                            .accessibilityIdentifier("quiz.chapterRandom.report.wrongBook")
+                    }
                     Text(record.submittedAt.formatted(date: .abbreviated, time: .shortened))
                         .appFont(13, .medium)
                         .foregroundColor(AppTheme.deepSecondaryText)
@@ -466,26 +505,53 @@ struct QuizMockReportView: View {
                 .padding(.vertical, 10)
             }
 
+            if isChapterRandom, let typeBreakdown = record.typeBreakdown,
+               !typeBreakdown.isEmpty {
+                Section("按题型归类") {
+                    ForEach(typeBreakdown) { item in breakdownRow(item) }
+                }
+            }
+
             Section("按章节对错分布") {
-                ForEach(record.breakdown) { item in
-                    HStack {
-                        Text(item.title)
-                            .appFont(15, .medium)
-                            .lineLimit(2)
-                        Spacer()
-                        Text("对 \(item.correct) / \(item.total)")
-                            .appFont(14, .semibold)
-                            .foregroundColor(
-                                (item.accuracy ?? 1) < 0.6 ? .red : AppTheme.deepSecondaryText)
-                        Text(quizPercentText(item.accuracy))
-                            .appFont(14, .bold)
-                            .frame(width: 52, alignment: .trailing)
+                ForEach(record.breakdown) { item in breakdownRow(item) }
+            }
+
+            if isChapterRandom, let knowledgeBreakdown = record.knowledgeBreakdown,
+               !knowledgeBreakdown.isEmpty {
+                Section("按知识点归类") {
+                    ForEach(knowledgeBreakdown) { item in breakdownRow(item) }
+                }
+            }
+
+            if isChapterRandom {
+                Section("错题分析（\(wrongQuestions.count) 道）") {
+                    if wrongQuestions.isEmpty {
+                        Label("全部答对，没有错题。", systemImage: "checkmark.seal.fill")
+                            .appFont(15, .semibold)
+                            .foregroundColor(.green)
+                            .accessibilityIdentifier("quiz.chapterRandom.report.wrongEmpty")
+                    } else {
+                        ForEach(Array(wrongQuestions.enumerated()), id: \.element.id) { index, question in
+                            wrongQuestionRow(index: index, question: question)
+                        }
                     }
-                    .padding(.vertical, 2)
                 }
             }
 
             Section {
+                if isChapterRandom, !wrongQuestions.isEmpty {
+                    Button {
+                        openWrongRetry()
+                    } label: {
+                        Label("一键重练错题（\(wrongQuestions.count) 道）",
+                              systemImage: "arrow.counterclockwise.circle.fill")
+                            .appFont(16, .bold)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("quiz.chapterRandom.retryWrong")
+                }
                 Button {
                     openReview(startAtFirstWrong: false)
                 } label: {
@@ -508,12 +574,14 @@ struct QuizMockReportView: View {
             }
         }
         .pageListStyle()
-        .navigationTitle("成绩单")
+        .navigationTitle(isChapterRandom ? "成绩与错题分析" : "成绩单")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("关闭") { dismiss() }
-                    .accessibilityIdentifier("quiz.mock.report.close")
+                    .accessibilityIdentifier(isChapterRandom
+                        ? "quiz.chapterRandom.report.close"
+                        : "quiz.mock.report.close")
             }
         }
         .navigationDestination(isPresented: $showReview) {
@@ -521,6 +589,136 @@ struct QuizMockReportView: View {
                 QuizSessionView(custom: descriptor)
             }
         }
+    }
+
+    private var elapsedText: String {
+        if isChapterRandom {
+            let requested = record.requestedCount.map { "所选 \($0) 题 · " } ?? ""
+            return "\(requested)实际 \(record.total) 题 · 用时 \(quizDurationText(seconds: record.elapsedSeconds)) · 标记 \(record.markedIds.count) 题"
+        }
+        return "用时 \(quizDurationText(seconds: record.elapsedSeconds)) / 限时 \(quizDurationText(seconds: record.timeLimitSeconds)) · 标记 \(record.markedIds.count) 题"
+    }
+
+    /// 错题是否已在错题本里（交卷判分自动入本；重练连对掌握后
+    /// 回看旧记录时可能已移出，按当前状态如实说）。
+    private var wrongBookText: String {
+        let wrongIds = Set(wrongQuestions.map(\.id))
+        guard !wrongIds.isEmpty else { return "本组无错题，错题本无新增。" }
+        let inBook = store.wrongQuestions().filter { wrongIds.contains($0.id) }.count
+        if inBook == wrongIds.count {
+            return "错题已自动加入错题本（\(inBook) 道）。"
+        }
+        return "本组错题 \(wrongIds.count) 道，其中 \(inBook) 道仍在错题本（已掌握的已移出）。"
+    }
+
+    private func breakdownRow(_ item: QuizChapterBreakdown) -> some View {
+        HStack(spacing: 10) {
+            Text(item.title)
+                .appFont(15, .medium)
+                .lineLimit(2)
+            Spacer(minLength: 4)
+            Text("对 \(item.correct) / \(item.total)")
+                .appFont(14, .semibold)
+                .foregroundColor(
+                    (item.accuracy ?? 1) < 0.6 ? .red : AppTheme.deepSecondaryText)
+                .lineLimit(1)
+                .fixedSize()
+            Text(quizPercentText(item.accuracy))
+                .appFont(14, .bold)
+                .frame(width: 52, alignment: .trailing)
+        }
+        .padding(.vertical, 2)
+    }
+
+    /// 错题行：题干 + 我的答案 + 正确答案 + 解析 + 知识点标签。
+    private func wrongQuestionRow(index: Int, question: QuizQuestion) -> some View {
+        let mine = record.selections[question.id] ?? []
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text("错题 \(index + 1)")
+                    .appFont(13, .bold)
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(Color.red.opacity(0.85))
+                    .cornerRadius(999)
+                Text(question.type.title)
+                    .appFont(13, .semibold)
+                    .foregroundColor(AppTheme.deepSecondaryText)
+                    .lineLimit(1)
+                if mine.isEmpty {
+                    Text("未答")
+                        .appFont(13, .bold)
+                        .foregroundColor(.orange)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 4)
+            }
+            if let material = question.material, !material.isEmpty {
+                Text(material)
+                    .appFont(14, .medium)
+                    .foregroundColor(AppTheme.deepSecondaryText)
+                    .lineSpacing(5)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text(question.stem)
+                .appFont(16, .semibold)
+                .foregroundColor(.primary)
+                .lineSpacing(5)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("quiz.chapterRandom.wrong.\(question.id)")
+            Text("我的答案：\(answerText(keys: mine, question: question))")
+                .appFont(15, .medium)
+                .foregroundColor(.red)
+                .lineSpacing(5)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("正确答案：\(answerText(keys: question.answer, question: question))")
+                .appFont(15, .semibold)
+                .foregroundColor(.green)
+                .lineSpacing(5)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("解析：\(question.explanation.isEmpty ? "暂无解析。" : question.explanation)")
+                .appFont(15, .medium)
+                .foregroundColor(.primary)
+                .lineSpacing(5)
+                .fixedSize(horizontal: false, vertical: true)
+            if !question.knowledgeTags.isEmpty {
+                Text("知识点：\(question.knowledgeTags.joined(separator: "、"))")
+                    .appFont(13, .medium)
+                    .foregroundColor(AppTheme.deepSecondaryText)
+                    .lineSpacing(4)
+            }
+        }
+        .padding(.vertical, 6)
+    }
+
+    /// 答案文案：字母 + 选项原文，未答明示。
+    private func answerText(keys: [String], question: QuizQuestion) -> String {
+        guard !keys.isEmpty else { return "未答" }
+        let byKey = Dictionary(uniqueKeysWithValues: question.options.map { ($0.key, $0.text) })
+        return keys.sorted().map { key in
+            let text = byKey[key.uppercased()] ?? ""
+            return text.isEmpty ? key.uppercased() : "\(key.uppercased()). \(text)"
+        }.joined(separator: "；")
+    }
+
+    /// 一键重练错题：走错题重练会话（filter .wrong → 选项重排、
+    /// 逐题判分、连对 2 次掌握移出错题本，与错题本同规）。
+    private func openWrongRetry() {
+        descriptor = QuizCustomDescriptor(
+            id: "wrongRetry-\(record.id)-\(UUID().uuidString)",
+            title: "错题重练",
+            questionIds: wrongQuestions.map(\.id),
+            mode: .practice,
+            filter: .wrong,
+            kind: "wrongRetry",
+            forceRestart: true,
+            chapterLabels: context.chapterLabels,
+            knowledgeTitles: context.knowledgeTitles
+        )
+        showReview = true
     }
 
     private func openReview(startAtFirstWrong: Bool) {

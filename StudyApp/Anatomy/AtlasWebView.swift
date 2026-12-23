@@ -46,6 +46,8 @@ import WebKit
 //    图谱不做预热（只在用户点开时创建，避免体育 Tab 一进就吃内存）。
 
 struct AtlasWebViewScreen: View {
+    /// v2.13.11 卡片深链：打开后定位到对应结构+剥离档（nil=普通打开）。
+    var deepLink: AtlasDeepLink? = nil
     @EnvironmentObject var display: DisplaySettings
     @ObservedObject private var session = AtlasSession.shared
     // 必须直接观察 store（同 AnatomyWebViewScreen 的实测教训：
@@ -90,7 +92,7 @@ struct AtlasWebViewScreen: View {
             }
         }
         .background(AppTheme.pageBackground)
-        .onAppear { session.beginScreenPresentation() }
+        .onAppear { session.beginScreenPresentation(deepLink: deepLink) }
         .onDisappear { session.endScreenPresentation() }
     }
 
@@ -144,6 +146,12 @@ final class AtlasStatusStore: ObservableObject {
     private var visibleCount: Int?
     private var structureName: String?
     private var examState: String?
+    /// v2.13.11 覆盖层上报：剥离档/聚焦结构/排列/入口/帧率（UI 测试断言）。
+    private var peelName: String?
+    private var focusName: String?
+    private var arrangeName: String?
+    private var entryName: String?
+    private var fpsValue: String?
     /// 诊断尾巴：已服务资源路径 + 页面心跳，失败时拼进 status，
     /// 让 UI 测试日志能直接看到卡在哪一步（不依赖页面 JS 自救）。
     private var servedPaths: [String] = []
@@ -186,6 +194,18 @@ final class AtlasStatusStore: ObservableObject {
         rebuildStatus()
     }
 
+    func noteOverlay(type: String, key: String) {
+        switch type {
+        case "peel": peelName = key
+        case "focus": focusName = key
+        case "arrange": arrangeName = key
+        case "entry": entryName = key
+        case "fps": fpsValue = key
+        default: return
+        }
+        rebuildStatus()
+    }
+
     func noteServed(_ path: String) {
         if !servedPaths.contains(path) { servedPaths.append(path) }
     }
@@ -213,6 +233,11 @@ final class AtlasStatusStore: ObservableObject {
         visibleCount = nil
         structureName = nil
         examState = nil
+        peelName = nil
+        focusName = nil
+        arrangeName = nil
+        entryName = nil
+        fpsValue = nil
         servedPaths = []
         diagLog = []
         status = "loading"
@@ -224,6 +249,11 @@ final class AtlasStatusStore: ObservableObject {
         if let visibleCount { parts.append("visible=\(visibleCount)") }
         if let structureName { parts.append("structure=\(structureName)") }
         if let examState { parts.append("exam=\(examState)") }
+        if let peelName { parts.append("peel=\(peelName)") }
+        if let focusName { parts.append("focus=\(focusName)") }
+        if let arrangeName { parts.append("arrange=\(arrangeName)") }
+        if let entryName { parts.append("entry=\(entryName)") }
+        if let fpsValue { parts.append("fps=\(fpsValue)") }
         status = parts.isEmpty ? "loading" : parts.joined(separator: " ")
     }
 }
@@ -352,6 +382,13 @@ final class AtlasSession: ObservableObject {
         timeoutTask?.cancel()
         timeoutTask = nil
         AppLog.event(.webview, "atlasModelLoaded")
+        applyPendingDeepLinkIfReady()
+    }
+
+    private func applyPendingDeepLinkIfReady() {
+        guard store.phase == .loaded, let link = pendingDeepLink, let webView else { return }
+        pendingDeepLink = nil
+        webView.evaluateJavaScript(link.javaScript, completionHandler: nil)
     }
 
     fileprivate func noteBootError(_ message: String) {
@@ -380,8 +417,16 @@ final class AtlasSession: ObservableObject {
 
     // MARK: 正式页呈现
 
-    func beginScreenPresentation() {
+    /// 待应用的卡片深链：模型未就绪时先挂起，modelLoaded 后再注入；
+    /// 保活实例已就绪时 onAppear 直接注入（第二次打开也定位）。
+    private var pendingDeepLink: AtlasDeepLink?
+
+    func beginScreenPresentation(deepLink: AtlasDeepLink? = nil) {
         isInScreen = true
+        if let deepLink {
+            pendingDeepLink = deepLink
+            applyPendingDeepLinkIfReady()
+        }
         // 互斥：图谱打开时停掉解剖模块预热实例，避免两个大 WebGL
         // 页面同时驻留（解剖正式页不在屏时才销毁，见其 teardown）。
         AnatomySession.shared.teardownPrewarmIfIdle()
@@ -449,6 +494,10 @@ final class AtlasSession: ObservableObject {
                 case "exam":
                     if let key = body["key"] as? String {
                         self.store.noteExam(key)
+                    }
+                case "peel", "focus", "arrange", "entry", "fps":
+                    if let key = body["key"] as? String {
+                        self.store.noteOverlay(type: type, key: key)
                     }
                 case "diag":
                     if let key = body["key"] as? String {
@@ -589,7 +638,7 @@ final class AtlasSchemeHandler: NSObject, WKURLSchemeHandler {
                     "Content-Type": Self.mimeTypes[ext] ?? "application/octet-stream",
                     "Content-Length": "\(data.count)",
                     "Access-Control-Allow-Origin": "*",
-                    "Cache-Control": "no-cache",
+                    "Cache-Control": "public, max-age=31536000, immutable",
                 ]
                 let response = HTTPURLResponse(url: requestURL, statusCode: 200,
                                                httpVersion: "HTTP/1.1",

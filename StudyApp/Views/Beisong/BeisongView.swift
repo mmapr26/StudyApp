@@ -375,8 +375,8 @@ struct BeisongView: View {
         // 左对齐紧凑流式排布（2026-12-20 用户截图圈出横向大空档）：
         // 原 LazyVGrid 三列 flexible 把列宽均分给短 chip，列内空白
         // 就是截图里的大空档。改 DirectoryChipFlowLayout 按固有宽
-        // 紧贴排（横向间距 7、行距 6），侧栏 340 / 窄侧栏 300 /
-        // iPhone 兼容宽 320 都自动换行，全部露全、不截断。
+        // 紧贴排（横向间距 7、行距 6），侧栏 340 / 窄侧栏 300
+        // 自动换行；iPhone 真实宽（≥375）一行排满，全部露全、不截断。
         DirectoryChipFlowLayout {
             partChip(label: "全部", id: "全部")
             ForEach(parts) { part in

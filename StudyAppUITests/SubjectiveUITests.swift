@@ -24,7 +24,12 @@ final class SubjectiveUITests: XCTestCase {
 
     private func launch(seed: Bool, reset: Bool,
                         fontSize: String = "standard") {
+        // 迁移标记必须带：全新安装首启时 DisplaySettings.init 会把
+        // 字号改写（iPhone 强制标准 / 存量特大降标准），不带标记时
+        // -display.fontSize extraLarge 可能被迁移吃掉、特大没真生效。
         var arguments = ["-display.fontSize", fontSize,
+                         "-display.phoneFontShrinkMigrated", "YES",
+                         "-display.fontMaxMigrated", "YES",
                          "-uitest-clear-compare-basket"]
         if seed { arguments.append("-uitest-subjective-seed") }
         if reset { arguments.append("-uitest-subjective-reset") }
@@ -50,11 +55,20 @@ final class SubjectiveUITests: XCTestCase {
     }
 
     /// 滚到元素可点为止（刷题首页较长，主观题入口可能在首屏下方）。
+    /// 小步拖动 + 过冲反向拖回：整屏 swipeUp 带惯性，特大字号下
+    /// 首页更长、入口更深，一甩把入口甩过屏顶后越滚越远（双端
+    /// 共同失败嫌疑）；按目标 frame 相对窗口的位置决定拖向。
     private func scrollToHittable(_ target: XCUIElement) {
-        var attempts = 0
-        while !target.isHittable, attempts < 6 {
-            app.swipeUp()
-            attempts += 1
+        let win = app.windows.firstMatch
+        for _ in 0..<16 where !target.isHittable {
+            let overshot = target.exists
+                && target.frame.maxY < win.frame.minY + 60
+            let start = win.coordinate(withNormalizedOffset:
+                CGVector(dx: 0.5, dy: overshot ? 0.40 : 0.72))
+            let end = win.coordinate(withNormalizedOffset:
+                CGVector(dx: 0.5, dy: overshot ? 0.62 : 0.50))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            _ = target.waitForExistence(timeout: 1)
         }
     }
 
@@ -64,15 +78,11 @@ final class SubjectiveUITests: XCTestCase {
         quizTab.tap()
         let entry = element("quiz.subjectiveEntry")
         // 入口在刷题首页首屏下方，List 懒加载行不在无障碍树里，
-        // 先逐屏上滑找它（实测 iPhone 首屏只有头部/科目/错题收藏）。
-        var attempts = 0
-        while !entry.exists, attempts < 8 {
-            app.swipeUp()
-            attempts += 1
-        }
+        // 小步拖动找它（实测 iPhone 首屏只有头部/科目/错题收藏；
+        // 整屏 swipeUp 易过冲，见 scrollToHittable）。
+        scrollToHittable(entry)
         XCTAssertTrue(entry.waitForExistence(timeout: 5),
                       "刷题页没有主观题入口")
-        scrollToHittable(entry)
         XCTAssertTrue(entry.isHittable, "主观题入口不可点")
         add(XCTAttachment(screenshot: app.screenshot()))
         entry.tap()
@@ -143,11 +153,8 @@ final class SubjectiveUITests: XCTestCase {
         scrollToHittable(memorizedButton)
         memorizedButton.tap()
         let favoriteButton = element("subjective.favorite")
-        var favoriteAttempts = 0
-        while !favoriteButton.isHittable, favoriteAttempts < 6 {
-            app.swipeDown()
-            favoriteAttempts += 1
-        }
+        scrollToHittable(favoriteButton)
+        XCTAssertTrue(favoriteButton.isHittable, "收藏按钮滚不到可点位置")
         favoriteButton.tap()
 
         // 回列表：只看未背·模糊时已背题被过滤掉；切回全部能看到已背标记。
@@ -204,10 +211,7 @@ final class SubjectiveUITests: XCTestCase {
                       "没进题目列表")
 
         let firstQuestion = element("subjective.question.subj-seed-001")
-        for _ in 0..<6 where !firstQuestion.isHittable {
-            app.swipeUp()
-            _ = firstQuestion.waitForExistence(timeout: 1)
-        }
+        scrollToHittable(firstQuestion)
         XCTAssertTrue(firstQuestion.waitForExistence(timeout: 10),
                       "列表没有种子题")
         XCTAssertTrue(firstQuestion.isHittable, "种子题行不可点")
@@ -218,6 +222,8 @@ final class SubjectiveUITests: XCTestCase {
         let window = app.windows.firstMatch.frame
         let stem = element("subjective.stem")
         XCTAssertTrue(stem.waitForExistence(timeout: 10), "详情没有题干")
+        // 等导航转场结束再量 frame（中间态 frame 会漂移）。
+        Thread.sleep(forTimeInterval: 0.6)
         let navBar = app.navigationBars.firstMatch
         XCTAssertTrue(navBar.waitForExistence(timeout: 5), "详情没有导航栏")
         XCTAssertGreaterThanOrEqual(stem.frame.minY, navBar.frame.maxY - 1,
@@ -231,12 +237,10 @@ final class SubjectiveUITests: XCTestCase {
         stemShot.lifetime = .keepAlways
         add(stemShot)
 
-        // 滚到自评/上下题区（下一题可用，以它可点为滚到位标志）。
+        // 滚到自评/上下题区（下一题可用，以它可点为滚到位标志；
+        // 小步拖动，内容短时不把自评区甩出屏顶）。
         let next = element("subjective.next")
-        for _ in 0..<8 where !next.isHittable {
-            app.swipeUp()
-            _ = next.waitForExistence(timeout: 1)
-        }
+        scrollToHittable(next)
         XCTAssertTrue(next.waitForExistence(timeout: 10), "详情没有下一题按钮")
         XCTAssertTrue(next.isHittable, "下一题滚不到可点位置（被盖住）")
 

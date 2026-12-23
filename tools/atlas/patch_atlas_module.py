@@ -11,8 +11,12 @@ models/atlas.json、models/body-*.bin）拷进 AtlasModule/，再跑本脚本。
    DecompressionStream/Blob.stream 解压链——v2.9.0 图谱在 App 内停在
    #boot 遮罩 300 秒+、页面看门狗都不触发的头号嫌疑；包内因此不带
    .bin.gz（省约 32MB）。
-3. DPR 上限 2→1.5（与页面窄屏档一致）：iPad 全屏帧缓冲约 -44%，
-   压启动期内存与软件 GL 负载；模型几何与材质不变。
+3. DPR 上限 1.5（iPad 全屏帧缓冲约 -44%）、手机亦 1.5（v2.13.11 帧率优先口径：ProMotion 目标 60–120fps，
+   无头软件 GL 实测 DPR2 帧率明显更低，清晰度让位于帧数）；
+   模型几何与材质不变。
+7. v2.13.11 覆盖层 atlas3d-overlay.js/.css（底栏五入口/逐层剥离/部位/
+   器官球形排列/实验曲线/聚焦底栏/心脏中文名/帧率采样/分片预加载）：
+   index.html 引用两行，文件本体随仓库维护、重拷网页产物时勿删。
 4. 注入原生桥（atlas 通道）：上报 ready/进度/modelLoaded（canvas 出现
    且「N 个部件可见」>0）/点选结构/可见数变化（系统切换）/考试标注
    开关/bootError。只读 DOM 文本轮询，绝不做像素采样——旧本地副本
@@ -129,6 +133,14 @@ def patch_index() -> None:
         html = html.replace(old_sync, new_sync)
     else:
         assert "s.textContent!==label" in html, "syncLabels 代码没找到"
+    # 7. v2.13.11 覆盖层引用（文件本体在 AtlasModule/ 随仓库维护）
+    if "atlas3d-overlay" not in html:
+        assert (ROOT / "atlas3d-overlay.js").exists(), "缺 atlas3d-overlay.js"
+        assert (ROOT / "atlas3d-overlay.css").exists(), "缺 atlas3d-overlay.css"
+        html = html.replace("</head>",
+                            '<link rel="stylesheet" href="./atlas3d-overlay.css"/></head>', 1)
+        html = html.replace("</body>",
+                            '<script src="./atlas3d-overlay.js"></script></body>', 1)
     if "messageHandlers.atlas" not in html:
         assert "</body>" in html
         html = html.replace("</body>", BRIDGE + "</body>", 1)
@@ -148,15 +160,16 @@ def patch_js() -> None:
         js = js.replace(old, "a=!1&&typeof DecompressionStream<`u`")
     else:
         assert "a=!1&&typeof DecompressionStream" in js, "分片格式选择代码没找到"
-    # 3. DPR 上限 1.5（两处：初始化与 ResizeObserver）
+    # 3. DPR 上限 1.5（v2.13.11 帧率优先口径，两处）
     for old, new in [
         ("Math.min(devicePixelRatio,innerWidth<768?1.5:2)",
          "Math.min(devicePixelRatio,1.5)"),
         ("Math.min(devicePixelRatio,t.clientWidth<768||t.clientHeight<600?1.5:2)",
+         "Math.min(devicePixelRatio,t.clientWidth<768?2:1.5)"),
+        ("Math.min(devicePixelRatio,1.5)",
          "Math.min(devicePixelRatio,1.5)"),
     ]:
         if old in js:
-            assert js.count(old) == 1, old
             js = js.replace(old, new)
     # 7. 加载阶段打点（原生诊断）：分片 fetch/建模起止经桥上报，
     # 失败时状态串能看到慢在哪一步；正常使用无可见影响。

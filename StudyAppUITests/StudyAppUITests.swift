@@ -995,4 +995,275 @@ final class StudyAppUITests: XCTestCase {
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
+
+    // MARK: - v2.13.11 自由笔记式 3D 医学模型
+
+    private func openAtlas3D() {
+        let tiyuTab = app.buttons["学科体育"]
+        XCTAssertTrue(tiyuTab.waitForExistence(timeout: 15), "没有「学科体育」入口")
+        tiyuTab.firstMatch.tap()
+        let row = app.staticTexts["人体图谱"]
+        // 小步拖侧栏到入口可点为止：只等 exists 就 tap，入口半露在
+        // 屏边时点按会落空/点到相邻行；拖过头（入口甩到屏顶上方）
+        // 反向拖回。竖屏（特大字号用例）侧栏仍在左侧，dx 0.16 同样落栏内。
+        var swipes = 0
+        while !row.isHittable && swipes < 14 {
+            let overshot = row.exists
+                && row.frame.maxY < app.windows.firstMatch.frame.minY + 60
+            let start = app.coordinate(withNormalizedOffset:
+                CGVector(dx: 0.16, dy: overshot ? 0.40 : 0.72))
+            let end = app.coordinate(withNormalizedOffset:
+                CGVector(dx: 0.16, dy: overshot ? 0.62 : 0.48))
+            start.press(forDuration: 0.1, thenDragTo: end)
+            swipes += 1
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "目录里没有「人体图谱」入口")
+        XCTAssertTrue(row.isHittable, "「人体图谱」入口滚不到可点位置 frame=\(row.frame)")
+        row.tap()
+        let status = atlas3DStatus(timeout: 240, contains: "modelLoaded")
+        XCTAssertTrue(status.contains("modelLoaded"),
+                      "人体图谱未加载完成（最后状态：\(status)）")
+    }
+
+    private func atlas3DStatus(timeout: TimeInterval, contains needle: String) -> String {
+        let deadline = Date().addingTimeInterval(timeout)
+        var last = ""
+        while Date() < deadline {
+            let fresh = app.descendants(matching: .any)["atlas.status"].firstMatch
+            if fresh.exists, !fresh.label.isEmpty {
+                last = fresh.label
+                if last.contains(needle) || last.hasPrefix("failed") { return last }
+            }
+            Thread.sleep(forTimeInterval: 2)
+        }
+        return last
+    }
+
+    private func atlas3DShot(_ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    /// 底栏五入口 + 器官球形排列 + 列表切换 + 点结构聚焦出中文标签 +
+    /// 层次剥离滑杆 + 帧率采样上报。验收截图：球形/层次/聚焦各一张。
+    func testAtlas3DFreeNotesFlow() {
+        openAtlas3D()
+        for entry in ["搜索", "层次", "部位", "器官", "实验"] {
+            XCTAssertTrue(app.buttons[entry].firstMatch.waitForExistence(timeout: 20),
+                          "底栏缺「\(entry)」入口")
+        }
+        // 器官 → 球形排列（默认）
+        app.buttons["器官"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["球形排列"].firstMatch.waitForExistence(timeout: 15),
+                      "器官面板没有球形排列切换")
+        XCTAssertTrue(app.buttons["心脏"].firstMatch.waitForExistence(timeout: 15),
+                      "球形菜单里没有「心脏」")
+        atlas3DShot("atlas3d-sphere")
+        XCTAssertTrue(atlas3DStatus(timeout: 15, contains: "arrange=sphere").contains("arrange=sphere"),
+                      "球形排列未上报")
+        // 切列表 → 搜右心室 → 点选定位
+        app.buttons["列表排列"].firstMatch.tap()
+        // 面板搜索框是 <input type="search">，WebKit 无障碍类型是
+        // searchField 而非 textField，只查 textFields 可能永远找不到；
+        // 按 label 跨类型找。
+        let search = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "搜索结构列表")).firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "结构列表没有搜索框")
+        search.tap(); search.typeText("右心室")
+        let item = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "右心室")).firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 10), "结构列表搜不到右心室")
+        // 过滤后条目在面板列表顶部；等可点再点，防列表重排中间态点空。
+        let itemDeadline = Date().addingTimeInterval(10)
+        while Date() < itemDeadline && !item.isHittable {
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        XCTAssertTrue(item.isHittable, "右心室条目不可点 frame=\(item.frame)")
+        item.tap()
+        let focused = atlas3DStatus(timeout: 60, contains: "focus=右心室")
+        XCTAssertTrue(focused.contains("focus=右心室"), "点结构未聚焦右心室（状态：\(focused)）")
+        let selected = atlas3DStatus(timeout: 60, contains: "structure=右心室")
+        XCTAssertTrue(selected.contains("structure=右心室"),
+                      "选中结构中文名不是右心室（状态：\(selected)）")
+        // 单结构聚焦底栏三按钮（chip 选中后才 show，等到可点，
+        // 只验 exists 会把 display:none 的隐藏按钮也算通过）
+        for action in ["聚焦", "单独观察", "隐藏"] {
+            let button = app.buttons[action].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 15),
+                          "聚焦底栏缺「\(action)」")
+            let deadline = Date().addingTimeInterval(10)
+            while Date() < deadline && !button.isHittable {
+                Thread.sleep(forTimeInterval: 0.3)
+            }
+            XCTAssertTrue(button.isHittable,
+                          "聚焦底栏「\(action)」不可点 frame=\(button.frame)")
+        }
+        atlas3DShot("atlas3d-focus")
+        // 层次入口逐层剥离（血管神经 → 骨骼）
+        app.buttons["层次"].firstMatch.tap()
+        let peeled = atlas3DStatus(timeout: 60, contains: "peel=骨骼")
+        XCTAssertTrue(peeled.contains("peel=骨骼"), "层次剥离未切到骨骼档（状态：\(peeled)）")
+        // visible 由页面在系统开关切换后异步上报，peel 先到；
+        // 必须单独等 visible=296，拿 peel 到达那一刻的状态串
+        // 断言 visible 是竞态（大概率还是上一档的可见数）。
+        let visible = atlas3DStatus(timeout: 60, contains: "visible=296")
+        XCTAssertTrue(visible.contains("visible=296"),
+                      "骨骼档可见部件应为 296（状态：\(visible)）")
+        atlas3DShot("atlas3d-peel")
+        // 帧率采样：5 秒窗口上报 fps=（模拟器软件 GL 只断言有采样且 >0，
+        // 真机 60/120fps 由真机确认；见汇报性能口径）。首个窗口可能
+        // 在模型加载卡顿期采到 fps=0，之后每 5 秒刷新——轮询等到
+        // >0 的采样，不拿第一串 fps= 就判。
+        var fpsValue = 0
+        var fpsStatus = ""
+        let fpsDeadline = Date().addingTimeInterval(40)
+        while Date() < fpsDeadline && fpsValue <= 0 {
+            fpsStatus = atlas3DStatus(timeout: 6, contains: "fps=")
+            if let range = fpsStatus.range(of: "fps=") {
+                fpsValue = Int(fpsStatus[range.upperBound...]
+                    .prefix(while: { $0.isNumber })) ?? 0
+            }
+            if fpsValue <= 0 { Thread.sleep(forTimeInterval: 2) }
+        }
+        XCTAssertGreaterThan(fpsValue, 0,
+                             "帧率采样应 >0（最后状态：\(fpsStatus)）")
+    }
+
+    /// 部位卡片 + 实验曲线（心率 72 / 呼吸 12）可达。
+    func testAtlas3DRegionsAndLab() {
+        openAtlas3D()
+        app.buttons["部位"].firstMatch.tap()
+        for region in ["头颈", "胸部", "腹部与骨盆", "手臂与手", "腿部与足"] {
+            XCTAssertTrue(app.buttons[region].firstMatch.waitForExistence(timeout: 15),
+                          "部位面板缺「\(region)」卡片")
+        }
+        app.buttons["实验"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "72 次/分"))
+            .firstMatch.waitForExistence(timeout: 15), "实验面板没有心率 72 次/分")
+        // 同面板元素也等出现（WebView 无障碍树刷新有延迟，
+        // 即时 exists 可能量到面板展开前的旧树）。
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "12 次/分"))
+            .firstMatch.waitForExistence(timeout: 10), "实验面板没有呼吸 12 次/分")
+        XCTAssertTrue(app.buttons["表面细节"].firstMatch.waitForExistence(timeout: 10),
+                      "心脏缺表面细节切换")
+        XCTAssertTrue(app.buttons["解剖分区"].firstMatch.waitForExistence(timeout: 10),
+                      "心脏缺解剖分区切换")
+        atlas3DShot("atlas3d-lab")
+    }
+
+    /// 卡片页嵌入 3D 模型：运动解剖卡「肝的功能」展开模型块 + 深链入口。
+    /// 验收截图：嵌卡片一张。
+    func testAtlas3DCardEmbed() {
+        let tiyuTab = app.buttons["学科体育"]
+        XCTAssertTrue(tiyuTab.waitForExistence(timeout: 15), "没有「学科体育」入口")
+        tiyuTab.firstMatch.tap()
+        let search = app.textFields["tiyu.sidebarSearch"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 15), "体育目录没有搜索框")
+        search.tap(); search.typeText("肝的功能")
+        // 同名文本会出现三处：侧栏搜索命中、详情子章节卡行、卡详情
+        // 标题。按 frame 区分：横屏侧栏宽 340，侧栏命中 minX 在
+        // 340 以内，详情栏卡行 minX 在 340 以右。只取 firstMatch
+        // 会反复点侧栏命中、永远进不了卡详情。
+        func titleElement(inDetailPane: Bool) -> XCUIElement? {
+            let query = app.staticTexts.matching(
+                NSPredicate(format: "label == %@", "肝的功能"))
+            for i in 0..<query.count {
+                let el = query.element(boundBy: i)
+                if (el.frame.minX > 345) == inDetailPane { return el }
+            }
+            return nil
+        }
+        var hit: XCUIElement?
+        let hitDeadline = Date().addingTimeInterval(15)
+        while Date() < hitDeadline && hit == nil {
+            hit = titleElement(inDetailPane: false)
+            if hit == nil { Thread.sleep(forTimeInterval: 0.5) }
+        }
+        XCTAssertNotNil(hit, "搜不到「肝的功能」卡")
+        hit?.tap()
+        var cardRow: XCUIElement?
+        let rowDeadline = Date().addingTimeInterval(15)
+        while Date() < rowDeadline && cardRow == nil {
+            cardRow = titleElement(inDetailPane: true)
+            if cardRow == nil { Thread.sleep(forTimeInterval: 0.5) }
+        }
+        XCTAssertNotNil(cardRow, "子章节卡列表没有「肝的功能」")
+        // 卡行可能在子章节列表下方：在详情栏内小步拖到可点再点。
+        var rowSwipes = 0
+        while let row = cardRow, !row.isHittable, rowSwipes < 12 {
+            let win = app.windows.firstMatch
+            let overshot = row.frame.maxY < win.frame.minY + 60
+            let start = win.coordinate(withNormalizedOffset:
+                CGVector(dx: 0.65, dy: overshot ? 0.40 : 0.72))
+            let end = win.coordinate(withNormalizedOffset:
+                CGVector(dx: 0.65, dy: overshot ? 0.62 : 0.50))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            rowSwipes += 1
+            Thread.sleep(forTimeInterval: 0.5)
+            cardRow = titleElement(inDetailPane: true) ?? cardRow
+        }
+        XCTAssertTrue(cardRow?.isHittable ?? false,
+                      "「肝的功能」卡行滚不到可点位置")
+        cardRow?.tap()
+        let toggle = app.descendants(matching: .any)["atlas.cardEmbedToggle"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 15), "卡片页没有 3D 模型嵌入块")
+        // 嵌入块在卡内容底部：exists 不等于可点，在详情栏内小步
+        // 拖动滚到可点（整屏 swipeUp 会拖侧栏/甩过头）。
+        var swipes = 0
+        while !toggle.isHittable && swipes < 12 {
+            let win = app.windows.firstMatch
+            let overshot = toggle.frame.maxY < win.frame.minY + 60
+            let start = win.coordinate(withNormalizedOffset:
+                CGVector(dx: 0.65, dy: overshot ? 0.40 : 0.72))
+            let end = win.coordinate(withNormalizedOffset:
+                CGVector(dx: 0.65, dy: overshot ? 0.62 : 0.50))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            swipes += 1
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        XCTAssertTrue(toggle.isHittable,
+                      "3D 模型嵌入块滚不到可点位置 frame=\(toggle.frame)")
+        XCTAssertTrue(app.descendants(matching: .any)["atlas.cardEntry"].firstMatch
+                        .waitForExistence(timeout: 10),
+                      "卡片页没有图谱深链入口")
+        toggle.tap()
+        let embed = app.descendants(matching: .any)["atlas.cardEmbed"].firstMatch
+        XCTAssertTrue(embed.waitForExistence(timeout: 20), "展开后没有嵌入模型")
+        XCTAssertGreaterThan(embed.frame.height, 200,
+                             "嵌入模型高度异常 frame=\(embed.frame)")
+        Thread.sleep(forTimeInterval: 5)
+        atlas3DShot("atlas3d-card-embed")
+    }
+
+    /// 特大字号（本类只在 iPad job 跑：竖屏 + 特大不钳制 1.25×
+    /// 页面缩放）：3D 页底栏五入口单行不竖排（宽>高）、不超屏宽。
+    func testAtlas3DExtraLargeLayout() {
+        app.terminate()
+        XCUIDevice.shared.orientation = .portrait
+        app = XCUIApplication()
+        // 迁移标记同其他特大用例：保证 extraLarge 真生效，
+        // 不被首启字号迁移改写。
+        app.launchArguments = ["-display.fontSize", "extraLarge",
+                               "-display.phoneFontShrinkMigrated", "YES",
+                               "-display.fontMaxMigrated", "YES",
+                               "-display.textColor", "default"]
+        app.launch()
+        dismissUpdateAlertIfNeeded()
+        openAtlas3D()
+        let window = app.windows.firstMatch.frame
+        for entry in ["搜索", "层次", "部位", "器官", "实验"] {
+            let button = app.buttons[entry].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 20), "特大字号下底栏缺「\(entry)」")
+            XCTAssertGreaterThan(button.frame.width, button.frame.height,
+                                 "「\(entry)」竖排了（frame：\(button.frame)）")
+            XCTAssertGreaterThanOrEqual(button.frame.minX, window.minX - 1,
+                                        "「\(entry)」左缘出屏（frame：\(button.frame)）")
+            XCTAssertLessThanOrEqual(button.frame.maxX, window.maxX + 1,
+                                     "「\(entry)」超出屏宽（frame：\(button.frame)）")
+        }
+        atlas3DShot("atlas3d-extra-large")
+    }
+
 }

@@ -16,7 +16,8 @@ final class QuizPracticeTests: XCTestCase {
         order: Int = 1,
         source: String? = nil,
         type: QuizQuestionType = .single,
-        cardKey: String? = nil
+        cardKey: String? = nil,
+        knowledgeTags: [String] = []
     ) -> QuizQuestion {
         QuizQuestion(
             id: id, subject: subject,
@@ -29,7 +30,8 @@ final class QuizPracticeTests: XCTestCase {
             type: type,
             stem: "题干 \(id)",
             options: [QuizOption(key: "A", text: "甲"), QuizOption(key: "B", text: "乙")],
-            answer: ["A"], explanation: "解析 \(id)")
+            answer: ["A"], explanation: "解析 \(id)",
+            knowledgeTags: knowledgeTags)
     }
 
     private func record(attempts: Int = 1, wrongCount: Int = 0,
@@ -252,6 +254,108 @@ final class QuizPracticeTests: XCTestCase {
         let weak = QuizStatisticsEngine.weakestFirst(stats, limit: 10)
         // ch-b 正确率 0 最弱，ch-a 50% 次之；ch-c 未答不进排行。
         XCTAssertEqual(weak.map(\.key), ["beisong|ch-b", "beisong|ch-a"])
+    }
+
+    // MARK: 章节随机刷题（v2.13.10）
+
+    /// 选 20/30 题：题池够时抽满且无重复，只抽本章题池内的题。
+    func testChapterRandomSampleCounts() {
+        let pool = (0..<40).map { question("q\($0)") }
+        for requested in QuizChapterRandomEngine.countOptions {
+            let picked = QuizChapterRandomEngine.sample(
+                from: pool, requestedCount: requested)
+            XCTAssertEqual(picked.count, requested)
+            XCTAssertEqual(Set(picked.map(\.id)).count, requested)
+            XCTAssertTrue(Set(picked.map(\.id)).isSubset(of: Set(pool.map(\.id))))
+        }
+        XCTAssertEqual(QuizChapterRandomEngine.countOptions, [20, 30])
+    }
+
+    /// 本章题量不足（2 题选 20/30）：按实际量抽，不重复凑数。
+    func testChapterRandomSampleWhenPoolShort() {
+        let pool = [question("q1"), question("q2")]
+        XCTAssertEqual(QuizChapterRandomEngine.actualCount(
+            poolCount: pool.count, requestedCount: 20), 2)
+        XCTAssertEqual(QuizChapterRandomEngine.actualCount(
+            poolCount: pool.count, requestedCount: 30), 2)
+        XCTAssertEqual(QuizChapterRandomEngine.actualCount(
+            poolCount: 0, requestedCount: 20), 0)
+        for requested in [20, 30] {
+            let picked = QuizChapterRandomEngine.sample(
+                from: pool, requestedCount: requested)
+            XCTAssertEqual(Set(picked.map(\.id)), ["q1", "q2"])
+        }
+        XCTAssertTrue(QuizChapterRandomEngine.sample(
+            from: [], requestedCount: 20).isEmpty)
+    }
+
+    /// 错题分析归类：按题型、按知识点（primary 映射优先、
+    /// knowledgeTags 兜底、未标注归一组），未答按答错计。
+    func testChapterRandomBreakdowns() {
+        let questions = [
+            question("q1", type: .single),
+            question("q2", type: .multiple),
+            question("q3", type: .judgement, knowledgeTags: ["注意"]),
+            question("q4", type: .single),
+        ]
+        // q1 对、q2 错、q3 未答（算错）、q4 对。
+        let selections = ["q1": ["A"], "q2": ["B"], "q4": ["A"]]
+
+        let byType = QuizMockScorer.typeBreakdown(
+            questions: questions, selections: selections)
+        XCTAssertEqual(byType.map(\.title), ["单选", "多选", "判断"])
+        XCTAssertEqual(byType.map(\.total), [2, 1, 1])
+        XCTAssertEqual(byType.map(\.correct), [2, 0, 0])
+
+        let byKnowledge = QuizMockScorer.knowledgeBreakdown(
+            questions: questions, selections: selections,
+            primaryKnowledgeByQuestion: ["q1": "card-1", "q2": "card-1"],
+            knowledgeTitles: ["card-1": "教育的本质"])
+        XCTAssertEqual(byKnowledge.map(\.title),
+                       ["教育的本质", "注意", "未标注知识点"])
+        XCTAssertEqual(byKnowledge.map(\.total), [2, 1, 1])
+        XCTAssertEqual(byKnowledge.map(\.correct), [1, 0, 1])
+
+        XCTAssertEqual(QuizMockScorer.wrongQuestionIds(
+            questions: questions, selections: selections), ["q2", "q3"])
+    }
+
+    /// 旧模考记录 JSON（无 v2.13.10 新字段）仍可解码，新字段为 nil；
+    /// 章节随机记录带字段往返不丢。
+    func testMockRecordBackwardCompatibleDecoding() throws {
+        let legacy = """
+        {"id":"m1","title":"教基模考","scope":"beisong",
+         "questionIds":["q1"],"selections":{"q1":["A"]},"markedIds":[],
+         "startedAt":"2026-12-20T00:00:00Z",
+         "submittedAt":"2026-12-20T00:10:00Z",
+         "timeLimitSeconds":3600,"elapsedSeconds":600,"correctCount":1,
+         "breakdown":[{"key":"beisong|ch-edu-1","title":"第1章","total":1,"correct":1}]}
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let record = try decoder.decode(
+            QuizMockRecord.self, from: Data(legacy.utf8))
+        XCTAssertFalse(record.isChapterRandom)
+        XCTAssertNil(record.chapterId)
+        XCTAssertNil(record.requestedCount)
+        XCTAssertNil(record.typeBreakdown)
+        XCTAssertNil(record.knowledgeBreakdown)
+        XCTAssertEqual(record.score, 100)
+
+        var chapterRandom = record
+        chapterRandom.recordKind = "chapterRandom"
+        chapterRandom.chapterId = "ch-edu-1"
+        chapterRandom.requestedCount = 20
+        chapterRandom.typeBreakdown = [
+            QuizChapterBreakdown(key: "single", title: "单选", total: 1, correct: 1)]
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let roundTripped = try decoder.decode(
+            QuizMockRecord.self, from: encoder.encode(chapterRandom))
+        XCTAssertTrue(roundTripped.isChapterRandom)
+        XCTAssertEqual(roundTripped.chapterId, "ch-edu-1")
+        XCTAssertEqual(roundTripped.requestedCount, 20)
+        XCTAssertEqual(roundTripped.typeBreakdown?.first?.title, "单选")
     }
 
     // MARK: 错题导出

@@ -248,6 +248,19 @@ var timeLimitSeconds: Int
 var elapsedSeconds: Int
 var correctCount: Int
 var breakdown: [QuizChapterBreakdown]
+// v2.13.10 章节随机刷题复用同一份记录与落盘（mock-records.json）：
+// recordKind 为 "chapterRandom" 时是章节随机成绩，nil/"mock" 为旧模考
+// 记录（全部可选字段，旧 JSON 缺键按 nil 解码，不迁移、不丢记录）。
+// chapterId 存分类 id（教基章 id / 体育子章节合成 id），设置页按章回看；
+// requestedCount 是用户选的 20/30，实际题数看 questionIds.count；
+// typeBreakdown / knowledgeBreakdown 是错题分析的题型与知识点归类。
+var recordKind: String? = nil
+var chapterId: String? = nil
+var requestedCount: Int? = nil
+var typeBreakdown: [QuizChapterBreakdown]? = nil
+var knowledgeBreakdown: [QuizChapterBreakdown]? = nil
+
+var isChapterRandom: Bool { recordKind == "chapterRandom" }
 
 var total: Int { questionIds.count}
 var accuracy: Double? { total > 0 ? Double(correctCount) / Double(total) : nil}
@@ -284,6 +297,83 @@ return order.compactMap { byKey[$0]}
 static func correctCount(questions: [QuizQuestion],
 selections: [String: [String]]) -> Int {
 questions.filter { $0.isCorrect(selected: selections[$0.id] ?? [])}.count
+}
+
+/// 通用归类对错分布（章节 / 题型 / 知识点共用同一套计数口径，
+/// 保持题目出现顺序，未答按答错计，与交卷判分一致）。
+static func groupedBreakdown(questions: [QuizQuestion],
+selections: [String: [String]],
+key: (QuizQuestion) -> String,
+title: (QuizQuestion) -> String) -> [QuizChapterBreakdown] {
+var order: [String] = []
+var byKey: [String: QuizChapterBreakdown] = [:]
+for q in questions {
+let k = key(q)
+if byKey[k] == nil {
+order.append(k)
+byKey[k] = QuizChapterBreakdown(key: k, title: title(q), total: 0, correct: 0)
+}
+byKey[k]?.total += 1
+if q.isCorrect(selected: selections[q.id] ?? []) {
+byKey[k]?.correct += 1
+}
+}
+return order.compactMap { byKey[$0]}
+}
+
+/// 按题型归类（单选 / 多选 / 判断），错题分析用。
+static func typeBreakdown(questions: [QuizQuestion],
+selections: [String: [String]]) -> [QuizChapterBreakdown] {
+groupedBreakdown(questions: questions, selections: selections,
+key: { $0.type.rawValue }, title: { $0.type.title })
+}
+
+/// 按知识点归类：优先 primary 映射的主考点（标题走内容目录），
+/// 无映射时用题目 knowledgeTags 首个标签兜底，再没有归「未标注知识点」。
+static func knowledgeBreakdown(questions: [QuizQuestion],
+selections: [String: [String]],
+primaryKnowledgeByQuestion: [String: String],
+knowledgeTitles: [String: String]) -> [QuizChapterBreakdown] {
+groupedBreakdown(questions: questions, selections: selections,
+key: { q in
+if let knowledgeId = primaryKnowledgeByQuestion[q.id] {
+return "knowledge|\(knowledgeId)"
+}
+if let tag = q.knowledgeTags.first, !tag.isEmpty {
+return "tag|\(tag)"
+}
+return "knowledge|unknown"
+},
+title: { q in
+if let knowledgeId = primaryKnowledgeByQuestion[q.id] {
+return knowledgeTitles[knowledgeId] ?? q.knowledgeTags.first ?? "未标注知识点"
+}
+return q.knowledgeTags.first ?? "未标注知识点"
+})
+}
+
+/// 本组错题 id（未答也算错，与交卷判分、错题本口径一致）。
+static func wrongQuestionIds(questions: [QuizQuestion],
+selections: [String: [String]]) -> [String] {
+questions.filter { !$0.isCorrect(selected: selections[$0.id] ?? [])}.map(\.id)
+}
+}
+
+// MARK: 章节随机刷题（v2.13.10）
+
+/// 章节随机纯逻辑：本章题池内无放回抽 20/30 题，题量不足按实际量抽。
+/// 抽题本身复用 QuizPracticeEngine.randomSample，不另造随机口径。
+enum QuizChapterRandomEngine {
+static let countOptions = [20, 30]
+
+/// 实际可抽题数 = min(所选题量, 本章题量)。
+static func actualCount(poolCount: Int, requestedCount: Int) -> Int {
+min(max(requestedCount, 0), max(poolCount, 0))
+}
+
+static func sample(from pool: [QuizQuestion], requestedCount: Int) -> [QuizQuestion] {
+QuizPracticeEngine.randomSample(
+from: pool, count: actualCount(poolCount: pool.count, requestedCount: requestedCount))
 }
 }
 

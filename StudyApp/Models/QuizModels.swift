@@ -565,6 +565,10 @@ var deadline: Date? = nil
 var mockRecordId: String? = nil
 var sequenceStartIndex: Int? = nil
 var mockScope: QuizSubjectScope? = nil
+// v2.13.10 章节随机：用户所选题量（20/30），实际题数看 questionIds；
+// chapterId 在章节随机会话里存分类 id（startCustomSession 传入），
+// 结算记录据此按章回看。旧 session.json 缺键按 nil 解码。
+var requestedCount: Int? = nil
 }
 
 struct QuizCategory: Identifiable, Hashable {
@@ -1096,7 +1100,9 @@ forceRestart: Bool = false,
 initialSelections: [String: [String]] = [:],
 initialMarkedIds: [String] = [],
 submitted: Bool = false,
-initialIndex: Int = 0
+initialIndex: Int = 0,
+requestedCount: Int? = nil,
+chapterId: String? = nil
 ) -> QuizSessionState {
 let validIds = questionIds.filter { question(id: $0) != nil }
 if resumeExisting, !forceRestart, let existing = session,
@@ -1123,7 +1129,7 @@ categoryId: id,
 categoryTitle: title,
 subject: validIds.first.flatMap { question(id: $0)?.subject } ?? .beisong,
 partId: nil,
-chapterId: id,
+chapterId: chapterId ?? id,
 subchapterId: nil,
 mode: mode,
 filter: filter,
@@ -1142,9 +1148,10 @@ sessionKind: kind,
 timeLimitSeconds: timeLimitSeconds,
 deadline: (kind == "mock" && !submitted)
 ? timeLimitSeconds.map { now.addingTimeInterval(TimeInterval($0)) } : nil,
-mockRecordId: kind == "mock" ? id : nil,
+mockRecordId: (kind == "mock" || kind == "chapterRandom") ? id : nil,
 sequenceStartIndex: sequenceStartIndex,
-mockScope: mockScope
+mockScope: mockScope,
+requestedCount: requestedCount
 )
 session = newSession
 saveSession()
@@ -1190,12 +1197,42 @@ saveSession()
 }
 }
 
+/// 章节随机成绩记录（与模考同存 mock-records.json，按 recordKind 区分；
+/// mockRecords 已是新→旧顺序，过滤后保持）。
+var chapterRandomRecords: [QuizMockRecord] {
+mockRecords.filter(\.isChapterRandom)
+}
+
+/// 某章节的随机刷题记录（设置页回看用，chapterId 为分类 id）。
+func chapterRandomRecords(chapterId: String) -> [QuizMockRecord] {
+chapterRandomRecords.filter { $0.chapterId == chapterId }
+}
+
 /// 模考交卷结算：生成成绩单记录并本地保存（同 id 幂等，自动交卷与
 /// 手动交卷重复触发不重复记）。chapterLabels 为章节键→中文名映射。
 @discardableResult
 func finalizeMock(session submittedSession: QuizSessionState,
 chapterLabels: [String: String]) -> QuizMockRecord? {
-guard submittedSession.sessionKind == "mock" else { return nil }
+finalizeReport(session: submittedSession, chapterLabels: chapterLabels,
+knowledgeTitles: [:])
+}
+
+/// 章节随机提交结算：复用模考同一套成绩记录与落盘，额外带题型 /
+/// 知识点归类供错题分析；错题进错题本走 submitExam 的 recordAnswer
+/// 既有口径，这里不重复记账。
+@discardableResult
+func finalizeChapterRandom(session submittedSession: QuizSessionState,
+chapterLabels: [String: String],
+knowledgeTitles: [String: String]) -> QuizMockRecord? {
+finalizeReport(session: submittedSession, chapterLabels: chapterLabels,
+knowledgeTitles: knowledgeTitles)
+}
+
+private func finalizeReport(session submittedSession: QuizSessionState,
+chapterLabels: [String: String],
+knowledgeTitles: [String: String]) -> QuizMockRecord? {
+let kind = submittedSession.sessionKind
+guard kind == "mock" || kind == "chapterRandom" else { return nil }
 let recordId = submittedSession.mockRecordId ?? submittedSession.categoryId
 if let existing = mockRecords.first(where: { $0.id == recordId }) {
 return existing
@@ -1205,10 +1242,12 @@ let submittedAt = Date()
 let limit = submittedSession.timeLimitSeconds ?? 0
 let rawElapsed = Int(submittedAt.timeIntervalSince(submittedSession.startedAt))
 let elapsed = limit > 0 ? min(max(rawElapsed, 0), limit) : max(rawElapsed, 0)
+let isChapterRandom = kind == "chapterRandom"
 let record = QuizMockRecord(
 id: recordId,
 title: submittedSession.categoryTitle,
-scope: submittedSession.mockScope ?? .all,
+scope: submittedSession.mockScope
+?? (submittedSession.subject == .tiyu ? .tiyu : .beisong),
 questionIds: submittedSession.questionIds,
 selections: submittedSession.selections,
 markedIds: submittedSession.markedIds ?? [],
@@ -1220,7 +1259,19 @@ correctCount: QuizMockScorer.correctCount(
 questions: questions, selections: submittedSession.selections),
 breakdown: QuizMockScorer.breakdown(
 questions: questions, selections: submittedSession.selections,
-chapterLabels: chapterLabels)
+chapterLabels: chapterLabels),
+recordKind: isChapterRandom ? "chapterRandom" : nil,
+chapterId: isChapterRandom ? submittedSession.chapterId : nil,
+requestedCount: isChapterRandom ? submittedSession.requestedCount : nil,
+typeBreakdown: isChapterRandom
+? QuizMockScorer.typeBreakdown(
+questions: questions, selections: submittedSession.selections) : nil,
+knowledgeBreakdown: isChapterRandom
+? QuizMockScorer.knowledgeBreakdown(
+questions: questions, selections: submittedSession.selections,
+primaryKnowledgeByQuestion: QuizStarResolver
+.primaryKnowledgeByQuestion(mappings: bank.mappings),
+knowledgeTitles: knowledgeTitles) : nil
 )
 mockRecords.insert(record, at: 0)
 saveMockRecords()

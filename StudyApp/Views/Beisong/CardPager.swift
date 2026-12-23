@@ -877,6 +877,10 @@ struct TiyuCardPagerView: View {
         if let related = card.relatedIds, !related.isEmpty {
             relatedLinks(related)
         }
+        // v2.13.11：运动解剖/生理卡嵌 3D 模型（默认折叠，不打扰背诵）
+        if let atlasLink = AtlasCardLink.link(for: card) {
+            AtlasCardEmbedView(link: atlasLink)
+        }
     }
 
     private func relatedLinks(_ ids: [String]) -> some View {

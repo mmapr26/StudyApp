@@ -845,6 +845,7 @@ struct QuizSessionView: View {
     /// iPhone 竖屏 / iPad 窄分栏为 compact：底部四按钮与信息栏走
     /// 短标签单行布局（特大字号下也不竖排、不互相挤压）。
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @EnvironmentObject private var contentStore: ContentStore
     @ObservedObject private var store = QuizStore.shared
 
     @State private var mode: QuizMode = .practice
@@ -854,6 +855,9 @@ struct QuizSessionView: View {
     @State private var showSubmitConfirm = false
     @State private var mockReport: QuizMockRecord?
     @State private var nowDate = Date()
+    /// v2.13.10 章节随机入口（章节答题页信息栏下方一行）。
+    @State private var showChapterRandom = false
+    @State private var chapterRandomContext = QuizModesContext()
 
     private var isCompactWidth: Bool { horizontalSizeClass == .compact }
 
@@ -877,8 +881,14 @@ struct QuizSessionView: View {
             NavigationStack {
                 QuizMockReportView(
                     record: record,
-                    context: QuizModesContext(chapterLabels: custom?.chapterLabels ?? [:]))
+                    context: QuizModesContext(
+                        chapterLabels: custom?.chapterLabels ?? [:],
+                        knowledgeTitles: custom?.knowledgeTitles ?? [:]))
             }
+        }
+        .navigationDestination(isPresented: $showChapterRandom) {
+            QuizChapterRandomSetupView(category: category,
+                                      context: chapterRandomContext)
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -925,7 +935,9 @@ struct QuizSessionView: View {
                         initialSelections: custom.initialSelections,
                         initialMarkedIds: custom.initialMarkedIds,
                         submitted: custom.submitted,
-                        initialIndex: custom.initialIndex
+                        initialIndex: custom.initialIndex,
+                        requestedCount: custom.requestedCount,
+                        chapterId: custom.chapterId
                     )
                 }
                 nowDate = Date()
@@ -1017,8 +1029,10 @@ struct QuizSessionView: View {
     private func restartCurrentSession() {
         if let custom {
             // 自定义题单再做一遍：同题单重开（模考不走这里，成绩单已保存）。
+            // 章节随机换新会话 id，免得结算幂等命中上一份成绩记录。
             session = store.startCustomSession(
-                id: custom.id,
+                id: custom.kind == "chapterRandom"
+                    ? "chapterRandom-\(UUID().uuidString)" : custom.id,
                 title: custom.title,
                 questionIds: custom.questionIds,
                 mode: custom.mode,
@@ -1026,7 +1040,9 @@ struct QuizSessionView: View {
                 kind: custom.kind,
                 sequenceStartIndex: custom.sequenceStartIndex,
                 mockScope: custom.mockScope,
-                forceRestart: true
+                forceRestart: true,
+                requestedCount: custom.requestedCount,
+                chapterId: custom.chapterId
             )
         } else if let listKind {
             // 「再做一遍」必须真重开：已答的题在新会话里恢复未答状态，
@@ -1082,12 +1098,56 @@ struct QuizSessionView: View {
                 .onChange(of: filter) { newFilter in
                     session = store.startOrResumeSession(category: category, mode: mode, filter: newFilter)
                 }
+
+                chapterRandomEntryRow
             }
         }
         .padding(.horizontal, isCompactWidth ? 12 : 16)
         .padding(.vertical, isCompactWidth ? 8 : 12)
         .background(AppTheme.cardBackground)
         )
+    }
+
+    /// 本章随机刷题入口：选章节后抽 20/30 题、提交后错题分析。
+    private var chapterRandomEntryRow: some View {
+        Button {
+            contentStore.ensureFullContent()
+            chapterRandomContext = QuizModesContext.build(content: contentStore.content)
+            showChapterRandom = true
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "shuffle")
+                    .appFont(15, .semibold)
+                    .foregroundColor(AppTheme.blue)
+                    .frame(width: 28, height: 28)
+                    .background(AppTheme.cardBackground)
+                    .cornerRadius(8)
+                Text("本章随机刷题")
+                    .appFont(15, .semibold)
+                    .foregroundColor(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .layoutPriority(2)
+                Text(isCompactWidth ? "抽 20/30 题" : "随机抽 20 / 30 题 · 提交后错题分析")
+                    .appFont(13, .medium)
+                    .foregroundColor(AppTheme.deepSecondaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right")
+                    .appFont(12, .semibold)
+                    .foregroundColor(AppTheme.secondaryText)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(AppTheme.noteBackground)
+            .cornerRadius(12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("quiz.chapterRandom.entry")
+        .accessibilityLabel("本章随机刷题，随机抽 20 或 30 题，提交后错题分析")
     }
 
     /// 自定义题单信息栏：模式固定不切换，显示已答/标记/跳过与模考倒计时。
@@ -1132,6 +1192,15 @@ struct QuizSessionView: View {
                     .minimumScaleFactor(0.75)
                     .layoutPriority(2)
                     .accessibilityIdentifier("quiz.mock.countdown")
+            } else if current.sessionKind == "chapterRandom", !current.submitted {
+                Label(countdownText(max(Int(nowDate.timeIntervalSince(current.startedAt)), 0)),
+                      systemImage: "timer")
+                    .appFont(15, .bold)
+                    .foregroundColor(AppTheme.blue)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .layoutPriority(2)
+                    .accessibilityIdentifier("quiz.chapterRandom.elapsed")
             } else if current.sessionKind == "sequence" {
                 Text("全科第 \((current.sequenceStartIndex ?? 0) + current.index + 1) 题")
                     .appFont(13, .semibold)
@@ -1152,6 +1221,8 @@ struct QuizSessionView: View {
         case "random": return "随机练"
         case "special": return "专项练"
         case "mock": return current.submitted ? "模考已交卷" : "计时模考"
+        case "chapterRandom": return current.submitted ? "本章随机已提交" : "本章随机"
+        case "wrongRetry": return "错题重练"
         case "review": return "逐题回顾"
         default: return current.mode.title + "模式"
         }
@@ -1274,11 +1345,14 @@ struct QuizSessionView: View {
         // 题单模式没有章节统计口径，用本组题目现算；章节模式沿用分类统计。
         let stats = (listKind == nil && custom == nil)
             ? store.stats(for: category) : store.stats(for: questions)
-        let mockRecord = current.sessionKind == "mock"
+        let mockRecord = (current.sessionKind == "mock"
+            || current.sessionKind == "chapterRandom")
             ? store.mockRecords.first { $0.id == (current.mockRecordId ?? current.categoryId) }
             : nil
         return VStack(alignment: .leading, spacing: 12) {
-            Text(mockRecord.map { "模考完成：\($0.score) 分 · 答对 \(correct) / \(questions.count)" }
+            Text(mockRecord.map {
+                    "\($0.isChapterRandom ? "本章随机完成" : "模考完成")：\($0.score) 分 · 答对 \(correct) / \(questions.count)"
+                 }
                  ?? "本组完成：答对 \(correct) / \(questions.count)")
                 .accessibilityIdentifier("quiz.summary")
                 .appFont(18, .bold)
@@ -1300,12 +1374,14 @@ struct QuizSessionView: View {
                 }
 
                 if let mockRecord {
-                    Button("查看成绩单") {
+                    Button(mockRecord.isChapterRandom ? "查看错题分析" : "查看成绩单") {
                         self.mockReport = mockRecord
                     }
                     .buttonStyle(.borderedProminent)
                     .appFont(15, .semibold)
-                    .accessibilityIdentifier("quiz.mock.reportButton")
+                    .accessibilityIdentifier(mockRecord.isChapterRandom
+                        ? "quiz.chapterRandom.reportButton"
+                        : "quiz.mock.reportButton")
                 } else if current.sessionKind != "review" {
                     Button("再做一遍") {
                         restartCurrentSession()
@@ -1896,6 +1972,12 @@ struct QuizSessionView: View {
             mockReport = store.finalizeMock(
                 session: submittedSession,
                 chapterLabels: custom?.chapterLabels ?? [:])
+        } else if current.sessionKind == "chapterRandom",
+                  let submittedSession = session {
+            mockReport = store.finalizeChapterRandom(
+                session: submittedSession,
+                chapterLabels: custom?.chapterLabels ?? [:],
+                knowledgeTitles: custom?.knowledgeTitles ?? [:])
         }
     }
 
