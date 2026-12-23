@@ -172,6 +172,9 @@ struct SubjectiveHomeView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppTheme.pageBackground)
+        // children:.contain 防止 VStack 合并成一个无障碍元素后
+        // 外层 subjective.home 标识覆盖掉 subjective.empty（CI 实测）。
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("subjective.empty")
     }
 }
@@ -491,6 +494,8 @@ struct SubjectiveDetailView: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .studyCard()
+        // 同空状态：contain 保住卡内 subjective.source 等子标识（CI 实测被合并吞掉）。
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("subjective.answer")
     }
 
