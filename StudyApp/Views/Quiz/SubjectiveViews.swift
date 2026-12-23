@@ -68,6 +68,9 @@ struct SubjectiveHomeView: View {
                 }
                 .pageListStyle()
                 .searchable(text: $searchText, prompt: "搜主观题题干关键词")
+                // 标识只挂 List：挂 Group 会在空状态时透传覆盖
+                // subjective.empty（CI 实测空状态找不到）。
+                .accessibilityIdentifier("subjective.home")
             }
         }
         .navigationTitle("主观题")
@@ -80,7 +83,6 @@ struct SubjectiveHomeView: View {
             store.ensureLoaded()
             contentStore.ensureFullContent()
         }
-        .accessibilityIdentifier("subjective.home")
     }
 
     private var headerCard: some View {
