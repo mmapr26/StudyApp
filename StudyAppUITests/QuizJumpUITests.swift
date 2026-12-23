@@ -83,6 +83,7 @@ final class QuizJumpUITests: XCTestCase {
     /// 会误判方向一直上滚，关 sheet 回列表找首卡徽标用这个。
     private func scrollBackUntilHittable(_ element: XCUIElement,
                                          dragX: CGFloat = 0.5) -> Bool {
+        let dragX = UIDevice.current.userInterfaceIdiom == .pad ? dragX : 0.5
         for _ in 0..<10 {
             if element.exists && element.isHittable { return true }
             let start = app.coordinate(withNormalizedOffset:
@@ -119,13 +120,11 @@ final class QuizJumpUITests: XCTestCase {
         let badge = element("autofreq.knowledge.bs-ch-edu-1-001")
         // 先滚详情再断言：首卡可能在 overview/导图大纲行下方未渲染，
         // 只 waitForExistence 永远等不到（CI 三轮实测）。
-        // iPhone 用详情 ScrollView 元素 swipeUp（坐标拖拽在窗口化几何下错位）
+        // 启动屏补齐后真实分辨率：方向感知小步拖动（过冲能拖回）。
+        // 旧 iPhone 分支找的 beisong.detailScroll 在章卡 List 页不存在，
+        // 恒退化整屏 swipeUp 且无反向，甩过屏顶就永不回头。
         if UIDevice.current.userInterfaceIdiom != .pad {
-            let scroll = element("beisong.detailScroll")
-            for _ in 0..<20 where !(badge.exists && badge.isHittable) {
-                if scroll.exists { scroll.swipeUp() } else { app.swipeUp() }
-                _ = badge.waitForExistence(timeout: 1)
-            }
+            _ = scrollUntilHittable(badge)
             if !(badge.exists && badge.isHittable) {
                 let att = XCTAttachment(screenshot: app.screenshot())
                 att.name = "diag-quizjump-noBadgePhone"
@@ -327,13 +326,12 @@ final class QuizJumpUITests: XCTestCase {
                       "确认后没有判题结果")
 
         let secondaryRef = app.buttons["quiz.knowledge.secondary.bs-ch-edu-1-002"].firstMatch
-        // 不能用 scrollUntilHittable：次考点行在解析卡下方、全程 exists
-        // 但不可点，helper 连拖 10 次上滚（0.70→0.40）仍带不进可点区
-        // （CI 第八轮实测）。等存在后直接 tap——XCTest 点按自带
-        // scroll-to-visible（本测试 A 选项日志实证），点中后下方
-        // 「跳回第 2 卡」断言兜底语义。
+        // 真实分辨率下先方向感知小步拖到可点（旧「拖不动」结论是
+        // 320 兼容模式窗口化几何下的）；拖不到再退回 XCTest tap
+        // 自带 scroll-to-visible，下方「跳回第 2 卡」断言兜底语义。
         XCTAssertTrue(secondaryRef.waitForExistence(timeout: 5),
                       "刷题解析区没有次考点行")
+        _ = scrollUntilHittable(secondaryRef)
         XCTAssertTrue(app.buttons["quiz.knowledge.primary.bs-ch-edu-1-001"].firstMatch.exists,
                       "刷题解析区没有主考点行")
         secondaryRef.tap()
@@ -350,11 +348,14 @@ final class QuizJumpUITests: XCTestCase {
     func testUncachedDownloadFailureRetry() {
         launch(seed: "-uitest-quizjump-download-seed")
         let badge = openChapter1KnowledgeBadge()
+        // loading 只有约 2.5 秒窗口：点徽标前先注册出现期望，
+        // 免得 sheet 动画吃掉窗口、等时已切到 error 态。
+        let loadingShown = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == true"),
+            object: element("quizjump.loading"))
         badge.tap()
-
-        // 未缓存：先出加载态，首次下载失败显式报错并给重试。
-        XCTAssertTrue(element("quizjump.loading").waitForExistence(timeout: 5),
-                      "未缓存题没有显示加载态")
+        XCTAssertEqual(XCTWaiter().wait(for: [loadingShown], timeout: 5),
+                       .completed, "未缓存题没有显示加载态")
         XCTAssertTrue(element("quizjump.error").waitForExistence(timeout: 10),
                       "下载失败没有显式报错")
         let retry = app.buttons["quizjump.retry"].firstMatch

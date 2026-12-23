@@ -27,7 +27,11 @@ final class DirectoryCompactUITests: XCTestCase {
         // iPad 横屏侧栏才并排显示；iPhone 竖屏看全宽列表
         XCUIDevice.shared.orientation = isPad ? .landscapeLeft : .portrait
         app = XCUIApplication()
-        app.launchArguments = ["-display.fontSize", "standard", "-display.textColor", "default"]
+        // 展开态持久化：残留展开时盲切换会把展开点成收起、重试救不回；
+        // 参数域钉回未展开，断言保留。
+        app.launchArguments = ["-display.fontSize", "standard", "-display.textColor", "default",
+                               "-beisong.expandedChapters", "[]",
+                               "-tiyu.expandedSubjects", "[]"]
         app.launch()
         dismissUpdateAlertIfNeeded()
     }
@@ -221,7 +225,9 @@ final class DirectoryCompactUITests: XCTestCase {
         let containerWidth = chipsArea.frame.width
         let chipsTotalWidth = chips.reduce(CGFloat(0)) { $0 + $1.frame.width }
             + 7 * CGFloat(chips.count - 1)
-        let availableWidth = containerWidth - 24
+        // 可用宽按窗口宽推导（布局提案宽）；容器 frame 语义（全宽/
+        // 内容宽+padding）随系统版本漂移，只打日志不作判据。
+        let availableWidth = window.width - 24
         NSLog("DIRECTORY-COMPACT partChips container=%.1f chipsTotal=%.1f available=%.1f rows=%d",
               containerWidth, chipsTotalWidth, availableWidth, rows.count)
         if isPad {
@@ -453,7 +459,12 @@ final class DirectoryCompactUITests: XCTestCase {
                                         element("beisong.sidebar").frame.maxX - 1,
                                         "卡片详情压到了目录栏上")
         } else {
-            XCTAssertFalse(firstChapter.isHittable, "iPhone 推入详情后目录章行还压在内容上可点")
+            // 等推入转场结束再量（中间态底层行可能仍报可点）。
+            let gone = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "isHittable == false"),
+                object: firstChapter)
+            XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5),
+                           .completed, "iPhone 推入详情后目录章行还压在内容上可点")
         }
         shot(isPad ? "directory-open-card-ipad" : "directory-open-card-iphone")
 

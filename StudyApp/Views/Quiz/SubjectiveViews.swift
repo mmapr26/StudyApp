@@ -573,7 +573,7 @@ struct SubjectiveDetailView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 12)
             }
             .buttonStyle(.plain)
             .foregroundColor(index > 0 ? AppTheme.blue : AppTheme.secondaryText)
@@ -588,7 +588,7 @@ struct SubjectiveDetailView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 12)
             }
             .buttonStyle(.plain)
             .foregroundColor(index < questions.count - 1

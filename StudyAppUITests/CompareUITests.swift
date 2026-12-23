@@ -300,6 +300,15 @@ final class CompareUITests: XCTestCase {
     func test04_iPhonePortraitTabs() throws {
         try XCTSkipIf(isPad, "iPhone 用例")
         XCUIDevice.shared.orientation = .portrait
+        // 排列模式被持久化记住：此前切过网格时竖屏无页签、整条红且
+        // 重试不自愈。本用例单独以参数域钉回分栏（不放 setUp，
+        // 免得参数域覆盖 test01/test03 的网格切换）。
+        app.terminate()
+        app.launchArguments = ["-display.fontSize", "standard",
+                               "-uitest-open-figures",
+                               "-compare.layoutMode", "columns"]
+        app.launch()
+        dismissUpdateAlertIfNeeded()
         clearBasket()
 
         openFigures()

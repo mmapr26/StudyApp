@@ -36,6 +36,17 @@ final class QuizUITests: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
+    /// 分页答题区同 identifier 每页一份，取当前页可点的那个。
+    private func hittableButton(_ identifier: String) -> XCUIElement {
+        let all = app.buttons.matching(
+            NSPredicate(format: "identifier == %@", identifier))
+        for i in 0..<all.count {
+            let el = all.element(boundBy: i)
+            if el.exists && el.isHittable { return el }
+        }
+        return all.firstMatch
+    }
+
     private func openQuizFirstChapter() {
         let quizTab = app.buttons["刷题"].firstMatch
         XCTAssertTrue(quizTab.waitForExistence(timeout: 15), "没有「刷题」入口")
@@ -43,12 +54,9 @@ final class QuizUITests: XCTestCase {
 
         let category = app.buttons["quiz.category.ch-edu-1"].firstMatch
         // iPhone 上头部卡片较长，第一章可能在首屏下方，List 未渲染时不在无障碍树里。
-        // 第一轮 CI 实测 app.swipeUp 可过；小步 press-drag 反而把选项滚到不可点。
-        for _ in 0..<5 where !category.exists {
-            app.swipeUp()
-            _ = category.waitForExistence(timeout: 1)
-        }
-        XCTAssertTrue(category.waitForExistence(timeout: 10), "刷题页没有教基第一章分类")
+        // 启动屏补齐后真实分辨率下行 exists 时中心可能正落在底部 Tab 栏，
+        // exists 就 tap 会点中 Tab 不导航；滚到可点再 tap。
+        scrollUntilHittable(category, "教基第一章分类")
         category.tap()
 
         let stem = element("quiz.stem")
@@ -350,11 +358,8 @@ final class QuizUITests: XCTestCase {
 
     private func tapModeEntry(_ identifier: String, _ name: String) {
         let entry = element(identifier)
-        for _ in 0..<6 where !entry.exists {
-            app.swipeUp()
-            _ = entry.waitForExistence(timeout: 1)
-        }
-        XCTAssertTrue(entry.waitForExistence(timeout: 10), "刷题首页没有\(name)入口")
+        // 同 openQuizFirstChapter：真实分辨率下 exists≠可点，滚到可点再 tap。
+        scrollUntilHittable(entry, "\(name)入口")
         entry.tap()
     }
 
@@ -581,8 +586,30 @@ final class QuizUITests: XCTestCase {
         XCTAssertTrue(target.isHittable, "\(name)滚不到可点位置 frame=\(target.frame)")
     }
 
+    /// 纯文本滚到可见：staticText 非交互、isHittable 恒 false，
+    /// 不能用 scrollUntilHittable（硬化时误改，章节随机报告页
+    /// 「按题型归类」等文本滚到哪都不可点、必红）。
+    /// 判据：exists 且 frame 与窗口中段（扣导航栏/底栏）相交。
     private func scrollUntilExists(_ target: XCUIElement, _ name: String) {
-        scrollUntilHittable(target, name)
+        let win = app.windows.firstMatch
+        func visible() -> Bool {
+            guard target.exists else { return false }
+            let f = target.frame
+            return f.maxY > win.frame.minY + 90 && f.minY < win.frame.maxY - 90
+                && f.maxX > win.frame.minX && f.minX < win.frame.maxX
+        }
+        for _ in 0..<12 where !visible() {
+            let overshot = target.exists
+                && target.frame.maxY < win.frame.minY + 90
+            let start = win.coordinate(withNormalizedOffset:
+                CGVector(dx: 0.5, dy: overshot ? 0.40 : 0.72))
+            let end = win.coordinate(withNormalizedOffset:
+                CGVector(dx: 0.5, dy: overshot ? 0.62 : 0.50))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            _ = target.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(target.waitForExistence(timeout: 5), "滚不到\(name)")
+        XCTAssertTrue(visible(), "\(name)滚不到可见位置 frame=\(target.frame)")
     }
 
     /// 全流程：选 20→改 30（实际仍 2 题并明示不足）→开始→标记/跳过→
@@ -634,7 +661,9 @@ final class QuizUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.6)
 
         // 只选 B 必错；提交前不即时判分（无结果、无解析）。
-        let optionB = app.buttons["quiz.option.B"].firstMatch
+        // 分页 TabView 每页一份同 identifier，firstMatch 可能是相邻页；
+        // 取可点的那个（当前页）。
+        let optionB = hittableButton("quiz.option.B")
         XCTAssertTrue(optionB.waitForExistence(timeout: 5), "没有 B 选项")
         scrollUntilHittable(optionB, "B 选项")
         optionB.tap()
@@ -678,7 +707,7 @@ final class QuizUITests: XCTestCase {
                       "重练错题没有打开答题页")
         XCTAssertTrue(staticText(containing: "错题重练").waitForExistence(timeout: 5),
                       "重练会话标题不对")
-        let optionA = app.buttons["quiz.option.A"].firstMatch
+        let optionA = hittableButton("quiz.option.A")
         XCTAssertTrue(optionA.waitForExistence(timeout: 5), "重练会话没有 A 选项")
         scrollUntilHittable(optionA, "重练会话 A 选项")
         optionA.tap()
@@ -736,8 +765,14 @@ final class QuizUITests: XCTestCase {
         }
         XCTAssertTrue(entry.isHittable, "本章随机入口不可点")
         entry.tap()
-        let recordRow = staticText(containing: "所选 20 题 · 实际 2 题")
-        scrollUntilExists(recordRow, "本章随机记录行")
+        // 记录行文字在 NavigationLink label 内，子 staticText 不可点；
+        // 按行 identifier 前缀查按钮滚到可点再 tap，文本断言保留。
+        XCTAssertTrue(staticText(containing: "所选 20 题 · 实际 2 题")
+            .waitForExistence(timeout: 10), "本章随机记录行文案不对")
+        let recordRow = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH %@",
+                        "quiz.chapterRandom.record.")).firstMatch
+        scrollUntilHittable(recordRow, "本章随机记录行")
         recordRow.tap()
         XCTAssertTrue(element("quiz.chapterRandom.report.score")
             .waitForExistence(timeout: 10), "回看记录没有成绩分数")
@@ -892,7 +927,7 @@ final class QuizUITests: XCTestCase {
         XCTAssertGreaterThan(stem.frame.width, stem.frame.height,
                              "题干 frame 宽≤高，疑似被横向挤压")
 
-        let optionA = app.buttons["quiz.option.A"].firstMatch
+        let optionA = hittableButton("quiz.option.A")
         XCTAssertTrue(optionA.waitForExistence(timeout: 10), "答题页没有 A 选项")
         XCTAssertGreaterThanOrEqual(optionA.frame.minY, stem.frame.maxY - 1,
                                     "选项 A 与题干重叠")
@@ -928,7 +963,7 @@ final class QuizUITests: XCTestCase {
 
         // 末选项（D）应能完整滚到底栏上方（小步拖、过冲拖回，
         // 见 scrollClearOfBottomBar；被底栏盖住滚不出来则红）。
-        let optionD = app.buttons["quiz.option.D"].firstMatch
+        let optionD = hittableButton("quiz.option.D")
         XCTAssertTrue(optionD.waitForExistence(timeout: 10), "答题页没有 D 选项")
         scrollClearOfBottomBar(optionD, bottomBarTop: bottomBarTop, "末选项")
         attachScreenshot("顺序练答题页-末选项滚出-特大字号")

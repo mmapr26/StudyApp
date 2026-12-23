@@ -60,9 +60,11 @@ final class SubjectiveUITests: XCTestCase {
     /// 共同失败嫌疑）；按目标 frame 相对窗口的位置决定拖向。
     private func scrollToHittable(_ target: XCUIElement) {
         let win = app.windows.firstMatch
-        for _ in 0..<10 where !target.isHittable {
+        for _ in 0..<12 where !target.isHittable {
+            // 目标中心在窗口上半（被导航栏盖/已过冲）就反向拖回；
+            // 旧判据 maxY<60 时目标停在导航栏下沿会越滚越远。
             let overshot = target.exists
-                && target.frame.maxY < win.frame.minY + 60
+                && target.frame.midY < win.frame.midY
             let start = win.coordinate(withNormalizedOffset:
                 CGVector(dx: 0.5, dy: overshot ? 0.40 : 0.72))
             let end = win.coordinate(withNormalizedOffset:
