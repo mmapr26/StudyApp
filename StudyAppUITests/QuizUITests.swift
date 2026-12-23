@@ -566,7 +566,7 @@ final class QuizUITests: XCTestCase {
     /// 过冲了能拖回来）。目标不存在（List 懒加载未渲染）时向下找。
     private func scrollUntilHittable(_ target: XCUIElement, _ name: String) {
         let win = app.windows.firstMatch
-        for _ in 0..<16 where !target.isHittable {
+        for _ in 0..<10 where !target.isHittable {
             let frame = target.exists ? target.frame : .zero
             // 目标已在屏顶上方：反向小步拖回；其余情况向下找。
             let overshot = target.exists && frame.maxY < win.frame.minY + 60
