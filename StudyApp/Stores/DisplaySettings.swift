@@ -8,6 +8,8 @@ import UIKit
 /// 驱动的系统控件、Web 模块 pageZoom 三处同档跟随。跟随系统时读系统字号档
 /// （preferredContentSizeCategory）换算缩放；其余档是固定倍率。
 /// iPad 再放大 7%；标准档以上正文不低于 12pt。
+/// iPhone 档位倍率单独钳制（大 1.06 / 特大 1.12，iPad 仍 1.12 / 1.25）：
+/// 手机屏窄，特大 1.25 会挤压遮挡；档位本身保留、两端各自保存，互不影响。
 final class DisplaySettings: ObservableObject {
     enum FontSizeOption: String, CaseIterable {
         case system, small, standard, large, extraLarge
@@ -145,12 +147,22 @@ final class DisplaySettings: ObservableObject {
     var appearance: Appearance { Appearance(rawValue: appearanceRaw) ?? .system }
 
     var fontScale: CGFloat {
-        switch fontSize {
+        Self.fontScale(for: fontSize, systemScale: systemScale, isPad: DeviceInfo.isPad)
+    }
+
+    /// 档位 → 倍率。iPad：小 0.92 / 标准 1.0 / 大 1.12 / 特大 1.25（原口径不变）。
+    /// iPhone 钳制上两档：大 1.06 / 特大 1.12——手机上手动选到最大档也不遮挡；
+    /// 小/标准两端一致。跟随系统档两端都不钳制（系统无障碍大字号原样跟随，
+    /// 那是用户在系统里明确设的，不在本 App 里二次压小）。
+    static func fontScale(for option: FontSizeOption,
+                          systemScale: CGFloat,
+                          isPad: Bool) -> CGFloat {
+        switch option {
         case .system: return systemScale
         case .small: return 0.92
         case .standard: return 1.0
-        case .large: return 1.12
-        case .extraLarge: return 1.25
+        case .large: return isPad ? 1.12 : 1.06
+        case .extraLarge: return isPad ? 1.25 : 1.12
         }
     }
 
@@ -168,16 +180,20 @@ final class DisplaySettings: ObservableObject {
     // 大 1.12→xLarge、特大 1.25→xxLarge；跟随系统档按 systemScale
     // 反查回对应的系统档（无障碍大字号也原样跟随）。
     var dynamicTypeSize: DynamicTypeSize {
-        Self.dynamicTypeSize(for: fontSize, systemScale: systemScale)
+        Self.dynamicTypeSize(for: fontSize, systemScale: systemScale, isPad: DeviceInfo.isPad)
     }
 
+    /// isPad 默认 true = 原映射（旧调用与旧单测不变）；iPhone 按钳制后的
+    /// fontScale 就近取档：大 1.06→large（与标准同档，系统文字不先涨一档）、
+    /// 特大 1.12→xLarge（不再 xxLarge，导航/Tab 标签不被撑爆）。
     static func dynamicTypeSize(for option: FontSizeOption,
-                                systemScale: CGFloat) -> DynamicTypeSize {
+                                systemScale: CGFloat,
+                                isPad: Bool = true) -> DynamicTypeSize {
         switch option {
         case .small: return .medium
         case .standard: return .large
-        case .large: return .xLarge
-        case .extraLarge: return .xxLarge
+        case .large: return isPad ? .xLarge : .large
+        case .extraLarge: return isPad ? .xxLarge : .xLarge
         case .system:
             switch systemScale {
             case ..<0.86: return .xSmall
@@ -200,17 +216,20 @@ final class DisplaySettings: ObservableObject {
     /// 但钳制在 0.92–1.25——页面是整屏模型+控件布局，倍率再大
     /// 会挤坏点选与布局；跟随系统档按 systemScale 同样钳制。
     var webPageZoom: CGFloat {
-        Self.webPageZoom(for: fontSize, systemScale: systemScale)
+        Self.webPageZoom(for: fontSize, systemScale: systemScale, isPad: DeviceInfo.isPad)
     }
 
+    /// isPad 默认 true = 原映射；iPhone 与 fontScale 同步钳制
+    /// （大 1.06 / 特大 1.12，跟随系统上限也降到 1.12，Web 控件不被挤出屏）。
     static func webPageZoom(for option: FontSizeOption,
-                            systemScale: CGFloat) -> CGFloat {
+                            systemScale: CGFloat,
+                            isPad: Bool = true) -> CGFloat {
         switch option {
         case .small: return 0.92
         case .standard: return 1.0
-        case .large: return 1.12
-        case .extraLarge: return 1.25
-        case .system: return min(max(systemScale, 0.92), 1.25)
+        case .large: return isPad ? 1.12 : 1.06
+        case .extraLarge: return isPad ? 1.25 : 1.12
+        case .system: return min(max(systemScale, 0.92), isPad ? 1.25 : 1.12)
         }
     }
 
@@ -222,14 +241,40 @@ final class DisplaySettings: ObservableObject {
         }
     }
 
+    /// iPhone 存量字号一次性下调的判定（纯函数，单测直接验）：
+    /// 仅 iPhone、尚未迁过、当前正是特大时，降到标准；其余情况不动。
+    /// 无法区分“旧迁移强制的特大”与“用户手动选的特大”——保守处理：
+    /// 只降一回且只降特大这一档（用户已明确说手机字体可以小一点），
+    /// 之后手动再选特大不会被再次改掉，且手机特大倍率已钳制到 1.12 不遮挡。
+    static func phoneShrinkMigrationTarget(current: FontSizeOption,
+                                           isPad: Bool,
+                                           alreadyMigrated: Bool) -> FontSizeOption? {
+        guard !isPad, !alreadyMigrated, current == .extraLarge else { return nil }
+        return .standard
+    }
+
     init() {
         // v2.4.1：用户要求字体调到最高——一次性把字号切到“特大”（1.25×，App 内最大档，
         // iPad 再放大 7%）。只迁一次，之后他在“我的 → 显示与布局”里仍可自由改，不会再被强制改回去。
         // 注意：init 里给属性赋值不触发 didSet，所以 UserDefaults 要显式再写一遍，否则下次启动会弹回旧档。
+        // v2.13.8 修订：这条强制只保留在 iPad；iPhone 全新安装默认标准档，
+        // 不再一上来就特大（手机特大挤压遮挡，用户要求手机字体小一点）。
         if !UserDefaults.standard.bool(forKey: "display.fontMaxMigrated") {
-            fontSizeRaw = FontSizeOption.extraLarge.rawValue
-            UserDefaults.standard.set(FontSizeOption.extraLarge.rawValue, forKey: "display.fontSize")
+            let initial: FontSizeOption = DeviceInfo.isPad ? .extraLarge : .standard
+            fontSizeRaw = initial.rawValue
+            UserDefaults.standard.set(initial.rawValue, forKey: "display.fontSize")
             UserDefaults.standard.set(true, forKey: "display.fontMaxMigrated")
+        }
+        // v2.13.8：iPhone 存量用户（已被旧迁移强制特大 1.25）一次性降到标准档；
+        // 判定口径见 phoneShrinkMigrationTarget。无论是否命中都置位迁移标记，
+        // 保证只跑一次、之后手动选档永不被覆盖。iPad 不动。
+        if !UserDefaults.standard.bool(forKey: "display.phoneFontShrinkMigrated") {
+            if let target = Self.phoneShrinkMigrationTarget(
+                current: fontSize, isPad: DeviceInfo.isPad, alreadyMigrated: false) {
+                fontSizeRaw = target.rawValue
+                UserDefaults.standard.set(target.rawValue, forKey: "display.fontSize")
+            }
+            UserDefaults.standard.set(true, forKey: "display.phoneFontShrinkMigrated")
         }
         updateSystemScale()
         NotificationCenter.default.addObserver(
@@ -304,7 +349,10 @@ struct AppFontModifier: ViewModifier {
     }
 
     private var scaledSize: CGFloat {
-        let scaled = base * display.fontScale * (sizeClass == .regular ? 1.07 : 1.0)
+        // +7% 只给 iPad：iPhone Pro Max 横屏也是 regular 宽度，此前手机横屏
+        // 会再叠一层 1.07（特大档实际 1.12×1.07≈1.20），与手机钳制相抵消。
+        let padBoost: CGFloat = (DeviceInfo.isPad && sizeClass == .regular) ? 1.07 : 1.0
+        let scaled = base * display.fontScale * padBoost
         // v2.2.0：字号取整（16.05pt 这类非整数磅值会让字形落在半像素上发虚，取整后和系统原生 App 同样锐利）
         return max(serif ? 14 : display.minFontSize, scaled.rounded())
     }

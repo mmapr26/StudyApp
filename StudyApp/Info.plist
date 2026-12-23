@@ -25,6 +25,16 @@
 	<!-- v2.8.4：允许 ProMotion 设备上动画/滚动跑满高帧率（最低帧时长限制关掉） -->
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<!-- 生成式启动屏（iOS 14+，本工程最低 iOS 16）：此前无启动屏，iPhone 按
+	     320x480 兼容模式放大渲染（上下黑边+巨字+遮挡）；声明 UILaunchScreen 后
+	     按设备真实分辨率全屏运行。UIColorName 引用 Assets.xcassets 里已有的
+	     AccentColor（#1677FF，与 AppTheme.blue 同色）。工程 GENERATE_INFOPLIST_FILE=NO、
+	     INFOPLIST_FILE 指向本文件，故只改这里、pbxproj 无需改。 -->
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>AccentColor</string>
+	</dict>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

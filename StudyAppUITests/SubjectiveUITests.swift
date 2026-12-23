@@ -22,8 +22,9 @@ final class SubjectiveUITests: XCTestCase {
         super.tearDown()
     }
 
-    private func launch(seed: Bool, reset: Bool) {
-        var arguments = ["-display.fontSize", "standard",
+    private func launch(seed: Bool, reset: Bool,
+                        fontSize: String = "standard") {
+        var arguments = ["-display.fontSize", fontSize,
                          "-uitest-clear-compare-basket"]
         if seed { arguments.append("-uitest-subjective-seed") }
         if reset { arguments.append("-uitest-subjective-reset") }
@@ -185,5 +186,105 @@ final class SubjectiveUITests: XCTestCase {
         XCTAssertTrue(staticText(containing: "暂无主观题").exists,
                       "空状态文案不对")
         add(XCTAttachment(screenshot: app.screenshot()))
+    }
+
+    /// 主观题详情页特大字号布局：题干不被导航栏盖、自评三档与
+    /// 上下题按钮单行（宽>高）高度合理、同排不重叠、在窗口内。
+    func testSubjectiveDetailLayoutExtraLargeFont() {
+        launch(seed: true, reset: true, fontSize: "extraLarge")
+        openSubjectiveHome()
+
+        let schoolGroup = element("subjective.group.chapter-学校体育学")
+        XCTAssertTrue(schoolGroup.waitForExistence(timeout: 10),
+                      "没有学校体育学章节行")
+        scrollToHittable(schoolGroup)
+        XCTAssertTrue(schoolGroup.isHittable, "章节行不可点")
+        schoolGroup.tap()
+        XCTAssertTrue(element("subjective.list").waitForExistence(timeout: 10),
+                      "没进题目列表")
+
+        let firstQuestion = element("subjective.question.subj-seed-001")
+        for _ in 0..<6 where !firstQuestion.isHittable {
+            app.swipeUp()
+            _ = firstQuestion.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(firstQuestion.waitForExistence(timeout: 10),
+                      "列表没有种子题")
+        XCTAssertTrue(firstQuestion.isHittable, "种子题行不可点")
+        firstQuestion.tap()
+        XCTAssertTrue(element("subjective.detail").waitForExistence(timeout: 10),
+                      "没进主观题详情")
+
+        let window = app.windows.firstMatch.frame
+        let stem = element("subjective.stem")
+        XCTAssertTrue(stem.waitForExistence(timeout: 10), "详情没有题干")
+        let navBar = app.navigationBars.firstMatch
+        XCTAssertTrue(navBar.waitForExistence(timeout: 5), "详情没有导航栏")
+        XCTAssertGreaterThanOrEqual(stem.frame.minY, navBar.frame.maxY - 1,
+                                    "题干被导航栏盖住")
+        XCTAssertLessThanOrEqual(stem.frame.maxX, window.maxX + 1,
+                                 "题干右边溢出窗口")
+        XCTAssertGreaterThan(stem.frame.width, stem.frame.height,
+                             "题干 frame 宽≤高，疑似被横向挤压")
+        let stemShot = XCTAttachment(screenshot: app.screenshot())
+        stemShot.name = "主观题详情-特大字号"
+        stemShot.lifetime = .keepAlways
+        add(stemShot)
+
+        // 滚到自评/上下题区（下一题可用，以它可点为滚到位标志）。
+        let next = element("subjective.next")
+        for _ in 0..<8 where !next.isHittable {
+            app.swipeUp()
+            _ = next.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(next.waitForExistence(timeout: 10), "详情没有下一题按钮")
+        XCTAssertTrue(next.isHittable, "下一题滚不到可点位置（被盖住）")
+
+        // 自评三档 + 上下题：单行、高度合理、窗口内。
+        let buttonIds = ["subjective.rate.memorized", "subjective.rate.fuzzy",
+                         "subjective.rate.unmemorized",
+                         "subjective.prev", "subjective.next"]
+        var frames: [String: CGRect] = [:]
+        for id in buttonIds {
+            let button = element(id)
+            XCTAssertTrue(button.waitForExistence(timeout: 10),
+                          "详情没有 \(id) 按钮")
+            let frame = button.frame
+            frames[id] = frame
+            XCTAssertGreaterThan(frame.width, frame.height,
+                                 "\(id) 宽 \(frame.width) ≤ 高 \(frame.height)，疑似文字竖排")
+            XCTAssertLessThanOrEqual(frame.height, 64,
+                                     "\(id) 高度 \(frame.height) 过高")
+            XCTAssertGreaterThanOrEqual(frame.height, 36,
+                                        "\(id) 高度 \(frame.height) 过矮，不好点")
+            XCTAssertGreaterThanOrEqual(frame.minX, window.minX - 1,
+                                        "\(id) 左边溢出窗口")
+            XCTAssertLessThanOrEqual(frame.maxX, window.maxX + 1,
+                                     "\(id) 右边溢出窗口")
+            XCTAssertLessThanOrEqual(frame.maxY, window.maxY + 1,
+                                     "\(id) 底部溢出窗口")
+        }
+        // 上下题同排不重叠；自评三档同排不重叠。
+        if let prev = frames["subjective.prev"],
+           let nextFrame = frames["subjective.next"] {
+            XCTAssertLessThanOrEqual(abs(prev.midY - nextFrame.midY), 2,
+                                     "上下题不在同一排")
+            XCTAssertLessThanOrEqual(prev.maxX, nextFrame.minX + 1,
+                                     "上下题横向重叠")
+        }
+        let rateFrames = ["subjective.rate.memorized", "subjective.rate.fuzzy",
+                          "subjective.rate.unmemorized"]
+            .compactMap { frames[$0] }
+        XCTAssertEqual(rateFrames.count, 3, "自评三档 frame 不全")
+        for (left, right) in zip(rateFrames, rateFrames.dropFirst()) {
+            XCTAssertLessThanOrEqual(abs(left.midY - right.midY), 2,
+                                     "自评三档不在同一排")
+            XCTAssertLessThanOrEqual(left.maxX, right.minX + 1,
+                                     "自评三档横向重叠")
+        }
+        let bottomShot = XCTAttachment(screenshot: app.screenshot())
+        bottomShot.name = "主观题详情自评区-特大字号"
+        bottomShot.lifetime = .keepAlways
+        add(bottomShot)
     }
 }

@@ -842,6 +842,9 @@ struct QuizSessionView: View {
     }
 
     @Environment(\.dismiss) private var dismiss
+    /// iPhone 竖屏 / iPad 窄分栏为 compact：底部四按钮与信息栏走
+    /// 短标签单行布局（特大字号下也不竖排、不互相挤压）。
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @ObservedObject private var store = QuizStore.shared
 
     @State private var mode: QuizMode = .practice
@@ -851,6 +854,8 @@ struct QuizSessionView: View {
     @State private var showSubmitConfirm = false
     @State private var mockReport: QuizMockRecord?
     @State private var nowDate = Date()
+
+    private var isCompactWidth: Bool { horizontalSizeClass == .compact }
 
     var body: some View {
         Group {
@@ -973,7 +978,12 @@ struct QuizSessionView: View {
                                         explanationCard(current, question: pageQuestion)
                                     }
                                 }
-                                .padding(16)
+                                // 顶部留白防题干首行贴着 controls 被裁；
+                                // 底部多留一截，末选项/解析能完整滚到
+                                // bottomBar 上方，不被底栏盖住滚不出来。
+                                .padding(.horizontal, isCompactWidth ? 12 : 16)
+                                .padding(.top, 16)
+                                .padding(.bottom, 32)
                                 .frame(maxWidth: 860)
                                 .frame(maxWidth: .infinity)
                             }
@@ -982,6 +992,10 @@ struct QuizSessionView: View {
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
+                // 分页区只占 controls 与 bottomBar 之间的剩余高度并裁剪，
+                // 页内滚动内容不得溢出到信息栏/底栏下面被盖住。
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
                 .accessibilityIdentifier("quiz.questionArea")
                 bottomBar(current, question: question)
             } else {
@@ -1070,8 +1084,8 @@ struct QuizSessionView: View {
                 }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.horizontal, isCompactWidth ? 12 : 16)
+        .padding(.vertical, isCompactWidth ? 8 : 12)
         .background(AppTheme.cardBackground)
         )
     }
@@ -1081,39 +1095,54 @@ struct QuizSessionView: View {
         let answered = current.questionIds.filter {
             !(current.selections[$0] ?? []).isEmpty
         }.count
-        return HStack(spacing: 12) {
+        return HStack(spacing: isCompactWidth ? 8 : 12) {
             Text(customKindTitle(current))
                 .appFont(15, .bold)
                 .foregroundColor(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .layoutPriority(2)
             Text("已答 \(answered)/\(current.questionIds.count)")
                 .appFont(13, .medium)
                 .foregroundColor(AppTheme.deepSecondaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
             if !(current.markedIds ?? []).isEmpty {
                 Label("\(current.markedIds?.count ?? 0)", systemImage: "flag.fill")
                     .appFont(13, .semibold)
                     .foregroundColor(.orange)
+                    .lineLimit(1)
+                    .fixedSize()
             }
             if !(current.skippedIds ?? []).isEmpty {
                 Label("\(current.skippedIds?.count ?? 0)", systemImage: "forward.fill")
                     .appFont(13, .semibold)
                     .foregroundColor(AppTheme.deepSecondaryText)
+                    .lineLimit(1)
+                    .fixedSize()
             }
-            Spacer()
+            Spacer(minLength: 4)
             if current.sessionKind == "mock", !current.submitted,
                let deadline = current.deadline {
                 let remaining = max(Int(deadline.timeIntervalSince(nowDate)), 0)
                 Label(countdownText(remaining), systemImage: "timer")
                     .appFont(16, .bold)
                     .foregroundColor(remaining <= 60 ? .red : AppTheme.blue)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .layoutPriority(2)
                     .accessibilityIdentifier("quiz.mock.countdown")
             } else if current.sessionKind == "sequence" {
                 Text("全科第 \((current.sequenceStartIndex ?? 0) + current.index + 1) 题")
                     .appFont(13, .semibold)
                     .foregroundColor(AppTheme.blue)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .layoutPriority(1)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.horizontal, isCompactWidth ? 12 : 16)
+        .padding(.vertical, isCompactWidth ? 8 : 12)
         .background(AppTheme.cardBackground)
     }
 
@@ -1184,20 +1213,25 @@ struct QuizSessionView: View {
     private func progressHeader(_ current: QuizSessionState, pageIndex: Int) -> some View {
         let answered = current.questionIds.filter { !(current.selections[$0] ?? []).isEmpty }.count
         return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
+            HStack(spacing: isCompactWidth ? 8 : 10) {
                 Text("第 \(pageIndex + 1) / \(current.questionIds.count) 题")
                     .appFont(15, .bold)
                     .foregroundColor(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .layoutPriority(2)
                 if current.questionIds.indices.contains(pageIndex) {
                     let qid = current.questionIds[pageIndex]
                     let marked = (current.markedIds ?? []).contains(qid)
                     Button {
                         toggleMark(questionId: qid)
                     } label: {
-                        Label(marked ? "已标记" : "标记待复查",
+                        Label(marked ? "已标记" : (isCompactWidth ? "标记" : "标记待复查"),
                               systemImage: marked ? "flag.fill" : "flag")
                             .appFont(13, .semibold)
                             .foregroundColor(marked ? .orange : AppTheme.deepSecondaryText)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("quiz.markButton")
@@ -1206,12 +1240,18 @@ struct QuizSessionView: View {
                         Label("已跳过", systemImage: "forward.fill")
                             .appFont(13, .semibold)
                             .foregroundColor(AppTheme.deepSecondaryText)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                     }
                 }
-                Spacer()
-                Text("已选 \(answered) · \(current.mode.title)模式")
+                Spacer(minLength: 4)
+                Text(isCompactWidth
+                     ? "已选 \(answered)"
+                     : "已选 \(answered) · \(current.mode.title)模式")
                     .appFont(13, .medium)
                     .foregroundColor(AppTheme.deepSecondaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
             ProgressView(
                 value: Double(pageIndex + 1),
@@ -1289,6 +1329,8 @@ struct QuizSessionView: View {
                 Text(question.type.title)
                     .appFont(13, .bold)
                     .foregroundColor(.white)
+                    .lineLimit(1)
+                    .fixedSize()
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4)
                     .background(AppTheme.blue)
@@ -1297,12 +1339,16 @@ struct QuizSessionView: View {
                     Text(source)
                         .appFont(13, .medium)
                         .foregroundColor(AppTheme.deepSecondaryText)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                 }
-                Spacer()
+                Spacer(minLength: 4)
                 if let record = store.records[question.id], record.wrongCount > 0, !record.mastered {
                     Label("错题", systemImage: "exclamationmark.circle.fill")
                         .appFont(13, .bold)
                         .foregroundColor(.red)
+                        .lineLimit(1)
+                        .fixedSize()
                 }
                 // v2.9.0 收藏星标：放在题卡头部行，不遮挡选项与横滑切题区域。
                 Button {
@@ -1324,6 +1370,7 @@ struct QuizSessionView: View {
                     .appFont(15, .medium)
                     .foregroundColor(.primary)
                     .lineSpacing(6)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(AppTheme.noteBackground)
@@ -1334,6 +1381,10 @@ struct QuizSessionView: View {
                 .appFont(18, .semibold)
                 .foregroundColor(.primary)
                 .lineSpacing(6)
+                // 纵向按内容撑满：分页容器高度提案不足时题干上下
+                // 不被截断，靠外层 ScrollView 滚动看全。
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("quiz.stem")
 
             if let imageURL = question.stemImageURL, let url = URL(string: imageURL) {
@@ -1370,7 +1421,7 @@ struct QuizSessionView: View {
                     .foregroundColor(AppTheme.deepSecondaryText)
             }
         }
-        .padding(18)
+        .padding(isCompactWidth ? 14 : 18)
         .studyCard()
     }
 
@@ -1414,6 +1465,7 @@ struct QuizSessionView: View {
                             .foregroundColor(.primary)
                             .lineSpacing(5)
                             .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     if let imageURL = option.imageURL, let url = URL(string: imageURL) {
                         AsyncImage(url: url) { phase in
@@ -1444,7 +1496,7 @@ struct QuizSessionView: View {
                         .foregroundColor(AppTheme.blue)
                 }
             }
-            .padding(14)
+            .padding(isCompactWidth ? 12 : 14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(background)
             .overlay(
@@ -1480,6 +1532,7 @@ struct QuizSessionView: View {
                 .appFont(15, .medium)
                 .foregroundColor(.primary)
                 .lineSpacing(6)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("quiz.explanation")
 
             let meta = metaText(question)
@@ -1511,85 +1564,135 @@ struct QuizSessionView: View {
         .cornerRadius(16)
     }
 
+    /// 底部四按钮：上一题 / 主按钮（确认·提交）/ 跳过 / 下一题。
+    /// compact 宽度（iPhone 竖屏）走短标签（上题/确认/下题）+ 跳过
+    /// 图标化（固定 44pt 窄钮），其余三钮等宽分剩余空间；全部文字
+    /// 单行 + 可缩小，特大字号下不竖排、不撑高底栏。无障碍标签与
+    /// identifier 保持全称不变（quiz.previous/confirm/skip/next 等）。
     private func bottomBar(_ current: QuizSessionState, question: QuizQuestion) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: isCompactWidth ? 8 : 10) {
             Button {
                 move(to: current.index - 1)
             } label: {
-                Label("上一题", systemImage: "chevron.left")
-                    .appFont(15, .semibold)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
+                bottomBarLabel(isCompactWidth ? "上题" : "上一题",
+                               systemImage: "chevron.left")
             }
             .buttonStyle(.bordered)
             .disabled(current.index == 0)
             .accessibilityIdentifier("quiz.previous")
+            .accessibilityLabel("上一题")
 
             primaryButton(current, question: question)
 
             Button {
                 skipQuestion(question: question)
             } label: {
-                Label("跳过", systemImage: "forward.fill")
+                if isCompactWidth {
+                    Image(systemName: "forward.fill")
+                        .appFont(15, .semibold)
+                        .frame(width: 44)
+                        .padding(.vertical, 10)
+                        .contentShape(Rectangle())
+                } else {
+                    HStack(spacing: 4) {
+                        Image(systemName: "forward.fill")
+                        Text("跳过")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
                     .appFont(15, .semibold)
                     .padding(.vertical, 12)
                     .padding(.horizontal, 4)
+                }
             }
             .buttonStyle(.bordered)
             .disabled(current.finished || current.submitted)
             .accessibilityIdentifier("quiz.skip")
+            .accessibilityLabel("跳过")
 
             Button {
                 move(to: current.index + 1)
             } label: {
-                Label("下一题", systemImage: "chevron.right")
-                    .appFont(15, .semibold)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
+                bottomBarLabel(isCompactWidth ? "下题" : "下一题",
+                               systemImage: "chevron.right", iconTrailing: true)
             }
             .buttonStyle(.bordered)
             .disabled(current.index >= current.questionIds.count - 1)
             .accessibilityIdentifier("quiz.next")
+            .accessibilityLabel("下一题")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, isCompactWidth ? 12 : 16)
+        .padding(.vertical, isCompactWidth ? 8 : 10)
         .background(AppTheme.cardBackground)
         .overlay(alignment: .top) {
             Rectangle().fill(AppTheme.divider).frame(height: 0.5)
         }
     }
 
+    /// 底栏按钮标签（图标 + 单行文字）：等宽撑满分配到的宽度，
+    /// 文字只许单行缩小、不许换行竖排。
+    private func bottomBarLabel(_ title: String, systemImage: String,
+                                iconTrailing: Bool = false) -> some View {
+        HStack(spacing: 4) {
+            if !iconTrailing {
+                Image(systemName: systemImage)
+            }
+            Text(title)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .allowsTightening(true)
+            if iconTrailing {
+                Image(systemName: systemImage)
+            }
+        }
+        .appFont(isCompactWidth ? 14 : 15, .semibold)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, isCompactWidth ? 10 : 12)
+        .contentShape(Rectangle())
+    }
+
+    /// 主按钮标签（纯文字）：同底栏口径，单行可缩小、等宽。
+    private func primaryButtonLabel(_ title: String) -> some View {
+        Text(title)
+            .appFont(isCompactWidth ? 15 : 16, .bold)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .allowsTightening(true)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, isCompactWidth ? 10 : 12)
+            .contentShape(Rectangle())
+    }
+
     @ViewBuilder
     private func primaryButton(_ current: QuizSessionState, question: QuizQuestion) -> some View {
         if current.mode == .practice {
             if isRevealed(current, question: question) {
+                let isLast = current.index >= current.questionIds.count - 1
                 Button {
-                    if current.index >= current.questionIds.count - 1 {
+                    if isLast {
                         mutateSession { $0.finished = true }
                     } else {
                         move(to: current.index + 1)
                     }
                 } label: {
-                    Text(current.index >= current.questionIds.count - 1 ? "完成本组" : "下一题")
-                        .appFont(16, .bold)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
+                    primaryButtonLabel(isLast
+                        ? (isCompactWidth ? "完成" : "完成本组")
+                        : (isCompactWidth ? "下题" : "下一题"))
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(current.finished)
                 .accessibilityIdentifier("quiz.primary")
+                .accessibilityLabel(isLast ? "完成本组" : "下一题")
             } else {
                 Button {
                     confirmPractice(question: question)
                 } label: {
-                    Text("确认答案")
-                        .appFont(16, .bold)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
+                    primaryButtonLabel(isCompactWidth ? "确认" : "确认答案")
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled((current.selections[question.id] ?? []).isEmpty)
                 .accessibilityIdentifier("quiz.confirm")
+                .accessibilityLabel("确认答案")
             }
         } else {
             Button {
@@ -1602,14 +1705,14 @@ struct QuizSessionView: View {
                     submitExam()
                 }
             } label: {
-                Text(current.submitted ? "已提交" : (current.sessionKind == "mock" ? "交卷" : "提交"))
-                    .appFont(16, .bold)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
+                primaryButtonLabel(current.submitted ? "已提交"
+                                   : (current.sessionKind == "mock" ? "交卷" : "提交"))
             }
             .buttonStyle(.borderedProminent)
             .disabled(current.submitted)
             .accessibilityIdentifier("quiz.submit")
+            .accessibilityLabel(current.submitted ? "已提交"
+                                : (current.sessionKind == "mock" ? "交卷" : "提交"))
         }
     }
 

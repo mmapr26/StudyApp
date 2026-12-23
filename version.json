@@ -1,5 +1,5 @@
 {
-  "version": "2.13.8",
-  "notes": "刷题页新增主观题入口：填空/名词/简答/论述按章节背诵，答案遮挡展开、自评已背/模糊/未背与收藏；数据随私人包内置，公开包为空状态",
-  "ipa_url": "https://github.com/mmapr26/StudyApp/releases/download/v2.13.8/StudyApp-v2.13.8.ipa"
+  "version": "2.13.9",
+  "notes": "iPhone全面优化：补启动屏消除兼容放大与黑边，手机默认字号调小、特大档钳制，答题页底栏单行不竖排、题干选项不遮挡",
+  "ipa_url": "https://github.com/mmapr26/StudyApp/releases/download/v2.13.9/StudyApp-v2.13.9.ipa"
 }

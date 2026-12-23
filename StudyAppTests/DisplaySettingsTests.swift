@@ -97,12 +97,78 @@ final class DisplaySettingsTests: XCTestCase {
     }
 
     func testInstanceMappingsFollowSelectedOption() {
+        // 实例映射按当前设备走：iPad 大档 1.12/xLarge，iPhone 钳制 1.06/large
         let s = DisplaySettings()
         s.fontSizeRaw = DisplaySettings.FontSizeOption.large.rawValue
-        XCTAssertEqual(s.dynamicTypeSize, .xLarge)
-        XCTAssertEqual(s.webPageZoom, 1.12, accuracy: 0.001)
+        if DeviceInfo.isPad {
+            XCTAssertEqual(s.dynamicTypeSize, .xLarge)
+            XCTAssertEqual(s.webPageZoom, 1.12, accuracy: 0.001)
+            XCTAssertEqual(s.fontScale, 1.12, accuracy: 0.001)
+        } else {
+            XCTAssertEqual(s.dynamicTypeSize, .large)
+            XCTAssertEqual(s.webPageZoom, 1.06, accuracy: 0.001)
+            XCTAssertEqual(s.fontScale, 1.06, accuracy: 0.001)
+        }
         s.restoreDefaults()
         XCTAssertEqual(s.fontSize, .system)
+    }
+
+    // MARK: - iPhone 字号钳制（v2.13.8：手机字体小一点、最大档不遮挡，iPad 不回归）
+
+    func testFontScalePhoneClampedPadUnchanged() {
+        // iPad 原口径
+        XCTAssertEqual(DisplaySettings.fontScale(for: .small, systemScale: 1, isPad: true), 0.92, accuracy: 0.001)
+        XCTAssertEqual(DisplaySettings.fontScale(for: .standard, systemScale: 1, isPad: true), 1.0, accuracy: 0.001)
+        XCTAssertEqual(DisplaySettings.fontScale(for: .large, systemScale: 1, isPad: true), 1.12, accuracy: 0.001)
+        XCTAssertEqual(DisplaySettings.fontScale(for: .extraLarge, systemScale: 1, isPad: true), 1.25, accuracy: 0.001)
+        // iPhone：小/标准不变，大 1.06、特大 1.12（档位保留、倍率钳制）
+        XCTAssertEqual(DisplaySettings.fontScale(for: .small, systemScale: 1, isPad: false), 0.92, accuracy: 0.001)
+        XCTAssertEqual(DisplaySettings.fontScale(for: .standard, systemScale: 1, isPad: false), 1.0, accuracy: 0.001)
+        XCTAssertEqual(DisplaySettings.fontScale(for: .large, systemScale: 1, isPad: false), 1.06, accuracy: 0.001)
+        XCTAssertEqual(DisplaySettings.fontScale(for: .extraLarge, systemScale: 1, isPad: false), 1.12, accuracy: 0.001)
+        // 五档在手机上仍严格递增（Aa 面板每档都有可见差别）
+        let phone = [DisplaySettings.FontSizeOption.small, .standard, .large, .extraLarge]
+            .map { DisplaySettings.fontScale(for: $0, systemScale: 1, isPad: false) }
+        XCTAssertEqual(phone, phone.sorted())
+        XCTAssertEqual(Set(phone).count, phone.count)
+        // 跟随系统两端都不钳制（系统无障碍大字号原样跟随）
+        XCTAssertEqual(DisplaySettings.fontScale(for: .system, systemScale: 1.5, isPad: false), 1.5, accuracy: 0.001)
+        XCTAssertEqual(DisplaySettings.fontScale(for: .system, systemScale: 1.5, isPad: true), 1.5, accuracy: 0.001)
+    }
+
+    func testDynamicTypeSizePhoneClamped() {
+        XCTAssertEqual(DisplaySettings.dynamicTypeSize(for: .small, systemScale: 1, isPad: false), .medium)
+        XCTAssertEqual(DisplaySettings.dynamicTypeSize(for: .standard, systemScale: 1, isPad: false), .large)
+        XCTAssertEqual(DisplaySettings.dynamicTypeSize(for: .large, systemScale: 1, isPad: false), .large)
+        // 手机最大档只到 xLarge，不再 xxLarge 撑爆导航/Tab 标签
+        XCTAssertEqual(DisplaySettings.dynamicTypeSize(for: .extraLarge, systemScale: 1, isPad: false), .xLarge)
+        // iPad 映射不变
+        XCTAssertEqual(DisplaySettings.dynamicTypeSize(for: .large, systemScale: 1, isPad: true), .xLarge)
+        XCTAssertEqual(DisplaySettings.dynamicTypeSize(for: .extraLarge, systemScale: 1, isPad: true), .xxLarge)
+    }
+
+    func testWebPageZoomPhoneClamped() {
+        XCTAssertEqual(DisplaySettings.webPageZoom(for: .large, systemScale: 1, isPad: false), 1.06, accuracy: 0.001)
+        XCTAssertEqual(DisplaySettings.webPageZoom(for: .extraLarge, systemScale: 1, isPad: false), 1.12, accuracy: 0.001)
+        XCTAssertEqual(DisplaySettings.webPageZoom(for: .system, systemScale: 2.5, isPad: false), 1.12, accuracy: 0.001)
+        XCTAssertEqual(DisplaySettings.webPageZoom(for: .system, systemScale: 0.82, isPad: false), 0.92, accuracy: 0.001)
+    }
+
+    func testPhoneShrinkMigrationDecision() {
+        // 命中：iPhone + 未迁过 + 当前特大 → 标准
+        XCTAssertEqual(DisplaySettings.phoneShrinkMigrationTarget(
+            current: .extraLarge, isPad: false, alreadyMigrated: false), .standard)
+        // iPad 永不动
+        XCTAssertNil(DisplaySettings.phoneShrinkMigrationTarget(
+            current: .extraLarge, isPad: true, alreadyMigrated: false))
+        // 只迁一次：迁过之后手动再选特大不被改掉
+        XCTAssertNil(DisplaySettings.phoneShrinkMigrationTarget(
+            current: .extraLarge, isPad: false, alreadyMigrated: true))
+        // 非特大档一律不动
+        for opt in [DisplaySettings.FontSizeOption.system, .small, .standard, .large] {
+            XCTAssertNil(DisplaySettings.phoneShrinkMigrationTarget(
+                current: opt, isPad: false, alreadyMigrated: false), "\(opt) 不应被迁移改动")
+        }
     }
 
     // MARK: - WCAG 对比度

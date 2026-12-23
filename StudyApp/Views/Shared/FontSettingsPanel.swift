@@ -65,7 +65,7 @@ struct FontSettingsPanel: View {
                 .accessibilityIdentifier("fontSettings.colorNote")
         }
         .padding(16)
-        .frame(width: 360)
+        .frame(maxWidth: 360)
         // iPhone 上 popover 会变成 sheet：钉住小高度，还是一个小面板
         .presentationDetents([.height(238)])
     }

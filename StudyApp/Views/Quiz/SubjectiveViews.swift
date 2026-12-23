@@ -98,6 +98,7 @@ struct SubjectiveHomeView: View {
             Text("共 \(QuizCountFormatter.string(total)) 题 · 已背 \(memorized) · 模糊 \(fuzzy) · 未背 \(total - memorized - fuzzy)")
                 .appFont(13, .medium)
                 .foregroundColor(AppTheme.deepSecondaryText)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("subjective.headerMeta")
             ProgressView(value: total == 0 ? 0 : Double(memorized) / Double(total))
                 .tint(.green)
@@ -271,6 +272,8 @@ struct SubjectiveListView: View {
                     } label: {
                         Text(counts.map { "\(title) \($0[index])" } ?? title)
                             .appFont(14, .semibold)
+                            .lineLimit(1)
+                            .fixedSize()
                             .foregroundColor(selected ? .white : AppTheme.blue)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
@@ -372,6 +375,9 @@ struct SubjectiveDetailView: View {
                     Text(question.stem)
                         .appFont(18, .semibold)
                         .foregroundColor(.primary)
+                        .lineSpacing(6)
+                        // 纵向按内容撑满，题干上下不被容器高度提案截断。
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("subjective.stem")
 
@@ -384,7 +390,11 @@ struct SubjectiveDetailView: View {
                     ratingRow(question)
                     navigationRow
                 }
-                .padding(16)
+                // 顶部留白防题干贴导航栏，底部多留一截让自评/上下题
+                // 能完整滚出，不贴底栏被盖。
+                .padding(.horizontal, 16)
+                .padding(.top, 16)
+                .padding(.bottom, 32)
                 .frame(maxWidth: 860)
                 .frame(maxWidth: .infinity)
             }
@@ -405,6 +415,8 @@ struct SubjectiveDetailView: View {
             Text(question.type.title)
                 .appFont(13, .semibold)
                 .foregroundColor(AppTheme.blue)
+                .lineLimit(1)
+                .fixedSize()
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
                 .background(AppTheme.noteBackground)
@@ -413,12 +425,15 @@ struct SubjectiveDetailView: View {
                 Text(String(repeating: "★", count: min(stars, 3)))
                     .appFont(13, .semibold)
                     .foregroundColor(.orange)
+                    .lineLimit(1)
+                    .fixedSize()
             }
             Text(question.groupKey)
                 .appFont(13, .medium)
                 .foregroundColor(AppTheme.deepSecondaryText)
                 .lineLimit(1)
-            Spacer()
+                .truncationMode(.tail)
+            Spacer(minLength: 4)
             Button {
                 store.toggleFavorite(question.id)
             } label: {
@@ -442,6 +457,8 @@ struct SubjectiveDetailView: View {
             Text("答案已遮挡，先在心里默背一遍")
                 .appFont(14, .medium)
                 .foregroundColor(AppTheme.deepSecondaryText)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("subjective.answerMasked")
             Button {
                 answerRevealed = true
@@ -449,6 +466,8 @@ struct SubjectiveDetailView: View {
                 Text("看答案")
                     .appFont(16, .bold)
                     .foregroundColor(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
                     .background(AppTheme.blue)
@@ -478,12 +497,16 @@ struct SubjectiveDetailView: View {
                         Text(segment)
                             .appFont(16, .medium)
                             .foregroundColor(.primary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
             } else {
                 Text(question.answerText.isEmpty ? "暂无参考答案" : question.answerText)
                     .appFont(16, .medium)
                     .foregroundColor(.primary)
+                    .lineSpacing(5)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if !question.sourceLabel.isEmpty {
                 Divider()
@@ -517,6 +540,8 @@ struct SubjectiveDetailView: View {
                         Text(status.title)
                             .appFont(16, .bold)
                             .foregroundColor(selected ? .white : ratingColor(status))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
                             .background(selected ? ratingColor(status)
@@ -545,6 +570,8 @@ struct SubjectiveDetailView: View {
             } label: {
                 Label("上一题", systemImage: "chevron.left")
                     .appFont(15, .semibold)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
             }
@@ -558,6 +585,8 @@ struct SubjectiveDetailView: View {
             } label: {
                 Label("下一题", systemImage: "chevron.right")
                     .appFont(15, .semibold)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
             }

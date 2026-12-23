@@ -554,6 +554,7 @@ struct QuizJumpView: View {
                 } label: {
                     Text("确认答案")
                         .appFont(16, .bold)
+                        .lineLimit(1).minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                 }
@@ -657,6 +658,7 @@ struct QuizJumpView: View {
             } label: {
                 Label("上一题", systemImage: "chevron.left")
                     .appFont(15, .semibold)
+                    .lineLimit(1).minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
             }
@@ -669,6 +671,7 @@ struct QuizJumpView: View {
             } label: {
                 Label("下一题", systemImage: "chevron.right")
                     .appFont(15, .semibold)
+                    .lineLimit(1).minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
             }

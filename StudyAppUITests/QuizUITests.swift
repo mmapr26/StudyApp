@@ -537,4 +537,175 @@ final class QuizUITests: XCTestCase {
         XCTAssertTrue(export.waitForExistence(timeout: 10), "错题本没有导出入口")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
+
+    // MARK: - iPhone 布局（特大字号下底栏不竖排、题干/选项不被盖）
+    //
+    // 回归背景：iPhone 顺序练截图里底部四按钮文字竖排、按钮区过高，
+    // 题干上下被裁、选项被底栏盖。本组用 App 内最大字号（特大
+    // extraLarge）重开，断言真实 frame：按钮单行（宽>高）、高度合理、
+    // 同排不重叠且在窗口内；题干与选项 A 完整落在底栏上方。
+    // 本类同时在 iPhone job 与 iPad job 跑，两端都应成立。
+
+    private func relaunchExtraLarge() {
+        app.terminate()
+        app.launchArguments = ["-uitest-quiz-reset", "-display.fontSize", "extraLarge",
+                               "-uitest-clear-compare-basket"]
+        app.launch()
+        dismissUpdateAlertIfNeeded()
+    }
+
+    /// 滚到入口可点为止（特大字号下刷题首页更长，入口可能在首屏下方）。
+    private func tapEntryWhenHittable(_ identifier: String, _ name: String) {
+        let entry = element(identifier)
+        // 小步拖动找入口：整屏 swipeUp 在特大字号下容易划过头。
+        let win = app.windows.firstMatch
+        for _ in 0..<14 where !entry.isHittable {
+            let start = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+            let end = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            _ = entry.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(entry.waitForExistence(timeout: 10), "刷题首页没有\(name)入口")
+        XCTAssertTrue(entry.isHittable, "\(name)入口滚不到可点位置")
+        entry.tap()
+    }
+
+    private func attachScreenshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    /// 断言底部四按钮布局，返回底栏顶边 y（按钮最小 minY）。
+    @discardableResult
+    private func assertBottomBarLayout() -> CGFloat {
+        let window = app.windows.firstMatch.frame
+        let ids = ["quiz.previous", "quiz.confirm", "quiz.skip", "quiz.next"]
+        var frames: [String: CGRect] = [:]
+        for id in ids {
+            let button = app.buttons[id].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 10), "底栏没有 \(id) 按钮")
+            let frame = button.frame
+            frames[id] = frame
+            // 单行文字：横向按钮宽应大于高；竖排时宽窄高大，此断言会红。
+            XCTAssertGreaterThan(frame.width, frame.height,
+                                 "\(id) 宽 \(frame.width) ≤ 高 \(frame.height)，疑似文字竖排")
+            // 高度合理：不许被竖排文字撑高，也不许塌成不可点。
+            XCTAssertLessThanOrEqual(frame.height, 72,
+                                     "\(id) 高度 \(frame.height) 过高，底栏被撑大")
+            XCTAssertGreaterThanOrEqual(frame.height, 36,
+                                        "\(id) 高度 \(frame.height) 过矮，不好点")
+            // 完整落在窗口内（左右不溢出、底部不被窗口裁掉）。
+            XCTAssertGreaterThanOrEqual(frame.minX, window.minX - 1,
+                                        "\(id) 左边溢出窗口")
+            XCTAssertLessThanOrEqual(frame.maxX, window.maxX + 1,
+                                     "\(id) 右边溢出窗口")
+            XCTAssertLessThanOrEqual(frame.maxY, window.maxY + 1,
+                                     "\(id) 底部溢出窗口")
+        }
+        // 四按钮同排（中心 y 对齐）且横向互不重叠、顺序左→右。
+        let ordered = ids.compactMap { frames[$0] }
+        XCTAssertEqual(ordered.count, ids.count, "底栏按钮 frame 不全")
+        if let first = ordered.first {
+            for frame in ordered {
+                XCTAssertLessThanOrEqual(abs(frame.midY - first.midY), 2,
+                                         "底栏按钮不在同一排")
+            }
+        }
+        for (left, right) in zip(ordered, ordered.dropFirst()) {
+            XCTAssertLessThanOrEqual(left.maxX, right.minX + 1,
+                                     "底栏相邻按钮横向重叠")
+        }
+        return ordered.map(\.minY).min() ?? window.maxY
+    }
+
+    /// 题干与选项 A 完整在导航栏下方、底栏上方，且选项 A 可点。
+    private func assertStemAndOptionAClearOfBottomBar(bottomBarTop: CGFloat) {
+        let stem = element("quiz.stem")
+        XCTAssertTrue(stem.waitForExistence(timeout: 10), "答题页没有题干")
+        let navBar = app.navigationBars.firstMatch
+        XCTAssertTrue(navBar.waitForExistence(timeout: 5), "答题页没有导航栏")
+        XCTAssertGreaterThanOrEqual(stem.frame.minY, navBar.frame.maxY - 1,
+                                    "题干被导航栏/信息栏盖住（题干顶 \(stem.frame.minY) < 导航栏底 \(navBar.frame.maxY)）")
+        XCTAssertLessThanOrEqual(stem.frame.maxY, bottomBarTop + 1,
+                                 "题干下半被底栏盖住")
+        XCTAssertGreaterThan(stem.frame.width, stem.frame.height,
+                             "题干 frame 宽≤高，疑似被横向挤压")
+
+        let optionA = app.buttons["quiz.option.A"].firstMatch
+        XCTAssertTrue(optionA.waitForExistence(timeout: 10), "答题页没有 A 选项")
+        XCTAssertGreaterThanOrEqual(optionA.frame.minY, stem.frame.maxY - 1,
+                                    "选项 A 与题干重叠")
+        XCTAssertLessThanOrEqual(optionA.frame.maxY, bottomBarTop + 1,
+                                 "选项 A 被底栏盖住（选项底 \(optionA.frame.maxY) > 底栏顶 \(bottomBarTop)）")
+        XCTAssertTrue(optionA.isHittable, "选项 A 不可点（被遮挡）")
+    }
+
+    /// 顺序练（自定义信息栏 + 底栏）：特大字号下全套布局断言，
+    /// 并验末选项能滚到底栏上方（不被盖住滚不出来）。
+    func testQuizSequenceLayoutExtraLargeFont() {
+        relaunchExtraLarge()
+        openQuizHome()
+        tapEntryWhenHittable("quiz.mode.sequence", "顺序练")
+        XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 10),
+                      "顺序练没有打开")
+
+        // 信息栏单行不挤压：标题与「全科第 N 题」都是宽>高的单行。
+        for text in ["顺序练", "全科第 1 题"] {
+            let label = app.staticTexts[text].firstMatch
+            XCTAssertTrue(label.waitForExistence(timeout: 5),
+                          "信息栏没有「\(text)」")
+            XCTAssertGreaterThan(label.frame.width, label.frame.height,
+                                 "信息栏「\(text)」疑似竖排/被挤压")
+            XCTAssertLessThanOrEqual(label.frame.height, 40,
+                                     "信息栏「\(text)」高度异常，疑似换行")
+        }
+
+        let bottomBarTop = assertBottomBarLayout()
+        assertStemAndOptionAClearOfBottomBar(bottomBarTop: bottomBarTop)
+        attachScreenshot("顺序练答题页-特大字号")
+
+        // 末选项（D）应能完整滚到底栏上方：内容已全显时直接成立，
+        // 否则在题区内上拖滚动再验（被底栏盖住滚不出来则红）。
+        let optionD = app.buttons["quiz.option.D"].firstMatch
+        XCTAssertTrue(optionD.waitForExistence(timeout: 10), "答题页没有 D 选项")
+        let win = app.windows.firstMatch
+        for _ in 0..<4 where optionD.frame.maxY > bottomBarTop + 1 {
+            let start = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+            let end = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.30))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        XCTAssertLessThanOrEqual(optionD.frame.maxY, bottomBarTop + 1,
+                                 "末选项滚不到底栏上方，被底栏盖住")
+        XCTAssertTrue(optionD.isHittable, "末选项滚出后仍不可点")
+        attachScreenshot("顺序练答题页-末选项滚出-特大字号")
+    }
+
+    /// 章节答题页（模式/范围双分段信息栏 + 底栏）：特大字号下
+    /// 信息栏不盖题干、底栏单行、题干与选项 A 不被盖。
+    func testQuizChapterLayoutExtraLargeFont() {
+        relaunchExtraLarge()
+        openQuizHome()
+        tapEntryWhenHittable("quiz.category.ch-edu-1", "教基第一章")
+        XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 10),
+                      "章节答题页没有打开")
+
+        let modePicker = app.segmentedControls["quiz.modePicker"].firstMatch
+        let filterPicker = app.segmentedControls["quiz.filterPicker"].firstMatch
+        XCTAssertTrue(modePicker.waitForExistence(timeout: 5), "没有模式分段")
+        XCTAssertTrue(filterPicker.waitForExistence(timeout: 5), "没有范围分段")
+        XCTAssertLessThanOrEqual(modePicker.frame.height, 60,
+                                 "模式分段高度异常，信息栏被撑高")
+        XCTAssertLessThanOrEqual(filterPicker.frame.height, 60,
+                                 "范围分段高度异常，信息栏被撑高")
+        let stem = element("quiz.stem")
+        XCTAssertLessThanOrEqual(filterPicker.frame.maxY, stem.frame.minY + 1,
+                                 "信息栏盖住题干")
+
+        let bottomBarTop = assertBottomBarLayout()
+        assertStemAndOptionAClearOfBottomBar(bottomBarTop: bottomBarTop)
+        attachScreenshot("章节答题页-特大字号")
+    }
 }
