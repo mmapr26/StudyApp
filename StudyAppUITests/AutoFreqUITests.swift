@@ -17,7 +17,8 @@ final class AutoFreqUITests: XCTestCase {
         // iPad 横屏侧栏才并排显示章列表（与 StudyAppUITests 同款教训）。
         XCUIDevice.shared.orientation = .landscapeLeft
         app = XCUIApplication()
-        app.launchArguments = ["-uitest-autofreq-seed", "-display.fontSize", "standard"]
+        app.launchArguments = ["-uitest-autofreq-seed", "-display.fontSize", "standard",
+                               "-display.textColor", "default"]
         app.launch()
         dismissUpdateAlertIfNeeded()
     }
@@ -29,7 +30,7 @@ final class AutoFreqUITests: XCTestCase {
 
     private func dismissUpdateAlertIfNeeded() {
         let alert = app.alerts.firstMatch
-        if alert.waitForExistence(timeout: 3), alert.buttons["稍后"].exists {
+        if alert.waitForExistence(timeout: 2), alert.buttons["稍后"].exists {
             alert.buttons["稍后"].tap()
         }
     }
@@ -44,7 +45,7 @@ final class AutoFreqUITests: XCTestCase {
     /// 详情区取 0.65，全宽页取 0.5。
     private func scrollUntilExists(_ element: XCUIElement,
                                    dragX: CGFloat = 0.5,
-                                   timeout: TimeInterval = 2) -> Bool {
+                                   timeout: TimeInterval = 1) -> Bool {
         for _ in 0..<10 where !element.exists {
             drag(dragX: dragX, up: true)
             _ = element.waitForExistence(timeout: timeout)
@@ -76,15 +77,15 @@ final class AutoFreqUITests: XCTestCase {
         let chapterList = element("beisong.chapterList")
         for _ in 0..<10 where !chapter6Badge.exists {
             chapterList.swipeUp()
-            _ = chapter6Badge.waitForExistence(timeout: 2)
+            _ = chapter6Badge.waitForExistence(timeout: 0.5)
         }
         if !chapter6Badge.exists {
             let att = XCTAttachment(screenshot: app.screenshot())
             att.name = "diag-autofreq-noChapter6Badge"
-            att.lifetime = .keepAlways
+            att.lifetime = .deleteOnSuccess
             add(att)
         }
-        XCTAssertTrue(chapter6Badge.exists,
+        XCTAssertTrue(chapter6Badge.waitForExistence(timeout: 5),
                       "第 6 章压线进 Top 5，应有高频章徽标")
 
         // 进第 1 章：题次 3 的卡出高频徽标，题次 2 的卡不出；人工 ★★★ 在。
@@ -93,7 +94,7 @@ final class AutoFreqUITests: XCTestCase {
         // 落在章行按钮上会被行选择吃掉，十次也滚不回（CI 实测）。
         for _ in 0..<10 where !chapter1.isHittable {
             chapterList.swipeDown()
-            _ = chapter1.waitForExistence(timeout: 1)
+            _ = chapter1.waitForExistence(timeout: 0.5)
         }
         XCTAssertTrue(chapter1.isHittable, "第 1 章行滚回后仍不可点")
         chapter1.tap()
@@ -106,7 +107,7 @@ final class AutoFreqUITests: XCTestCase {
         let manualStars = app.staticTexts
             .matching(NSPredicate(format: "label == %@", "★★★"))
             .firstMatch
-        XCTAssertTrue(manualStars.exists, "人工 ★★★ 徽标应与自动高频徽标并存")
+        XCTAssertTrue(manualStars.waitForExistence(timeout: 5), "人工 ★★★ 徽标应与自动高频徽标并存")
 
         // 关开关：「我的 → 显示与布局 → 自动高频标识」。
         let myTab = app.buttons["我的"].firstMatch

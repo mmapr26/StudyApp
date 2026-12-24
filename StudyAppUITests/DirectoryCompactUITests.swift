@@ -30,6 +30,7 @@ final class DirectoryCompactUITests: XCTestCase {
         // 展开态持久化：残留展开时盲切换会把展开点成收起、重试救不回；
         // 参数域钉回未展开，断言保留。
         app.launchArguments = ["-display.fontSize", "standard", "-display.textColor", "default",
+                               "-autoFreq.enabled", "YES",
                                "-beisong.expandedChapters", "[]",
                                "-tiyu.expandedSubjects", "[]"]
         app.launch()
@@ -43,7 +44,7 @@ final class DirectoryCompactUITests: XCTestCase {
 
     private func dismissUpdateAlertIfNeeded() {
         let alert = app.alerts.firstMatch
-        if alert.waitForExistence(timeout: 3), alert.buttons["稍后"].exists {
+        if alert.waitForExistence(timeout: 2), alert.buttons["稍后"].exists {
             alert.buttons["稍后"].tap()
         }
     }
@@ -55,7 +56,7 @@ final class DirectoryCompactUITests: XCTestCase {
     private func shot(_ name: String) {
         let att = XCTAttachment(screenshot: app.screenshot())
         att.name = name
-        att.lifetime = .keepAlways
+        att.lifetime = .deleteOnSuccess
         add(att)
     }
 
@@ -123,12 +124,12 @@ final class DirectoryCompactUITests: XCTestCase {
         let compare = element("compare.savedEntry")
         XCTAssertTrue(compare.waitForExistence(timeout: 5), "目录「对比」条不见了")
         for chip in ["全部", "教育学", "心理学", "教育心理学", "小四门"] {
-            XCTAssertTrue(app.buttons[chip].firstMatch.exists, "筛选 chip「\(chip)」不见了")
+            XCTAssertTrue(app.buttons[chip].firstMatch.waitForExistence(timeout: 5), "筛选 chip「\(chip)」不见了")
         }
-        XCTAssertTrue(element("fontSettings.button").exists, "Aa 字体按钮不见了")
-        XCTAssertTrue(app.buttons[isPad ? "教基编辑目录" : "编辑目录"].firstMatch.exists, "「编辑目录」不见了")
+        XCTAssertTrue(element("fontSettings.button").waitForExistence(timeout: 5), "Aa 字体按钮不见了")
+        XCTAssertTrue(app.buttons[isPad ? "教基编辑目录" : "编辑目录"].firstMatch.waitForExistence(timeout: 5), "「编辑目录」不见了")
         if isPad {
-            XCTAssertTrue(app.textFields["beisong.sidebarSearch"].exists, "侧栏搜索框不见了")
+            XCTAssertTrue(app.textFields["beisong.sidebarSearch"].waitForExistence(timeout: 5), "侧栏搜索框不见了")
         }
 
         let rows = visibleRows(prefix: "beisong.chapter.")
@@ -208,10 +209,10 @@ final class DirectoryCompactUITests: XCTestCase {
 
         // chips 区特写截图留证（只截容器区，空档一眼可见）
         let chipsArea = element("beisong.partChips")
-        XCTAssertTrue(chipsArea.exists, "chips 容器 beisong.partChips 没出现")
+        XCTAssertTrue(chipsArea.waitForExistence(timeout: 5), "chips 容器 beisong.partChips 没出现")
         let att = XCTAttachment(screenshot: chipsArea.screenshot())
         att.name = isPad ? "directory-top-chips-closeup-ipad" : "directory-top-chips-closeup-iphone"
-        att.lifetime = .keepAlways
+        att.lifetime = .deleteOnSuccess
         add(att)
 
         // 换行口径按实测推导，不写死容器宽阈值：v2.13.9 补启动屏后
@@ -225,9 +226,13 @@ final class DirectoryCompactUITests: XCTestCase {
         let containerWidth = chipsArea.frame.width
         let chipsTotalWidth = chips.reduce(CGFloat(0)) { $0 + $1.frame.width }
             + 7 * CGFloat(chips.count - 1)
-        // 可用宽按窗口宽推导（布局提案宽）；容器 frame 语义（全宽/
-        // 内容宽+padding）随系统版本漂移，只打日志不作判据。
-        let availableWidth = window.width - 24
+        // 可用宽按 chips 实际所在容器推导：iPad chips 在 300–340pt
+        // 侧栏里，可用宽是侧栏宽而非窗口宽（旧口径用窗宽推导，
+        // iPad 上必然误判「放得进却排 2 行」与硬断言 ≥2 行自相
+        // 矛盾、每轮必红）；iPhone 全宽即窗口宽。容器 frame 语义
+        // 随系统版本漂移，只打日志不作判据。
+        let sidebarWidth = element("beisong.sidebar").frame.width
+        let availableWidth = (isPad && sidebarWidth > 0 ? sidebarWidth : window.width) - 24
         NSLog("DIRECTORY-COMPACT partChips container=%.1f chipsTotal=%.1f available=%.1f rows=%d",
               containerWidth, chipsTotalWidth, availableWidth, rows.count)
         if isPad {
@@ -279,10 +284,10 @@ final class DirectoryCompactUITests: XCTestCase {
         let firstSubject = element("tiyu.subject.运动解剖学")
         XCTAssertTrue(firstSubject.waitForExistence(timeout: 15), "体育第一学科没出现")
         XCTAssertTrue(element("compare.savedEntry").waitForExistence(timeout: 5), "目录「对比」条不见了")
-        XCTAssertTrue(element("fontSettings.button").exists, "Aa 字体按钮不见了")
-        XCTAssertTrue(app.buttons[isPad ? "体育编辑目录" : "编辑目录"].firstMatch.exists, "「编辑目录」不见了")
+        XCTAssertTrue(element("fontSettings.button").waitForExistence(timeout: 5), "Aa 字体按钮不见了")
+        XCTAssertTrue(app.buttons[isPad ? "体育编辑目录" : "编辑目录"].firstMatch.waitForExistence(timeout: 5), "「编辑目录」不见了")
         if isPad {
-            XCTAssertTrue(app.textFields["tiyu.sidebarSearch"].exists, "侧栏搜索框不见了")
+            XCTAssertTrue(app.textFields["tiyu.sidebarSearch"].waitForExistence(timeout: 5), "侧栏搜索框不见了")
         }
 
         let rows = visibleRows(prefix: "tiyu.subject.")
@@ -312,7 +317,7 @@ final class DirectoryCompactUITests: XCTestCase {
         // iPhone 首屏顶部区占大半，第一章可能在屏下，LazyVStack 未渲染时不在无障碍树
         // 板块数据随完整内容异步物化，展开开关可能晚几秒出现；边等边滚
         for _ in 0..<10 where !expand.exists {
-            _ = expand.waitForExistence(timeout: 2)
+            _ = expand.waitForExistence(timeout: 0.5)
             if !expand.exists { app.swipeUp() }
         }
         XCTAssertTrue(expand.waitForExistence(timeout: 15), "教基第一章展开开关没出现")
@@ -338,7 +343,7 @@ final class DirectoryCompactUITests: XCTestCase {
         let subjectExpand = element("tiyu.subjectExpand.运动解剖学")
         for _ in 0..<5 where !subjectExpand.exists {
             app.swipeUp()
-            _ = subjectExpand.waitForExistence(timeout: 1)
+            _ = subjectExpand.waitForExistence(timeout: 0.5)
         }
         XCTAssertTrue(subjectExpand.waitForExistence(timeout: 15), "体育第一学科展开开关没出现")
         subjectExpand.tap()
@@ -393,7 +398,7 @@ final class DirectoryCompactUITests: XCTestCase {
         let list = element("beisong.chapterList")
         XCTAssertTrue(list.waitForExistence(timeout: 15), "教基目录没出现")
         let figuresEntry = app.buttons["人物总表 · 200 位"].firstMatch
-        for _ in 0..<12 where !figuresEntry.isHittable {
+        for _ in 0..<10 where !figuresEntry.isHittable {
             list.swipeUp()
         }
         XCTAssertTrue(figuresEntry.waitForExistence(timeout: 5), "滚到底也没找到人物总表入口")
@@ -412,9 +417,20 @@ final class DirectoryCompactUITests: XCTestCase {
         let subjectList = element("tiyu.subjectList")
         XCTAssertTrue(subjectList.waitForExistence(timeout: 15), "体育目录没出现")
         let anatomyEntry = app.staticTexts["3D 解剖与训练"].firstMatch
-        for _ in 0..<12 where !anatomyEntry.isHittable {
-            subjectList.swipeUp()
+        // 纯文本行 isHittable 恒 false，旧循环必然跑满 12 轮还把
+        // 入口甩过屏；改 frame 可见判据（中心落在窗口中段）。
+        func entryVisible() -> Bool {
+            guard anatomyEntry.exists else { return false }
+            let win = app.windows.firstMatch.frame
+            let frame = anatomyEntry.frame
+            return frame.height > 0
+                && frame.midY > win.minY + 60 && frame.midY < win.maxY - 30
         }
+        for _ in 0..<10 where !entryVisible() {
+            subjectList.swipeUp()
+            _ = anatomyEntry.waitForExistence(timeout: 0.5)
+        }
+        XCTAssertTrue(entryVisible(), "3D 解剖入口滚不到可见位置 frame=\(anatomyEntry.frame)")
         XCTAssertTrue(anatomyEntry.waitForExistence(timeout: 5), "滚到底也没找到 3D 解剖入口")
         shot(isPad ? "directory-entries-tiyu-ipad" : "directory-entries-tiyu-iphone")
         // 三个入口分组标题与各自入口紧贴（标题在屏时才断言）

@@ -18,7 +18,8 @@ final class CompareUITests: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait // 横屏窗口化下侧栏底部入口 tap 不生效（CI 实测），竖屏跑
         app = XCUIApplication()
-        app.launchArguments = ["-display.fontSize", "standard", "-uitest-open-figures"]
+        app.launchArguments = ["-display.fontSize", "standard", "-display.textColor", "default",
+                               "-autoFreq.enabled", "YES", "-uitest-open-figures"]
         app.launch()
         dismissUpdateAlertIfNeeded()
     }
@@ -32,7 +33,7 @@ final class CompareUITests: XCTestCase {
 
     private func dismissUpdateAlertIfNeeded() {
         let alert = app.alerts.firstMatch
-        if alert.waitForExistence(timeout: 3), alert.buttons["稍后"].exists {
+        if alert.waitForExistence(timeout: 2), alert.buttons["稍后"].exists {
             alert.buttons["稍后"].tap()
         }
     }
@@ -51,19 +52,19 @@ final class CompareUITests: XCTestCase {
     private func scrollUntilExists(_ el: XCUIElement, dragX: CGFloat = 0.5, attempts: Int = 12) -> Bool {
         for _ in 0..<attempts where !el.exists {
             drag(dragX: dragX, up: true)
-            _ = el.waitForExistence(timeout: 1)
+            _ = el.waitForExistence(timeout: 0.5)
         }
         return el.exists
     }
 
     private func scrollToTop(dragX: CGFloat = 0.14) {
-        for _ in 0..<8 { drag(dragX: dragX, up: false) }
+        for _ in 0..<6 { drag(dragX: dragX, up: false) }
     }
 
     private func shot(_ name: String) {
         let att = XCTAttachment(screenshot: app.screenshot())
         att.name = name
-        att.lifetime = .keepAlways
+        att.lifetime = .deleteOnSuccess
         add(att)
     }
 
@@ -106,10 +107,13 @@ final class CompareUITests: XCTestCase {
         // 落点与列表错位，滚半天入口仍只露边/点不中
         let list = app.descendants(matching: .any)["beisong.chapterList"].firstMatch
         var hittable = false
-        for _ in 0..<60 {
+        // 上限 30 轮（肖像用例 25 轮同入口已验证够用）：旧 60 轮
+        // ×（swipe + 1 秒等待）失败时单次 openFigures 吃满约 2 分钟，
+        // 本类多条用例各调数次、重试再乘 3，是长尾大头。
+        for _ in 0..<30 {
             if entry.exists && entry.isHittable { hittable = true; break }
             if list.exists { list.swipeUp() } else { drag(dragX: isPad ? 0.14 : 0.5, up: true) }
-            _ = entry.waitForExistence(timeout: 1)
+            _ = entry.waitForExistence(timeout: 0.5)
         }
         XCTAssertTrue(hittable, isPad ? "侧栏里找不到人物总表入口" : "章节列表里找不到人物总表入口")
         shot("diag-openFigures-beforeTap")
@@ -138,7 +142,7 @@ final class CompareUITests: XCTestCase {
     private func openCompareFromBasket() {
         let start = element("compare.start")
         if !start.waitForExistence(timeout: 10) { shot("diag-noCompareStart") }
-        XCTAssertTrue(start.exists, "对比篮「开始对比」没出现")
+        XCTAssertTrue(start.waitForExistence(timeout: 5), "对比篮「开始对比」没出现")
         XCTAssertTrue(start.isEnabled, "选够 2 张后「开始对比」应可点")
         start.tap()
         XCTAssertTrue(element("compare.close").waitForExistence(timeout: 10), "对比页没打开")
@@ -162,27 +166,34 @@ final class CompareUITests: XCTestCase {
         addFigureToBasket("赫尔巴特")
         openCompareFromBasket()
 
-        // 分栏模式（默认）：两栏同框、栏头带名字
+        // 排列模式被持久化记住：本用例自己切过网格后失败重试、或
+        // 前序用例留了网格时，直接断言分栏会确定性红且重试不自愈。
+        // 先切回分栏（已是分栏时点它无副作用，同 test02 口径）。
+        let modePicker = app.segmentedControls["compare.modePicker"].firstMatch
+        if modePicker.waitForExistence(timeout: 5) {
+            modePicker.buttons["分栏"].tap()
+        }
+        // 分栏模式：两栏同框、栏头带名字
         XCTAssertTrue(element("compare.columnReplace.figure:杜威").waitForExistence(timeout: 10), "分栏里没有杜威栏头")
-        XCTAssertTrue(element("compare.columnReplace.figure:赫尔巴特").exists, "分栏里没有赫尔巴特栏头")
+        XCTAssertTrue(element("compare.columnReplace.figure:赫尔巴特").waitForExistence(timeout: 5), "分栏里没有赫尔巴特栏头")
         XCTAssertTrue(app.staticTexts["无此项"].exists || app.staticTexts["主要观点"].exists,
                       "分栏应按分节对位（有分节标题或「无此项」占位）")
         // 同步滚动开关默认开
         let sync = app.switches["compare.syncToggle"].firstMatch
-        XCTAssertTrue(sync.exists, "分栏模式应有同步滚动开关")
+        XCTAssertTrue(sync.waitForExistence(timeout: 5), "分栏模式应有同步滚动开关")
         XCTAssertEqual(sync.value as? String, "1", "同步滚动默认应为开")
         shot("对比-分栏-杜威赫尔巴特")
 
         // 内容区纵向拖动（同步滚动路径）：拖完栏头仍吸顶可见
         drag(dragX: 0.6, up: true)
-        XCTAssertTrue(element("compare.columnReplace.figure:杜威").exists, "滚动后栏头应吸顶保留")
+        XCTAssertTrue(element("compare.columnReplace.figure:杜威").waitForExistence(timeout: 5), "滚动后栏头应吸顶保留")
 
         // 切网格模式：同组卡片平铺、每格带卡名
         let picker = app.segmentedControls["compare.modePicker"].firstMatch
-        XCTAssertTrue(picker.exists, "对比页右上角应有分栏/网格切换")
+        XCTAssertTrue(picker.waitForExistence(timeout: 5), "对比页右上角应有分栏/网格切换")
         picker.buttons["网格"].tap()
         XCTAssertTrue(element("compare.gridCell.figure:杜威").waitForExistence(timeout: 10), "网格里没有杜威格")
-        XCTAssertTrue(element("compare.gridCell.figure:赫尔巴特").exists, "网格里没有赫尔巴特格")
+        XCTAssertTrue(element("compare.gridCell.figure:赫尔巴特").waitForExistence(timeout: 5), "网格里没有赫尔巴特格")
         shot("对比-网格-杜威赫尔巴特")
 
         element("compare.close").tap()
@@ -212,7 +223,7 @@ final class CompareUITests: XCTestCase {
         // 第 7 张：被上限拦截并弹提示（先滚进可视区）
         let seventh = element("compare.toggle.beisong:bs-ch-edu-1-007")
         let detail = element("beisong.detailScroll")
-        for _ in 0..<15 where !(seventh.exists && seventh.isHittable) {
+        for _ in 0..<10 where !(seventh.exists && seventh.isHittable) {
             if detail.exists { detail.swipeUp() } else { app.swipeUp() }
             _ = seventh.waitForExistence(timeout: 1)
         }
@@ -242,7 +253,7 @@ final class CompareUITests: XCTestCase {
             start.press(forDuration: 0.01, thenDragTo: end)
             swipes += 1
         }
-        XCTAssertTrue(sixth.exists, "横滑带里应有第 6 栏")
+        XCTAssertTrue(sixth.waitForExistence(timeout: 5), "横滑带里应有第 6 栏")
         shot("对比-六张横滑带")
         element("compare.close").tap()
         clearBasket()
@@ -289,7 +300,7 @@ final class CompareUITests: XCTestCase {
         // 恢复打开：网格模式 + 两张卡都在
         XCTAssertTrue(element("compare.gridCell.figure:杜威").waitForExistence(timeout: 15),
                       "恢复后应以网格模式打开杜威")
-        XCTAssertTrue(element("compare.gridCell.figure:赫尔巴特").exists, "恢复后赫尔巴特应在")
+        XCTAssertTrue(element("compare.gridCell.figure:赫尔巴特").waitForExistence(timeout: 5), "恢复后赫尔巴特应在")
         shot("对比-恢复-网格模式")
         element("compare.close").tap()
         clearBasket()
@@ -321,7 +332,7 @@ final class CompareUITests: XCTestCase {
         let deweyTab = element("compare.tab.figure:杜威")
         let herbartTab = element("compare.tab.figure:赫尔巴特")
         XCTAssertTrue(deweyTab.waitForExistence(timeout: 10), "竖屏对比页应有杜威页签")
-        XCTAssertTrue(herbartTab.exists, "竖屏对比页应有赫尔巴特页签")
+        XCTAssertTrue(herbartTab.waitForExistence(timeout: 5), "竖屏对比页应有赫尔巴特页签")
         shot("对比-iPhone竖屏-杜威页")
         herbartTab.tap()
         // 切到赫尔巴特页后，其分节内容应在场（页签切换生效的弱断言，强证据看截图）

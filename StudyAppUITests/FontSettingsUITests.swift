@@ -25,7 +25,7 @@ final class FontSettingsUITests: XCTestCase {
         app.launchArguments = arguments
         app.launch()
         let alert = app.alerts.firstMatch
-        if alert.waitForExistence(timeout: 3), alert.buttons["稍后"].exists {
+        if alert.waitForExistence(timeout: 2), alert.buttons["稍后"].exists {
             alert.buttons["稍后"].tap()
         }
     }
@@ -33,7 +33,7 @@ final class FontSettingsUITests: XCTestCase {
     private func shot(_ name: String) {
         let att = XCTAttachment(screenshot: app.screenshot())
         att.name = name
-        att.lifetime = .keepAlways
+        att.lifetime = .deleteOnSuccess
         add(att)
     }
 
@@ -79,7 +79,11 @@ final class FontSettingsUITests: XCTestCase {
     // MARK: - 主流程：面板改字号+颜色，教基目录→卡片→详情、体育目录逐处截图
 
     func testFontPanelAppliesToDirectoryAndCards() {
-        launch()
+        // 起点钉回标准档+默认色：上一轮中途失败残留的特大/墨蓝
+        // 不让本轮起点漂移（面板改动仍真实落盘、结尾改回默认）。
+        launch(arguments: ["-display.fontSize", "standard",
+                           "-display.textColor", "default",
+                           "-autoFreq.enabled", "YES"])
         let chapter = app.descendants(matching: .any)["beisong.chapter.ch-edu-1"].firstMatch
         XCTAssertTrue(chapter.waitForExistence(timeout: 15), "教基目录没加载出来")
         shot("01-教基目录-默认")
@@ -111,8 +115,8 @@ final class FontSettingsUITests: XCTestCase {
             app.swipeUp()
         }
         shot("07-体育目录-墨蓝特大")
-        // 点学科名文字（与导图双入口用例同款点法）；未打开就补点
-        app.staticTexts["运动解剖学"].firstMatch.tap()
+        // 点学科行按钮（identifier 定位）；未打开就补点
+        subject.tap()
         let subchapterTitle = app.staticTexts["运动解剖学·概述与人体结构基础"].firstMatch
         let anyTiyuCard = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH %@", "tiyu.card."))
@@ -122,7 +126,7 @@ final class FontSettingsUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.5)
         }
         if !subchapterTitle.exists, !anyTiyuCard.exists, subject.exists {
-            app.staticTexts["运动解剖学"].firstMatch.tap()
+            subject.tap()
             deadline = Date().addingTimeInterval(10)
             while Date() < deadline, !subchapterTitle.exists, !anyTiyuCard.exists {
                 Thread.sleep(forTimeInterval: 0.5)
@@ -158,7 +162,9 @@ final class FontSettingsUITests: XCTestCase {
 
     func testQuizFontButtonScalesQuizDirectoryAndCards() {
         // 标准档起步（参数域喂设置，起点确定）；调大一档到「大」。
-        launch(arguments: ["-display.fontSize", "standard"])
+        launch(arguments: ["-display.fontSize", "standard",
+                           "-display.textColor", "default",
+                           "-autoFreq.enabled", "YES"])
         let chapter = app.descendants(matching: .any)["beisong.chapter.ch-edu-1"].firstMatch
         XCTAssertTrue(chapter.waitForExistence(timeout: 15), "教基目录没加载出来")
         let chapterHeightStandard = chapter.frame.height

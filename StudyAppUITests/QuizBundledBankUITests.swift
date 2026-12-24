@@ -16,6 +16,8 @@ final class QuizBundledBankUITests: XCTestCase {
         app.launchArguments = [
             "-uitest-bundled-bank-seed",
             "-display.fontSize", "standard",
+            "-display.textColor", "default",
+            "-autoFreq.enabled", "YES",
             "-uitest-clear-compare-basket",
         ]
         app.launch()
@@ -29,7 +31,7 @@ final class QuizBundledBankUITests: XCTestCase {
 
     private func dismissUpdateAlertIfNeeded() {
         let alert = app.alerts.firstMatch
-        if alert.waitForExistence(timeout: 3), alert.buttons["稍后"].exists {
+        if alert.waitForExistence(timeout: 2), alert.buttons["稍后"].exists {
             alert.buttons["稍后"].tap()
         }
     }
@@ -53,11 +55,11 @@ final class QuizBundledBankUITests: XCTestCase {
                       "刷题页头部没有显示正式题库")
         XCTAssertTrue(staticText(containing: "共 11,104 题").waitForExistence(timeout: 5),
                       "刷题页头部没有显示全量题量 11,104")
-        XCTAssertTrue(staticText(containing: "revision 6").exists,
+        XCTAssertTrue(staticText(containing: "revision 6").waitForExistence(timeout: 5),
                       "刷题页头部没有显示 revision 6")
         XCTAssertTrue(element("quiz.bankOfflineBadge").waitForExistence(timeout: 5),
                       "刷题页头部没有「已内置本地 · 离线可刷」标识")
-        XCTAssertTrue(staticText(containing: "已内置本地").exists,
+        XCTAssertTrue(staticText(containing: "已内置本地").waitForExistence(timeout: 5),
                       "离线标识文案不对")
 
         // 不应再是 8 道样例题口径，也不应提供切回样例题。

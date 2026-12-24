@@ -31,10 +31,11 @@ final class QuizJumpUITests: XCTestCase {
     }
 
     private func launch(seed: String) {
-        app.launchArguments = [seed, "-display.fontSize", "standard", "-uitest-clear-compare-basket"]
+        app.launchArguments = [seed, "-display.fontSize", "standard", "-display.textColor", "default",
+                               "-uitest-clear-compare-basket"]
         app.launch()
         let alert = app.alerts.firstMatch
-        if alert.waitForExistence(timeout: 3), alert.buttons["稍后"].exists {
+        if alert.waitForExistence(timeout: 2), alert.buttons["稍后"].exists {
             alert.buttons["稍后"].tap()
         }
     }
@@ -55,7 +56,7 @@ final class QuizJumpUITests: XCTestCase {
                                      dragX: CGFloat = 0.5) -> Bool {
         // iPhone 是全宽列表，侧栏/详情区的 dragX 在手机上落点不对，统一中线拖
         let dragX = UIDevice.current.userInterfaceIdiom == .pad ? dragX : 0.5
-        for _ in 0..<16 {
+        for _ in 0..<12 {
             if element.exists && element.isHittable { return true }
             let window = app.windows.firstMatch.frame
             // 元素在屏下方/未渲染 → 内容上滚；已滚过头（在屏上方）→ 下滚。
@@ -68,12 +69,12 @@ final class QuizJumpUITests: XCTestCase {
             start.press(forDuration: 0.01, thenDragTo: end,
                         withVelocity: XCUIGestureVelocity(rawValue: 600),
                         thenHoldForDuration: 0.01)
-            _ = element.waitForExistence(timeout: 1)
+            _ = element.waitForExistence(timeout: 0.5)
         }
         if !(element.exists && element.isHittable) {
             let att = XCTAttachment(screenshot: app.screenshot())
             att.name = "diag-quizjump-notHittable"
-            att.lifetime = .keepAlways
+            att.lifetime = .deleteOnSuccess
             add(att)
         }
         return element.exists && element.isHittable
@@ -84,7 +85,7 @@ final class QuizJumpUITests: XCTestCase {
     private func scrollBackUntilHittable(_ element: XCUIElement,
                                          dragX: CGFloat = 0.5) -> Bool {
         let dragX = UIDevice.current.userInterfaceIdiom == .pad ? dragX : 0.5
-        for _ in 0..<10 {
+        for _ in 0..<8 {
             if element.exists && element.isHittable { return true }
             let start = app.coordinate(withNormalizedOffset:
                 CGVector(dx: dragX, dy: 0.30))
@@ -93,7 +94,7 @@ final class QuizJumpUITests: XCTestCase {
             start.press(forDuration: 0.01, thenDragTo: end,
                         withVelocity: XCUIGestureVelocity(rawValue: 600),
                         thenHoldForDuration: 0.01)
-            _ = element.waitForExistence(timeout: 1)
+            _ = element.waitForExistence(timeout: 0.5)
         }
         return element.exists && element.isHittable
     }
@@ -105,10 +106,10 @@ final class QuizJumpUITests: XCTestCase {
         if !chapter1.waitForExistence(timeout: 15) {
             let att = XCTAttachment(screenshot: app.screenshot())
             att.name = "diag-quizjump-noChapterList"
-            att.lifetime = .keepAlways
+            att.lifetime = .deleteOnSuccess
             add(att)
         }
-        XCTAssertTrue(chapter1.exists, "教基章列表没出现")
+        XCTAssertTrue(chapter1.waitForExistence(timeout: 5), "教基章列表没出现")
         XCTAssertTrue(scrollUntilHittable(chapter1, dragX: 0.14), "第 1 章行不可点")
         // 不能点行中心：跳转种子下第 1 章行内有「高频章」徽标，
         // 行中心正落在徽标上，点中徽标会打开跳转 sheet 而不是进
@@ -128,7 +129,7 @@ final class QuizJumpUITests: XCTestCase {
             if !(badge.exists && badge.isHittable) {
                 let att = XCTAttachment(screenshot: app.screenshot())
                 att.name = "diag-quizjump-noBadgePhone"
-                att.lifetime = .keepAlways
+                att.lifetime = .deleteOnSuccess
                 add(att)
             }
             XCTAssertTrue(badge.exists && badge.isHittable, "首卡没有自动高频徽标")
@@ -199,12 +200,12 @@ final class QuizJumpUITests: XCTestCase {
         chapterBadge.tap()
 
         // 章节徽标定位到该章映射题组首题，不是跳章节开头。
-        // 两段等待：先等跳转 sheet 本体打开（30 秒），再等题组定位
-        //（20 秒）——CI 高负载时 sheet 展开+题库载入偶尔拖得很久
-        //（v2.9.0 期间单段 10 秒/20 秒等待都偶发超时过）。
-        XCTAssertTrue(app.buttons["quizjump.close"].firstMatch.waitForExistence(timeout: 30),
+        // 两段等待：先等跳转 sheet 本体打开（15 秒），再等题组定位
+        //（10 秒）。种子题全在本机缓存，sheet 展开+定位不应超过
+        // 这个量级；旧 30+20 秒在真失败时整条吃满近 1 分钟再重试。
+        XCTAssertTrue(app.buttons["quizjump.close"].firstMatch.waitForExistence(timeout: 15),
                       "章节徽标跳转 sheet 没有打开")
-        XCTAssertTrue(staticText(containing: "第 1 / 4 题").waitForExistence(timeout: 20),
+        XCTAssertTrue(staticText(containing: "第 1 / 4 题").waitForExistence(timeout: 10),
                       "章节徽标跳转后没有定位到映射题")
         XCTAssertTrue(staticText(containing: "跳转种子题一").waitForExistence(timeout: 5),
                       "章节徽标跳转题干不对")
@@ -256,8 +257,8 @@ final class QuizJumpUITests: XCTestCase {
         let primaryRef = app.buttons["quizjump.knowledge.primary.bs-ch-edu-1-001"].firstMatch
         let secondaryRef = app.buttons["quizjump.knowledge.secondary.bs-ch-edu-1-002"].firstMatch
         XCTAssertTrue(scrollUntilHittable(secondaryRef), "题目详情没有次考点行")
-        XCTAssertTrue(primaryRef.exists, "题目详情没有主考点行")
-        XCTAssertTrue(staticText(containing: "主考点与关联考点").exists,
+        XCTAssertTrue(primaryRef.waitForExistence(timeout: 5), "题目详情没有主考点行")
+        XCTAssertTrue(staticText(containing: "主考点与关联考点").waitForExistence(timeout: 5),
                       "题目详情应有主/次考点区")
 
         // 点次考点跳回第 2 卡，关掉回题目。
@@ -332,7 +333,7 @@ final class QuizJumpUITests: XCTestCase {
         XCTAssertTrue(secondaryRef.waitForExistence(timeout: 5),
                       "刷题解析区没有次考点行")
         _ = scrollUntilHittable(secondaryRef)
-        XCTAssertTrue(app.buttons["quiz.knowledge.primary.bs-ch-edu-1-001"].firstMatch.exists,
+        XCTAssertTrue(app.buttons["quiz.knowledge.primary.bs-ch-edu-1-001"].firstMatch.waitForExistence(timeout: 5),
                       "刷题解析区没有主考点行")
         secondaryRef.tap()
         XCTAssertTrue(staticText(containing: "教育的基本要素").waitForExistence(timeout: 10),

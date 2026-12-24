@@ -12,6 +12,11 @@ final class PortraitUITests: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
+        // 字号/颜色/autoFreq 钉回默认：字体用例中途失败留下的
+        // 特大/墨蓝/关徽标状态不污染本类首屏与肖像断言。
+        app.launchArguments = ["-display.fontSize", "standard",
+                               "-display.textColor", "default",
+                               "-autoFreq.enabled", "YES"]
         app.launch()
         dismissUpdateAlertIfNeeded()
     }
@@ -23,7 +28,7 @@ final class PortraitUITests: XCTestCase {
 
     private func dismissUpdateAlertIfNeeded() {
         let alert = app.alerts.firstMatch
-        if alert.waitForExistence(timeout: 3), alert.buttons["稍后"].exists {
+        if alert.waitForExistence(timeout: 2), alert.buttons["稍后"].exists {
             alert.buttons["稍后"].tap()
         }
     }
@@ -31,7 +36,7 @@ final class PortraitUITests: XCTestCase {
     private func shot(_ name: String) {
         let att = XCTAttachment(screenshot: app.screenshot())
         att.name = name
-        att.lifetime = .keepAlways
+        att.lifetime = .deleteOnSuccess
         add(att)
     }
 
@@ -46,7 +51,7 @@ final class PortraitUITests: XCTestCase {
         XCTAssertTrue(list.waitForExistence(timeout: 15), "教基左栏列表没出现")
         for _ in 0..<25 where !entry.exists {
             list.swipeUp()
-            _ = entry.waitForExistence(timeout: 1)
+            _ = entry.waitForExistence(timeout: 0.5)
         }
         XCTAssertTrue(entry.waitForExistence(timeout: 10), "滚到底也没找到人物总表入口")
         entry.tap()
@@ -76,14 +81,14 @@ final class PortraitUITests: XCTestCase {
         let rightUp = app.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.35))
         for _ in 0..<12 where !pavlov.exists {
             rightSide.press(forDuration: 0.05, thenDragTo: rightUp)
-            _ = pavlov.waitForExistence(timeout: 1)
+            _ = pavlov.waitForExistence(timeout: 0.5)
         }
         XCTAssertTrue(pavlov.waitForExistence(timeout: 10), "流派视图里找不到巴甫洛夫卡片")
         // 等肖像异步解码上屏：这一屏的卡（行为主义 5 人）应有多张真实图
         let images = portraitImages()
         let deadline = Date().addingTimeInterval(15)
         while images.count < 3, Date() < deadline {
-            _ = pavlov.waitForExistence(timeout: 1)
+            _ = pavlov.waitForExistence(timeout: 0.5)
         }
         XCTAssertGreaterThanOrEqual(images.count, 3,
                                     "行为主义组应有多张真实肖像，实际只有 \(images.count) 张（其余是占位？）")

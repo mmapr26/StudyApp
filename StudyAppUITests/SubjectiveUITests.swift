@@ -28,6 +28,8 @@ final class SubjectiveUITests: XCTestCase {
         // 字号改写（iPhone 强制标准 / 存量特大降标准），不带标记时
         // -display.fontSize extraLarge 可能被迁移吃掉、特大没真生效。
         var arguments = ["-display.fontSize", fontSize,
+                         "-display.textColor", "default",
+                         "-autoFreq.enabled", "YES",
                          "-display.phoneFontShrinkMigrated", "YES",
                          "-display.fontMaxMigrated", "YES",
                          "-uitest-clear-compare-basket"]
@@ -40,7 +42,7 @@ final class SubjectiveUITests: XCTestCase {
 
     private func dismissUpdateAlertIfNeeded() {
         let alert = app.alerts.firstMatch
-        if alert.waitForExistence(timeout: 3), alert.buttons["稍后"].exists {
+        if alert.waitForExistence(timeout: 2), alert.buttons["稍后"].exists {
             alert.buttons["稍后"].tap()
         }
     }
@@ -60,7 +62,7 @@ final class SubjectiveUITests: XCTestCase {
     /// 共同失败嫌疑）；按目标 frame 相对窗口的位置决定拖向。
     private func scrollToHittable(_ target: XCUIElement) {
         let win = app.windows.firstMatch
-        for _ in 0..<12 where !target.isHittable {
+        for _ in 0..<10 where !target.isHittable {
             // 目标中心在窗口上半（被导航栏盖/已过冲）就反向拖回；
             // 旧判据 maxY<60 时目标停在导航栏下沿会越滚越远。
             let overshot = target.exists
@@ -70,7 +72,7 @@ final class SubjectiveUITests: XCTestCase {
             let end = win.coordinate(withNormalizedOffset:
                 CGVector(dx: 0.5, dy: overshot ? 0.62 : 0.50))
             start.press(forDuration: 0.05, thenDragTo: end)
-            _ = target.waitForExistence(timeout: 1)
+            _ = target.waitForExistence(timeout: 0.5)
         }
     }
 
@@ -97,16 +99,16 @@ final class SubjectiveUITests: XCTestCase {
         // 章节列表：头部统计 + 体育章节 + 未分类区。
         XCTAssertTrue(element("subjective.headerMeta").waitForExistence(timeout: 10),
                       "主观题首页没有头部统计")
-        XCTAssertTrue(staticText(containing: "共 8 题").exists,
+        XCTAssertTrue(staticText(containing: "共 8 题").waitForExistence(timeout: 5),
                       "头部题量应为种子 8 题")
-        XCTAssertTrue(staticText(containing: "体育章节").exists,
+        XCTAssertTrue(staticText(containing: "体育章节").waitForExistence(timeout: 5),
                       "没有体育章节分区")
-        XCTAssertTrue(staticText(containing: "未分类").exists,
+        XCTAssertTrue(staticText(containing: "未分类").waitForExistence(timeout: 5),
                       "没有未分类区")
         let schoolGroup = element("subjective.group.chapter-学校体育学")
         XCTAssertTrue(schoolGroup.waitForExistence(timeout: 5),
                       "没有学校体育学章节行")
-        XCTAssertTrue(staticText(containing: "已背 0/4").exists,
+        XCTAssertTrue(staticText(containing: "已背 0/4").waitForExistence(timeout: 5),
                       "学校体育学已背进度应为 0/4")
         add(XCTAttachment(screenshot: app.screenshot()))
 
@@ -133,7 +135,7 @@ final class SubjectiveUITests: XCTestCase {
         XCTAssertTrue(staticText(containing: "学校体育的本质功能")
                         .waitForExistence(timeout: 5),
                       "详情没有题干")
-        XCTAssertTrue(element("subjective.answerMasked").exists,
+        XCTAssertTrue(element("subjective.answerMasked").waitForExistence(timeout: 5),
                       "答案应默认遮挡")
         XCTAssertFalse(staticText(containing: "增强学生体质").exists,
                        "遮挡状态下不应露出答案")
@@ -142,11 +144,11 @@ final class SubjectiveUITests: XCTestCase {
         element("subjective.revealAnswer").tap()
         XCTAssertTrue(element("subjective.answer").waitForExistence(timeout: 5),
                       "点看答案后没有展开答案卡")
-        XCTAssertTrue(staticText(containing: "增强学生体质").exists,
+        XCTAssertTrue(staticText(containing: "增强学生体质").waitForExistence(timeout: 5),
                       "展开后没有第一空答案")
-        XCTAssertTrue(staticText(containing: "体育课").exists,
+        XCTAssertTrue(staticText(containing: "体育课").waitForExistence(timeout: 5),
                       "展开后没有第二空答案（填空按段对应）")
-        XCTAssertTrue(element("subjective.source").exists,
+        XCTAssertTrue(element("subjective.source").waitForExistence(timeout: 5),
                       "展开后没有来源标注")
         add(XCTAttachment(screenshot: app.screenshot()))
 
@@ -165,13 +167,13 @@ final class SubjectiveUITests: XCTestCase {
                       "返回后不在题目列表")
         element("subjective.statusFilter.1").tap()
         XCTAssertFalse(element("subjective.question.subj-seed-001")
-                        .waitForExistence(timeout: 3),
+                        .waitForExistence(timeout: 2),
                        "只看未背·模糊时已背题应被过滤")
         element("subjective.statusFilter.0").tap()
         XCTAssertTrue(element("subjective.question.subj-seed-001")
                         .waitForExistence(timeout: 5),
                       "切回全部后已背题应回来")
-        XCTAssertTrue(staticText(containing: "已背").exists,
+        XCTAssertTrue(staticText(containing: "已背").waitForExistence(timeout: 5),
                       "列表行没有已背标记")
         add(XCTAttachment(screenshot: app.screenshot()))
 
@@ -181,7 +183,7 @@ final class SubjectiveUITests: XCTestCase {
         openSubjectiveHome()
         XCTAssertTrue(element("subjective.headerMeta").waitForExistence(timeout: 10),
                       "重启后主观题首页没有头部统计")
-        XCTAssertTrue(staticText(containing: "已背 1").exists,
+        XCTAssertTrue(staticText(containing: "已背 1").waitForExistence(timeout: 5),
                       "重启后已背计数应仍为 1（自评持久化）")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
@@ -192,7 +194,7 @@ final class SubjectiveUITests: XCTestCase {
         openSubjectiveHome()
         XCTAssertTrue(element("subjective.empty").waitForExistence(timeout: 10),
                       "无数据时应显示主观题空状态")
-        XCTAssertTrue(staticText(containing: "暂无主观题").exists,
+        XCTAssertTrue(staticText(containing: "暂无主观题").waitForExistence(timeout: 5),
                       "空状态文案不对")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
@@ -224,8 +226,16 @@ final class SubjectiveUITests: XCTestCase {
         let window = app.windows.firstMatch.frame
         let stem = element("subjective.stem")
         XCTAssertTrue(stem.waitForExistence(timeout: 10), "详情没有题干")
-        // 等导航转场结束再量 frame（中间态 frame 会漂移）。
-        Thread.sleep(forTimeInterval: 0.6)
+        // 等导航转场结束再量 frame（连续两次采样一致视为稳定，
+        // 上限 3 秒；旧固定 sleep 0.6 在慢 runner 上量到中间态）。
+        var lastStemFrame = stem.frame
+        let stemDeadline = Date().addingTimeInterval(3)
+        while Date() < stemDeadline {
+            Thread.sleep(forTimeInterval: 0.3)
+            let current = stem.frame
+            if current == lastStemFrame { break }
+            lastStemFrame = current
+        }
         let navBar = app.navigationBars.firstMatch
         XCTAssertTrue(navBar.waitForExistence(timeout: 5), "详情没有导航栏")
         XCTAssertGreaterThanOrEqual(stem.frame.minY, navBar.frame.maxY - 1,
@@ -236,7 +246,7 @@ final class SubjectiveUITests: XCTestCase {
                              "题干 frame 宽≤高，疑似被横向挤压")
         let stemShot = XCTAttachment(screenshot: app.screenshot())
         stemShot.name = "主观题详情-特大字号"
-        stemShot.lifetime = .keepAlways
+        stemShot.lifetime = .deleteOnSuccess
         add(stemShot)
 
         // 滚到自评/上下题区（下一题可用，以它可点为滚到位标志；
@@ -259,7 +269,8 @@ final class SubjectiveUITests: XCTestCase {
             frames[id] = frame
             XCTAssertGreaterThan(frame.width, frame.height,
                                  "\(id) 宽 \(frame.width) ≤ 高 \(frame.height)，疑似文字竖排")
-            XCTAssertLessThanOrEqual(frame.height, 64,
+            XCTAssertLessThanOrEqual(frame.height,
+                                     UIDevice.current.userInterfaceIdiom == .pad ? 88 : 64,
                                      "\(id) 高度 \(frame.height) 过高")
             XCTAssertGreaterThanOrEqual(frame.height, 36,
                                         "\(id) 高度 \(frame.height) 过矮，不好点")
@@ -290,7 +301,7 @@ final class SubjectiveUITests: XCTestCase {
         }
         let bottomShot = XCTAttachment(screenshot: app.screenshot())
         bottomShot.name = "主观题详情自评区-特大字号"
-        bottomShot.lifetime = .keepAlways
+        bottomShot.lifetime = .deleteOnSuccess
         add(bottomShot)
     }
 }

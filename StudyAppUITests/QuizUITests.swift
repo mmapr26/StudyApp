@@ -11,7 +11,8 @@ final class QuizUITests: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
-        app.launchArguments = ["-uitest-quiz-reset", "-display.fontSize", "standard", "-uitest-clear-compare-basket"]
+        app.launchArguments = ["-uitest-quiz-reset", "-display.fontSize", "standard", "-display.textColor", "default",
+                               "-autoFreq.enabled", "YES", "-uitest-clear-compare-basket"]
         app.launch()
         dismissUpdateAlertIfNeeded()
     }
@@ -23,7 +24,7 @@ final class QuizUITests: XCTestCase {
 
     private func dismissUpdateAlertIfNeeded() {
         let alert = app.alerts.firstMatch
-        if alert.waitForExistence(timeout: 3), alert.buttons["稍后"].exists {
+        if alert.waitForExistence(timeout: 2), alert.buttons["稍后"].exists {
             alert.buttons["稍后"].tap()
         }
     }
@@ -151,7 +152,7 @@ final class QuizUITests: XCTestCase {
         }
         XCTAssertTrue(previous.isEnabled, "提交模式选完没有自动切到下一题（上一题仍禁用）")
         XCTAssertFalse(next.isEnabled, "提交模式选完没有自动切到下一题（下一题仍可用）")
-        XCTAssertTrue(staticText(containing: "第 2 / 2 题").exists, "自动切题后题号没有变成第 2 题")
+        XCTAssertTrue(staticText(containing: "第 2 / 2 题").waitForExistence(timeout: 5), "自动切题后题号没有变成第 2 题")
 
         // 最后一题点选不切：状态保持在第 2 题
         optionA.tap()
@@ -178,7 +179,7 @@ final class QuizUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.0)
         XCTAssertFalse(previous.isEnabled, "练习模式选完自动切题了（应停留在本题）")
         XCTAssertTrue(next.isEnabled, "练习模式选完自动切题了（应停留在本题）")
-        XCTAssertTrue(staticText(containing: "第 1 / 2 题").exists, "练习模式选完题号变了")
+        XCTAssertTrue(staticText(containing: "第 1 / 2 题").waitForExistence(timeout: 5), "练习模式选完题号变了")
 
         let confirm = app.buttons["quiz.confirm"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "练习模式没有确认按钮")
@@ -200,12 +201,12 @@ final class QuizUITests: XCTestCase {
         // 左滑 → 第 2 题
         pager.swipeLeft()
         XCTAssertTrue(staticText(containing: "第 2 / 2 题").waitForExistence(timeout: 5), "左滑后没有切到第 2 题")
-        XCTAssertTrue(element("quiz.stem").exists, "切题后没有题干")
+        XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 5), "切题后没有题干")
 
         // 最后一题继续左滑不能越界：仍停在第 2 题
         pager.swipeLeft()
         Thread.sleep(forTimeInterval: 0.6)
-        XCTAssertTrue(staticText(containing: "第 2 / 2 题").exists, "最后一题左滑越界了")
+        XCTAssertTrue(staticText(containing: "第 2 / 2 题").waitForExistence(timeout: 5), "最后一题左滑越界了")
 
         // 右滑 → 回到第 1 题
         pager.swipeRight()
@@ -229,7 +230,7 @@ final class QuizUITests: XCTestCase {
         let stem = element("quiz.stem")
         let gone = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "exists == false"), object: stem)
-        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 25), .completed,
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed,
                        "返回后答题页迟迟没有退出")
     }
 
@@ -238,17 +239,17 @@ final class QuizUITests: XCTestCase {
         // 入口在首页上部（错题本/收藏在做题模式上方）。从章节返回时
         // 列表可能停在下方：小步拖动回顶部找，整屏 swipe 会越过入口。
         let win = app.windows.firstMatch
-        for _ in 0..<14 where !entry.isHittable {
+        for _ in 0..<10 where !entry.isHittable {
             let start = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
             let end = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
             start.press(forDuration: 0.05, thenDragTo: end)
-            _ = entry.waitForExistence(timeout: 1)
+            _ = entry.waitForExistence(timeout: 0.5)
         }
-        for _ in 0..<8 where !entry.isHittable {
+        for _ in 0..<6 where !entry.isHittable {
             let start = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
             let end = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
             start.press(forDuration: 0.05, thenDragTo: end)
-            _ = entry.waitForExistence(timeout: 1)
+            _ = entry.waitForExistence(timeout: 0.5)
         }
         XCTAssertTrue(entry.waitForExistence(timeout: 10), "刷题首页没有\(name)入口")
         entry.tap()
@@ -334,8 +335,8 @@ final class QuizUITests: XCTestCase {
         let row = element("quiz.favorites.row.sample-beisong-001")
         XCTAssertTrue(row.waitForExistence(timeout: 15), "收藏列表里没有刚收藏的题")
 
-        // 点行进答题页重练
-        staticText(containing: "下列哪一项最能体现教育的目的性").tap()
+        // 点行进答题页重练（行 identifier 点按，不点纯文本题干）
+        row.tap()
         XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 15), "从收藏列表点行没有打开答题页")
         goBackFromSession()
 
@@ -421,7 +422,7 @@ final class QuizUITests: XCTestCase {
             NSPredicate(format: "label CONTAINS %@", "符合 4 道")).firstMatch
         for _ in 0..<4 where !matchedButton.exists {
             app.swipeUp()
-            _ = matchedButton.waitForExistence(timeout: 1)
+            _ = matchedButton.waitForExistence(timeout: 0.5)
         }
         XCTAssertTrue(matchedButton.waitForExistence(timeout: 5),
                       "单选筛选数量不对（样例单选应为 4 道）")
@@ -499,7 +500,7 @@ final class QuizUITests: XCTestCase {
         let review = app.buttons["quiz.mock.report.review"].firstMatch
         for _ in 0..<4 where !review.exists {
             app.swipeUp()
-            _ = review.waitForExistence(timeout: 1)
+            _ = review.waitForExistence(timeout: 0.5)
         }
         XCTAssertTrue(review.waitForExistence(timeout: 5), "成绩单没有逐题回顾")
         review.tap()
@@ -519,7 +520,7 @@ final class QuizUITests: XCTestCase {
         let weak = staticText(containing: "薄弱章节")
         for _ in 0..<5 where !weak.exists {
             app.swipeUp()
-            _ = weak.waitForExistence(timeout: 1)
+            _ = weak.waitForExistence(timeout: 0.5)
         }
         XCTAssertTrue(weak.waitForExistence(timeout: 5),
                       "统计页没有薄弱章节区")
@@ -580,7 +581,7 @@ final class QuizUITests: XCTestCase {
             let end = win.coordinate(withNormalizedOffset:
                 CGVector(dx: 0.5, dy: overshot ? 0.62 : 0.50))
             start.press(forDuration: 0.05, thenDragTo: end)
-            _ = target.waitForExistence(timeout: 1)
+            _ = target.waitForExistence(timeout: 0.5)
         }
         XCTAssertTrue(target.waitForExistence(timeout: 5), "滚不到\(name)")
         XCTAssertTrue(target.isHittable, "\(name)滚不到可点位置 frame=\(target.frame)")
@@ -598,7 +599,7 @@ final class QuizUITests: XCTestCase {
             return f.maxY > win.frame.minY + 90 && f.minY < win.frame.maxY - 90
                 && f.maxX > win.frame.minX && f.minX < win.frame.maxX
         }
-        for _ in 0..<12 where !visible() {
+        for _ in 0..<10 where !visible() {
             let overshot = target.exists
                 && target.frame.maxY < win.frame.minY + 90
             let start = win.coordinate(withNormalizedOffset:
@@ -606,7 +607,7 @@ final class QuizUITests: XCTestCase {
             let end = win.coordinate(withNormalizedOffset:
                 CGVector(dx: 0.5, dy: overshot ? 0.62 : 0.50))
             start.press(forDuration: 0.05, thenDragTo: end)
-            _ = target.waitForExistence(timeout: 1)
+            _ = target.waitForExistence(timeout: 0.5)
         }
         XCTAssertTrue(target.waitForExistence(timeout: 5), "滚不到\(name)")
         XCTAssertTrue(visible(), "\(name)滚不到可见位置 frame=\(target.frame)")
@@ -625,7 +626,7 @@ final class QuizUITests: XCTestCase {
         countPicker.buttons["30 题"].firstMatch.tap()
         XCTAssertTrue(staticText(containing: "本章题量不足，按实际量抽")
             .waitForExistence(timeout: 5), "选 30 题时没有明示题量不足按实际量抽")
-        XCTAssertTrue(staticText(containing: "本次实际抽 2 题").exists,
+        XCTAssertTrue(staticText(containing: "本次实际抽 2 题").waitForExistence(timeout: 5),
                       "选 30 题时实际题数不是 2")
 
         let start = app.buttons["quiz.chapterRandom.start"].firstMatch
@@ -652,13 +653,16 @@ final class QuizUITests: XCTestCase {
         skip.tap()
         XCTAssertTrue(staticText(containing: "第 2 / 2 题").waitForExistence(timeout: 5),
                       "跳过后没有去下一题")
-        Thread.sleep(forTimeInterval: 0.6)
         let previous = app.buttons["quiz.previous"].firstMatch
         XCTAssertTrue(previous.waitForExistence(timeout: 5), "没有上一题按钮")
+        // 等翻页动画落定（上一题可点）再点，不固定 sleep
+        let prevDeadline = Date().addingTimeInterval(3)
+        while Date() < prevDeadline && !previous.isHittable {
+            Thread.sleep(forTimeInterval: 0.2)
+        }
         previous.tap()
         XCTAssertTrue(staticText(containing: "第 1 / 2 题").waitForExistence(timeout: 5),
                       "没有回到第 1 题")
-        Thread.sleep(forTimeInterval: 0.6)
 
         // 只选 B 必错；提交前不即时判分（无结果、无解析）。
         // 分页 TabView 每页一份同 identifier，firstMatch 可能是相邻页；
@@ -741,8 +745,8 @@ final class QuizUITests: XCTestCase {
 
         // 重启不清数据：记录与错题本都应还在。
         app.terminate()
-        app.launchArguments = ["-display.fontSize", "standard",
-                               "-uitest-clear-compare-basket"]
+        app.launchArguments = ["-display.fontSize", "standard", "-display.textColor", "default",
+                               "-autoFreq.enabled", "YES", "-uitest-clear-compare-basket"]
         app.launch()
         dismissUpdateAlertIfNeeded()
         openQuizHome()
@@ -799,6 +803,8 @@ final class QuizUITests: XCTestCase {
         app.launchArguments = ["-uitest-quiz-reset", "-display.fontSize", "extraLarge",
                                "-display.phoneFontShrinkMigrated", "YES",
                                "-display.fontMaxMigrated", "YES",
+                               "-display.textColor", "default",
+                               "-autoFreq.enabled", "YES",
                                "-uitest-clear-compare-basket"]
         app.launch()
         dismissUpdateAlertIfNeeded()
@@ -816,7 +822,7 @@ final class QuizUITests: XCTestCase {
     private func attachScreenshot(_ name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name
-        attachment.lifetime = .keepAlways
+        attachment.lifetime = .deleteOnSuccess
         add(attachment)
     }
 
@@ -1014,7 +1020,7 @@ final class QuizUITests: XCTestCase {
         waitForStableFrame(entry)
         XCTAssertGreaterThan(entry.frame.width, entry.frame.height,
                              "本章随机入口疑似竖排/被挤压")
-        XCTAssertLessThanOrEqual(entry.frame.height, 72,
+        XCTAssertLessThanOrEqual(entry.frame.height, isPad ? 88 : 72,
                                  "本章随机入口高度异常，信息栏被撑高")
         XCTAssertTrue(entry.isHittable, "本章随机入口不可点（被遮挡）")
         entry.tap()

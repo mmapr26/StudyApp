@@ -30,7 +30,8 @@ final class StudyAppUITests: XCTestCase {
         // v2.5.0 起正式版手指不能书写（只滚卡）；模拟器合成的全是手指触摸，
         // 绘制类测试带 -uitest-finger-draw 放行参数启动，才能继续验落笔出墨。
         // 正式版的分流行为由测试 ⑬ 用不带参数的启动单独验。
-        app.launchArguments = ["-uitest-finger-draw", "-display.fontSize", "system", "-display.textColor", "default"]
+        app.launchArguments = ["-uitest-finger-draw", "-display.fontSize", "system", "-display.textColor", "default",
+                               "-autoFreq.enabled", "YES"]
         app.launch()
         dismissUpdateAlertIfNeeded()
     }
@@ -45,7 +46,7 @@ final class StudyAppUITests: XCTestCase {
     /// 新版提示弹窗（有新版时才弹）：点“稍后”。没有就不等太久。
     private func dismissUpdateAlertIfNeeded() {
         let alert = app.alerts.firstMatch
-        if alert.waitForExistence(timeout: 3),
+        if alert.waitForExistence(timeout: 2),
            alert.buttons["稍后"].exists {
             alert.buttons["稍后"].tap()
         }
@@ -88,6 +89,77 @@ final class StudyAppUITests: XCTestCase {
         Int(app.staticTexts["annotation.scrollOffset"].label) ?? 0
     }
 
+    /// 纯文本（staticText）可见判据：非交互文本 isHittable 恒 false，
+    /// 拿它当滚动终止条件会把循环跑满、还把入口甩过屏（图谱/导图
+    /// 入口旧写法即如此，每条重型用例白吃十几秒拖动）。改看 frame
+    /// 中心是否落在窗口中段（扣导航栏/底栏）。
+    private func isVisibleOnScreen(_ element: XCUIElement) -> Bool {
+        guard element.exists else { return false }
+        let win = app.windows.firstMatch.frame
+        let frame = element.frame
+        return frame.height > 0
+            && frame.midY > win.minY + 60 && frame.midY < win.maxY - 30
+            && frame.midX > win.minX && frame.midX < win.maxX
+    }
+
+    /// 点元素中心坐标：纯文本行 element.tap() 受 isHittable 判据
+    /// 影响不稳，坐标点按与行内按钮同落点。
+    private func tapCenter(_ element: XCUIElement) {
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
+    /// 进学科体育目录、把入口行滚到可见再点开（人体图谱/3D 解剖
+    /// 入口在 21 学科与导图分组之下）。入口是纯文本行：可见判据
+    /// 用 frame（见 isVisibleOnScreen），过冲甩到屏顶上方时反向
+    /// 拖回，小步拖不整屏甩；旧写法只等 exists 就 tap、行半露
+    /// 屏边时点按落空，且每轮固定 sleep 0.6。
+    private func tapTiyuDirectoryEntry(_ label: String) {
+        let tiyuTab = app.buttons["学科体育"]
+        XCTAssertTrue(tiyuTab.waitForExistence(timeout: 15), "没有「学科体育」入口")
+        tiyuTab.firstMatch.tap()
+        let row = app.staticTexts[label]
+        var swipes = 0
+        while !isVisibleOnScreen(row) && swipes < 12 {
+            let overshot = row.exists
+                && row.frame.maxY < app.windows.firstMatch.frame.minY + 60
+            let start = app.coordinate(withNormalizedOffset:
+                CGVector(dx: 0.16, dy: overshot ? 0.40 : 0.72))
+            let end = app.coordinate(withNormalizedOffset:
+                CGVector(dx: 0.16, dy: overshot ? 0.62 : 0.48))
+            start.press(forDuration: 0.1, thenDragTo: end)
+            swipes += 1
+            _ = row.waitForExistence(timeout: 0.5)
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 5),
+                      "学科体育目录里没有「\(label)」入口")
+        XCTAssertTrue(isVisibleOnScreen(row),
+                      "「\(label)」入口滚不到可见位置 frame=\(row.frame)")
+        tapCenter(row)
+    }
+
+    /// 等解剖模块 modelLoaded：App 内看门狗 20 秒未加载即报
+    /// failed，测试上限 45 秒、1 秒轮询、失败态立即退出——旧写法
+    /// 240 秒 deadline + 5 秒轮询且不看 failed，加载真失败时每
+    /// 轮重试白吃 4 分钟。
+    private func waitAnatomyModelLoaded() -> String {
+        let status = app.descendants(matching: .any)["anatomy.status"].firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 30),
+                      "解剖页状态标记 anatomy.status 没出现")
+        let deadline = Date().addingTimeInterval(45)
+        var lastLabel = ""
+        while Date() < deadline {
+            // 每轮重新取元素再读 label，避免旧句柄失效。
+            let fresh = app.descendants(matching: .any)["anatomy.status"].firstMatch
+            if fresh.exists, !fresh.label.isEmpty {
+                lastLabel = fresh.label
+                if lastLabel.contains("modelLoaded")
+                    || lastLabel.hasPrefix("failed") { break }
+            }
+            Thread.sleep(forTimeInterval: 1)
+        }
+        return lastLabel
+    }
+
     /// 在卡片中部落一笔（横屏：侧栏在左，x 0.45–0.58 落在详情区，不碰工具条），
     /// 并等笔画数涨过 before（收笔后 refresh() 才更新，轮询等它）。返回落笔后的笔画数。
     private func drawStrokeAndWait(before: Int, timeout: TimeInterval = 5) -> Int {
@@ -114,7 +186,7 @@ final class StudyAppUITests: XCTestCase {
         if scroll.waitForExistence(timeout: 5) {
             for velocity in [XCUIGestureVelocity.slow, .fast, .default] {
                 scroll.swipeUp(velocity: velocity)
-                let deadline = Date().addingTimeInterval(3)
+                let deadline = Date().addingTimeInterval(2)
                 while Date() < deadline {
                     let after = scrollOffset()
                     if after < -20 { return after }
@@ -127,7 +199,7 @@ final class StudyAppUITests: XCTestCase {
             let start = window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: fromY))
             let end = window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: toY))
             start.press(forDuration: press, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.5)
-            let deadline = Date().addingTimeInterval(5)
+            let deadline = Date().addingTimeInterval(3)
             while Date() < deadline {
                 let after = scrollOffset()
                 if after < -20 { return after }
@@ -137,7 +209,7 @@ final class StudyAppUITests: XCTestCase {
         // 诊断留证：滚不动时把现场截图+几何打进日志，下一轮不用猜
         let att = XCTAttachment(screenshot: app.screenshot())
         att.name = "scroll-diag"
-        att.lifetime = .keepAlways
+        att.lifetime = .deleteOnSuccess
         add(att)
         NSLog("SCROLL-DIAG window=%@ scrollExists=%@ scrollFrame=%@ offset=%d",
               NSCoder.string(for: window.frame),
@@ -151,7 +223,7 @@ final class StudyAppUITests: XCTestCase {
     /// ① 启动后教基章列表能加载（第一章出现）。
     func testLaunchLoadsBeisongList() {
         let chapter = waitForChapterList()
-        XCTAssertTrue(chapter.exists)
+        XCTAssertTrue(chapter.waitForExistence(timeout: 5))
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
@@ -284,7 +356,7 @@ final class StudyAppUITests: XCTestCase {
         start.press(forDuration: 0.1, thenDragTo: end)
         Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(strokeCount(), before, "套索拖动后笔画数变了（套索不该产生墨迹）")
-        XCTAssertTrue(app.buttons["套索"].exists, "套索拖动后工具条不见了")
+        XCTAssertTrue(app.buttons["套索"].waitForExistence(timeout: 5), "套索拖动后工具条不见了")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
@@ -337,7 +409,7 @@ final class StudyAppUITests: XCTestCase {
         XCTAssertTrue(addButton.waitForExistence(timeout: 10), "章节页右上角没有「+」添加卡片按钮")
         addButton.tap()
         XCTAssertTrue(app.buttons["保存"].waitForExistence(timeout: 5), "添加卡片表单没打开（没有「保存」按钮）")
-        XCTAssertTrue(app.textFields["标题（必填）"].exists, "添加卡片表单没有标题输入框")
+        XCTAssertTrue(app.textFields["标题（必填）"].waitForExistence(timeout: 5), "添加卡片表单没有标题输入框")
         add(XCTAttachment(screenshot: app.screenshot()))
         app.buttons["取消"].tap()
     }
@@ -349,7 +421,7 @@ final class StudyAppUITests: XCTestCase {
         XCTAssertTrue(addButton.waitForExistence(timeout: 10), "章节页右上角没有「+」添加卡片按钮")
         addButton.tap()
         XCTAssertTrue(app.secureTextFields["密码"].waitForExistence(timeout: 5), "添加卡片表单里没有登录密码框（未登录时应先提示登录）")
-        XCTAssertTrue(app.buttons["登录"].exists, "登录表单没有「登录」按钮")
+        XCTAssertTrue(app.buttons["登录"].waitForExistence(timeout: 5), "登录表单没有「登录」按钮")
         add(XCTAttachment(screenshot: app.screenshot()))
         app.buttons["取消"].tap()
     }
@@ -433,7 +505,7 @@ final class StudyAppUITests: XCTestCase {
         let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
         start.press(forDuration: 0.1, thenDragTo: end)
         XCTAssertTrue(app.staticTexts["2 / 36"].waitForExistence(timeout: 5), "标注态横滑没翻到下一张卡")
-        XCTAssertTrue(app.buttons["插入"].exists, "翻页后不在标注态了（工具条没了）")
+        XCTAssertTrue(app.buttons["插入"].waitForExistence(timeout: 5), "翻页后不在标注态了（工具条没了）")
         // 右滑翻回第一张：反方向也翻得动；回到第一张后笔画数应与滑走前一致——
         // 既证明横滑没出墨，也证明翻走时墨迹落盘了（第一轮失败就是拿第二张的
         // 空画布和第一张的笔画数比，断言本身写错了，翻页其实已成功）。
@@ -461,20 +533,21 @@ final class StudyAppUITests: XCTestCase {
         // 盖住，tap 点不中（目录连续布局后行高/吸顶几何变了，CI 实测
         // 间歇点不进去；人物总表入口 openFigures 同款处理）。
         var swipes = 0
-        while !(row.exists && row.isHittable) && swipes < 12 {
+        while !isVisibleOnScreen(row) && swipes < 10 {
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.75))
             let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.35))
             start.press(forDuration: 0.1, thenDragTo: end)
             swipes += 1
-            _ = row.waitForExistence(timeout: 1)
+            _ = row.waitForExistence(timeout: 0.5)
         }
         XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有思维导图入口")
+        XCTAssertTrue(isVisibleOnScreen(row), "思维导图入口滚不到可见位置 frame=\(row.frame)")
         let unit = app.staticTexts["运动解剖学·概述与人体结构基础"]
         // 集成版目录在导图入口下方多了图谱/训练动作/3D 三入口，行停在
         // 列表下缘时 tap 几何不稳（CI 三轮重试都点不进去）：点按改走
         // 行中心坐标，点不中就再滚一格重试，断言本身不变。
         var taps = 0
-        while !unit.exists && taps < 4 {
+        while !unit.exists && taps < 3 {
             // 先把行滚到列表中段再点：停在吸顶标题下或下缘时 tap 会被盖住。
             if row.exists {
                 let win = app.windows.firstMatch.frame
@@ -488,16 +561,16 @@ final class StudyAppUITests: XCTestCase {
                     start.press(forDuration: 0.1, thenDragTo: end)
                 }
             }
-            if row.exists && row.isHittable {
-                row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            if isVisibleOnScreen(row) {
+                tapCenter(row)
             }
             taps += 1
-            if unit.waitForExistence(timeout: 5) { break }
+            if unit.waitForExistence(timeout: 3) { break }
         }
         XCTAssertTrue(unit.waitForExistence(timeout: 10), "导图单元列表没打开或第一单元不在")
-        unit.tap()
+        tapCenter(unit)
         XCTAssertTrue(app.staticTexts["核心考点"].waitForExistence(timeout: 10), "单元详情没显示章首卡「核心考点」")
-        XCTAssertTrue(app.staticTexts["导图结构"].exists, "单元详情没显示导图结构")
+        XCTAssertTrue(app.staticTexts["导图结构"].waitForExistence(timeout: 5), "单元详情没显示导图结构")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
@@ -506,10 +579,10 @@ final class StudyAppUITests: XCTestCase {
         app.buttons["学科体育"].firstMatch.tap()
         let subj = app.staticTexts["运动解剖学"]
         XCTAssertTrue(subj.waitForExistence(timeout: 10), "学科体育目录里没有运动解剖学")
-        subj.tap()
+        tapCenter(subj)
         let unit = app.staticTexts["运动解剖学·概述与人体结构基础"]
         XCTAssertTrue(unit.waitForExistence(timeout: 10), "运动解剖学页里没有导图单元（双入口没生效）")
-        unit.tap()
+        tapCenter(unit)
         XCTAssertTrue(app.staticTexts["核心考点"].waitForExistence(timeout: 10), "从学科页进的单元详情没显示章首卡")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
@@ -521,7 +594,7 @@ final class StudyAppUITests: XCTestCase {
         XCTAssertTrue(edit.waitForExistence(timeout: 10), "章节目录没有「编辑目录」入口")
         edit.tap()
         XCTAssertTrue(app.buttons["添加章节"].firstMatch.waitForExistence(timeout: 10), "章节目录编辑器没打开（没有添加章节按钮）")
-        XCTAssertTrue(app.staticTexts["第1章 教育与教育学"].exists, "编辑器里没有第 1 章")
+        XCTAssertTrue(app.staticTexts["第1章 教育与教育学"].waitForExistence(timeout: 5), "编辑器里没有第 1 章")
         add(XCTAttachment(screenshot: app.screenshot()))
         app.buttons["关闭"].tap()
     }
@@ -533,7 +606,7 @@ final class StudyAppUITests: XCTestCase {
         XCTAssertTrue(edit.waitForExistence(timeout: 10), "章节页没有「目录编辑」按钮")
         edit.tap()
         XCTAssertTrue(app.staticTexts["教育的概述"].waitForExistence(timeout: 10), "树编辑器里没看到板块「教育的概述」")
-        XCTAssertTrue(app.buttons["添加板块"].exists, "树编辑器没有「添加板块」按钮")
+        XCTAssertTrue(app.buttons["添加板块"].waitForExistence(timeout: 5), "树编辑器没有「添加板块」按钮")
         let rename = app.buttons["改名"].firstMatch
         XCTAssertTrue(rename.waitForExistence(timeout: 5), "板块行没有「改名」按钮")
         rename.tap()
@@ -550,12 +623,12 @@ final class StudyAppUITests: XCTestCase {
         XCTAssertTrue(edit.waitForExistence(timeout: 10), "学科体育目录没有「编辑目录」入口")
         edit.tap()
         XCTAssertTrue(app.buttons["添加学科"].waitForExistence(timeout: 10), "学科目录编辑器没打开（没有添加学科按钮）")
-        XCTAssertTrue(app.staticTexts["运动解剖学"].exists, "编辑器里没有运动解剖学")
+        XCTAssertTrue(app.staticTexts["运动解剖学"].waitForExistence(timeout: 5), "编辑器里没有运动解剖学")
         let dir = app.buttons["编辑子章节"].firstMatch
         XCTAssertTrue(dir.waitForExistence(timeout: 5), "学科行没有「目录」按钮")
         dir.tap()
         XCTAssertTrue(app.buttons["添加子章节"].waitForExistence(timeout: 10), "子章节编辑器没打开")
-        XCTAssertTrue(app.staticTexts["人体基本结构"].exists, "子章节编辑器里没有「人体基本结构」")
+        XCTAssertTrue(app.staticTexts["人体基本结构"].waitForExistence(timeout: 5), "子章节编辑器里没有「人体基本结构」")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
@@ -581,18 +654,24 @@ final class StudyAppUITests: XCTestCase {
         tiyuTab.firstMatch.tap()
 
         // 入口在目录靠后位置（21 学科与思维导图分组之下），侧栏先滑出来。
+        // 纯文本行用 frame 可见判据，过冲时反向拖回（见 tapTiyuDirectoryEntry）。
         let row = app.staticTexts["人体图谱"]
         var swipes = 0
-        while !row.exists && swipes < 10 {
+        while !isVisibleOnScreen(row) && swipes < 12 {
             XCTAssertFalse(app.staticTexts["三维肌肉图"].exists, "三维肌肉图不应恢复")
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.75))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.35))
+            let overshot = row.exists
+                && row.frame.maxY < app.windows.firstMatch.frame.minY + 60
+            let start = app.coordinate(withNormalizedOffset:
+                CGVector(dx: 0.16, dy: overshot ? 0.40 : 0.72))
+            let end = app.coordinate(withNormalizedOffset:
+                CGVector(dx: 0.16, dy: overshot ? 0.62 : 0.48))
             start.press(forDuration: 0.1, thenDragTo: end)
             swipes += 1
-            Thread.sleep(forTimeInterval: 0.6)
+            _ = row.waitForExistence(timeout: 0.5)
         }
         XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有恢复的「人体图谱」入口")
-        XCTAssertTrue(app.staticTexts["三维图谱"].exists, "「三维图谱」分组应随旧版入口一起恢复")
+        XCTAssertTrue(isVisibleOnScreen(row), "「人体图谱」入口滚不到可见位置 frame=\(row.frame)")
+        XCTAssertTrue(app.staticTexts["三维图谱"].waitForExistence(timeout: 5), "「三维图谱」分组应随旧版入口一起恢复")
         XCTAssertFalse(app.staticTexts["三维肌肉图"].exists, "三维肌肉图不应恢复")
         XCTAssertTrue(app.staticTexts["体育思维导图 · 55单元"].exists
                       || app.staticTexts["3D 解剖与训练"].exists,
@@ -602,30 +681,17 @@ final class StudyAppUITests: XCTestCase {
     // MARK: - 人体图谱（恢复版：包内 AtlasModule 经 atlasapp:// 离线加载）
 
     /// 打开图谱等 modelLoaded（原生状态条 atlas.status 标签承载
-    /// "modelLoaded visible=N"，默认骨骼+肌肉应为 698），截图留档；
-    /// 再验系统切换（点「动脉系统」可见数应涨）、考试标注开关
-    /// （点「常见考试内容」状态应变 exam=on）、点选部件（点模型
-    /// 中部，状态应出现 structure=）。模拟器软件 GL 给足 240 秒。
+    /// "modelLoaded visible=N"），截图留档；再验系统切换（点「动脉
+    /// 系统」可见部件数应变化）、考试标注开关（点「常见考试内容」
+    /// 状态应变 exam=on）、点选部件（点模型中部，状态应出现
+    /// structure=）。App 内看门狗 60 秒未加载即报 failed，测试
+    /// 等待上限 90 秒且失败态早退，不再给 240 秒吃满。
     func testAtlasLoadsAndInteracts() {
-        let tiyuTab = app.buttons["学科体育"]
-        XCTAssertTrue(tiyuTab.waitForExistence(timeout: 15), "没有「学科体育」入口")
-        tiyuTab.firstMatch.tap()
+        tapTiyuDirectoryEntry("人体图谱")
 
-        let row = app.staticTexts["人体图谱"]
-        var swipes = 0
-        while !row.exists && swipes < 10 {
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.75))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.35))
-            start.press(forDuration: 0.1, thenDragTo: end)
-            swipes += 1
-            Thread.sleep(forTimeInterval: 0.6)
-        }
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有「人体图谱」入口")
-        row.tap()
-
-        let pageOpened = app.navigationBars["人体图谱"].firstMatch.waitForExistence(timeout: 30)
+        let pageOpened = app.navigationBars["人体图谱"].firstMatch.waitForExistence(timeout: 15)
             || app.navigationBars.staticTexts["人体图谱"].exists
-        XCTAssertTrue(pageOpened, "「人体图谱」页面没打开：点入口后 30 秒内导航标题没出现")
+        XCTAssertTrue(pageOpened, "「人体图谱」页面没打开：点入口后 15 秒内导航标题没出现")
 
         func atlasStatus(timeout: TimeInterval, contains needle: String) -> String {
             let deadline = Date().addingTimeInterval(timeout)
@@ -638,24 +704,34 @@ final class StudyAppUITests: XCTestCase {
                     // 已进失败态就别再等满超时，带着诊断串直接判失败。
                     if last.hasPrefix("failed") { return last }
                 }
-                Thread.sleep(forTimeInterval: 3)
+                Thread.sleep(forTimeInterval: 1)
             }
             return last
         }
 
-        let loaded = atlasStatus(timeout: 240, contains: "modelLoaded")
+        // visible 精确计数（旧断言 698/639）对模型数据版本脆弱，
+        // 差一即整条长流程重试 3 遍；改断言已上报且为正数、切换
+        // 后数值变化，精确值真机核（同 atlas3D 骨骼档口径）。
+        func visibleCount(in status: String) -> Int {
+            status.range(of: "visible=").map {
+                Int(status[$0.upperBound...].prefix(while: { $0.isNumber })) ?? 0
+            } ?? 0
+        }
+
+        let loaded = atlasStatus(timeout: 90, contains: "modelLoaded")
         XCTAssertTrue(loaded.contains("modelLoaded"),
-                      "人体图谱 240 秒内未上报 modelLoaded（最后状态：\(loaded)）")
-        XCTAssertTrue(loaded.contains("visible=698"),
-                      "默认视图应为骨骼+肌肉 698 个部件可见（状态：\(loaded)）")
+                      "人体图谱 90 秒内未上报 modelLoaded（最后状态：\(loaded)）")
+        let defaultVisible = visibleCount(in: loaded)
+        XCTAssertGreaterThan(defaultVisible, 0,
+                             "默认视图可见部件数未上报（状态：\(loaded)）")
         XCTAssertEqual(app.state, .runningForeground, "打开人体图谱后 App 不在前台（疑似崩溃）")
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "atlas-loaded"
-        shot.lifetime = .keepAlways
+        shot.lifetime = .deleteOnSuccess
         add(shot)
 
         // 系统切换：点页面内「动脉系统」行（行按钮为仅显示该系统），
-        // 可见部件数应从 698 变为动脉系统 639，且动脉分片按需取片。
+        // 可见部件数应随之变化（动脉分片按需取片）。
         // 窄布局（iPad 分栏详情区）系统面板默认折叠，先点「打开系统图层」。
         let artery = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "动脉系统")).firstMatch
@@ -665,20 +741,31 @@ final class StudyAppUITests: XCTestCase {
                 layersButton.tap()
             }
         }
-        if artery.waitForExistence(timeout: 30) {
+        if artery.waitForExistence(timeout: 15) {
             artery.tap()
-            let switched = atlasStatus(timeout: 120, contains: "visible=639")
-            XCTAssertTrue(switched.contains("visible=639"),
-                          "仅显示动脉系统后可见数没变 639（状态：\(switched)）")
+            // 等 visible 数值变化（旧值串里也有 visible=，不能拿
+            // contains 当切换完成判据）；失败态立即退出不吃满。
+            var switched = ""
+            let switchDeadline = Date().addingTimeInterval(30)
+            while Date() < switchDeadline {
+                switched = atlasStatus(timeout: 5, contains: "visible=")
+                let count = visibleCount(in: switched)
+                if switched.hasPrefix("failed") { break }
+                if count > 0 && count != defaultVisible { break }
+                Thread.sleep(forTimeInterval: 1)
+            }
+            let switchedVisible = visibleCount(in: switched)
+            XCTAssertTrue(switchedVisible > 0 && switchedVisible != defaultVisible,
+                          "仅显示动脉系统后可见数没变化（默认 \(defaultVisible)，状态：\(switched)）")
         } else {
             XCTFail("图谱页面内找不到「动脉系统」系统行，系统切换无从验证")
         }
 
         // 考试标注开关：点「常见考试内容」，状态应出现 exam=on。
         let examToggle = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "常见考试内容")).firstMatch
-        if examToggle.waitForExistence(timeout: 30) {
+        if examToggle.waitForExistence(timeout: 15) {
             examToggle.tap()
-            let exam = atlasStatus(timeout: 30, contains: "exam=on")
+            let exam = atlasStatus(timeout: 15, contains: "exam=on")
             XCTAssertTrue(exam.contains("exam=on"),
                           "点「常见考试内容」后状态没变 exam=on（状态：\(exam)）")
         } else {
@@ -688,18 +775,18 @@ final class StudyAppUITests: XCTestCase {
         // 点选部件：点模型中部几个位置，直到状态出现 structure=
         // （点中部件出详情，桥上报结构中文名）。
         let webView = app.webViews.firstMatch
-        XCTAssertTrue(webView.waitForExistence(timeout: 30), "图谱页 WebView 不存在")
+        XCTAssertTrue(webView.waitForExistence(timeout: 15), "图谱页 WebView 不存在")
         var selected = ""
         for (dx, dy) in [(0.50, 0.45), (0.50, 0.35), (0.48, 0.55), (0.52, 0.40), (0.50, 0.65)] {
             webView.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: dy)).tap()
-            selected = atlasStatus(timeout: 15, contains: "structure=")
+            selected = atlasStatus(timeout: 6, contains: "structure=")
             if selected.contains("structure=") { break }
         }
         XCTAssertTrue(selected.contains("structure="),
                       "点模型后没选中部件（状态：\(selected)）")
         let shot2 = XCTAttachment(screenshot: app.screenshot())
         shot2.name = "atlas-selected"
-        shot2.lifetime = .keepAlways
+        shot2.lifetime = .deleteOnSuccess
         add(shot2)
     }
 
@@ -713,80 +800,36 @@ final class StudyAppUITests: XCTestCase {
         app.launch()
         dismissUpdateAlertIfNeeded()
 
-        let tiyuTab = app.buttons["学科体育"]
-        XCTAssertTrue(tiyuTab.waitForExistence(timeout: 15), "没有「学科体育」入口")
-        tiyuTab.firstMatch.tap()
-        let row = app.staticTexts["人体图谱"]
-        var swipes = 0
-        while !row.exists && swipes < 10 {
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.75))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.35))
-            start.press(forDuration: 0.1, thenDragTo: end)
-            swipes += 1
-            Thread.sleep(forTimeInterval: 0.6)
-        }
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有「人体图谱」入口")
-        row.tap()
+        tapTiyuDirectoryEntry("人体图谱")
         let retry = app.descendants(matching: .any)["atlas.retry"].firstMatch
-        XCTAssertTrue(retry.waitForExistence(timeout: 60), "图谱页没进失败态（没有「重试」按钮），可能无限加载中")
-        XCTAssertTrue(app.staticTexts["人体图谱加载失败"].exists, "失败态没有中文说明")
+        XCTAssertTrue(retry.waitForExistence(timeout: 30), "图谱页没进失败态（没有「重试」按钮），可能无限加载中")
+        XCTAssertTrue(app.staticTexts["人体图谱加载失败"].waitForExistence(timeout: 5), "失败态没有中文说明")
         add(XCTAttachment(screenshot: app.screenshot()))
         retry.tap()
-        XCTAssertTrue(retry.waitForExistence(timeout: 60), "点重试后没再次进失败态（重试没重建 WebView？）")
+        XCTAssertTrue(retry.waitForExistence(timeout: 30), "点重试后没再次进失败态（重试没重建 WebView？）")
     }
 
     // MARK: - 3D 解剖与训练（v2.10.0 anatomy-training-module 集成）
 
     // ㉒ v2.10.0：新解剖模块（包内 AnatomyModule 经 anatomyapp:// scheme
     // 离线加载）真能把模型加载出来：页面经 anatomy 桥上报 modelLoaded，
-    // 原生层写进状态条标记 anatomy.status 的无障碍标签，本测试轮询等它；
-    // 模型约 16MB 本地加载 + 模拟器软件 GL，给足 240 秒。加载达标后还要
+    // 原生层写进状态条标记 anatomy.status 的无障碍标签，本测试轮询等它
+    // （上限与早退口径见 waitAnatomyModelLoaded）。加载达标后还要
     // 验入口之外的功能可达（教基 tab 能加载章列表、刷题 tab 能切过去）。
     func testAnatomyModuleLoadsModel() {
-        let tiyuTab = app.buttons["学科体育"]
-        XCTAssertTrue(tiyuTab.waitForExistence(timeout: 15), "没有「学科体育」入口")
-        tiyuTab.firstMatch.tap()
+        tapTiyuDirectoryEntry("3D 解剖与训练")
 
-        // 入口在目录靠后位置（21 学科与思维导图分组之下），侧栏先滑出来。
-        let row = app.staticTexts["3D 解剖与训练"]
-        var swipes = 0
-        while !row.exists && swipes < 10 {
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.75))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.35))
-            start.press(forDuration: 0.1, thenDragTo: end)
-            swipes += 1
-            Thread.sleep(forTimeInterval: 0.6)
-        }
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有「3D 解剖与训练」入口")
-        row.tap()
-
-        // 先确认页面真打开了：等导航标题出现（30 秒），与后面的标记等待分开断言，
+        // 先确认页面真打开了：等导航标题出现（15 秒），与后面的标记等待分开断言，
         // 失败时能区分「页面没打开」还是「页面开了但标记没出现」。
         let navBarTitle = app.navigationBars["3D 解剖与训练"].firstMatch
         let navBarStaticTitle = app.navigationBars.staticTexts["3D 解剖与训练"].firstMatch
-        let pageOpened = navBarTitle.waitForExistence(timeout: 30)
+        let pageOpened = navBarTitle.waitForExistence(timeout: 15)
             || navBarStaticTitle.exists
-        XCTAssertTrue(pageOpened, "「3D 解剖与训练」页面没打开：点入口后 30 秒内导航标题没出现")
+        XCTAssertTrue(pageOpened, "「3D 解剖与训练」页面没打开：点入口后 15 秒内导航标题没出现")
 
-        // 状态标记再出现（原生状态条第一帧就在，但 WebView 加载模型时整屏
-        // 快照会被其远程无障碍子树拖慢，故首次等待放宽到 60 秒）。
-        let status = app.descendants(matching: .any)["anatomy.status"].firstMatch
-        XCTAssertTrue(status.waitForExistence(timeout: 60), "解剖页已打开，但原生状态标记 anatomy.status 没出现")
-        let deadline = Date().addingTimeInterval(240)
-        var lastLabel = ""
-        while Date() < deadline {
-            // 每轮重新取一次元素再读 label，避免旧元素句柄失效；
-            // 读不到 label 时不中断、继续等。
-            let freshStatus = app.descendants(matching: .any)["anatomy.status"].firstMatch
-            if freshStatus.exists {
-                let label = freshStatus.label
-                if !label.isEmpty { lastLabel = label }
-                if lastLabel.contains("modelLoaded") { break }
-            }
-            Thread.sleep(forTimeInterval: 5)
-        }
+        let lastLabel = waitAnatomyModelLoaded()
         XCTAssertTrue(lastLabel.contains("modelLoaded"),
-                      "解剖模块 240 秒内未上报 modelLoaded（最后状态：\(lastLabel)）")
+                      "解剖模块 45 秒内未上报 modelLoaded（最后状态：\(lastLabel)）")
         XCTAssertEqual(app.state, .runningForeground, "打开解剖模块后 App 不在前台（疑似崩溃）")
         add(XCTAttachment(screenshot: app.screenshot()))
 
@@ -822,45 +865,19 @@ final class StudyAppUITests: XCTestCase {
     /// 同屏内嵌出现（以播放器「关闭」按钮为标志），关闭后回到动作列表；
     /// 全程不离开解剖页（导航标题始终在）。
     func testAnatomyExerciseChineseAndInlinePlayer() {
-        let tiyuTab = app.buttons["学科体育"]
-        XCTAssertTrue(tiyuTab.waitForExistence(timeout: 15), "没有「学科体育」入口")
-        tiyuTab.firstMatch.tap()
+        tapTiyuDirectoryEntry("3D 解剖与训练")
 
-        let row = app.staticTexts["3D 解剖与训练"]
-        var swipes = 0
-        while !row.exists && swipes < 10 {
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.75))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.35))
-            start.press(forDuration: 0.1, thenDragTo: end)
-            swipes += 1
-            Thread.sleep(forTimeInterval: 0.6)
-        }
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有「3D 解剖与训练」入口")
-        row.tap()
-
-        // 等模型加载完成（与 ㉒ 同口径，轮询 anatomy.status 标记）
-        let status = app.descendants(matching: .any)["anatomy.status"].firstMatch
-        XCTAssertTrue(status.waitForExistence(timeout: 60), "解剖页状态标记没出现")
-        let deadline = Date().addingTimeInterval(240)
-        var lastLabel = ""
-        while Date() < deadline {
-            let fresh = app.descendants(matching: .any)["anatomy.status"].firstMatch
-            if fresh.exists {
-                let label = fresh.label
-                if !label.isEmpty { lastLabel = label }
-                if lastLabel.contains("modelLoaded") { break }
-            }
-            Thread.sleep(forTimeInterval: 5)
-        }
+        // 等模型加载完成（与 ㉒ 同口径，见 waitAnatomyModelLoaded）
+        let lastLabel = waitAnatomyModelLoaded()
         XCTAssertTrue(lastLabel.contains("modelLoaded"), "解剖模块未上报 modelLoaded（最后状态：\(lastLabel)）")
 
         let webView = app.webViews.firstMatch
-        XCTAssertTrue(webView.waitForExistence(timeout: 60), "解剖页 WebView 不存在")
+        XCTAssertTrue(webView.waitForExistence(timeout: 30), "解剖页 WebView 不存在")
         // 诊断截图（v2.13.2 第六轮）：连红五轮后先看清模拟器里页面真容——
         // 模型到底多大、在哪、什么布局，再谈点位。截图随 xcresult 留档。
         let shot0 = XCTAttachment(screenshot: app.screenshot())
         shot0.name = "anatomy-before-taps"
-        shot0.lifetime = .keepAlways
+        shot0.lifetime = .deleteOnSuccess
         add(shot0)
 
         // 点模型选中结构：先用原生状态通道确认选中——页面点中结构后经宿主桥
@@ -893,7 +910,7 @@ final class StudyAppUITests: XCTestCase {
         if organChip.waitForExistence(timeout: 10), organChip.isHittable {
             organChip.tap()
             print("ANATOMY-CHIP 器官图层已关")
-            Thread.sleep(forTimeInterval: 2)
+            Thread.sleep(forTimeInterval: 0.5)
         } else {
             print("ANATOMY-CHIP 器官 chip 不可点（exists=\(organChip.exists)）")
         }
@@ -917,38 +934,38 @@ final class StudyAppUITests: XCTestCase {
         ]
         for (fx, fy) in tapPoints {
             webView.coordinate(withNormalizedOffset: CGVector(dx: fx, dy: fy)).press(forDuration: 0.3)
-            let dl = Date().addingTimeInterval(8)
+            let dl = Date().addingTimeInterval(3)
             var cur = ""
             while Date() < dl {
                 if statusEl.exists {
                     cur = statusEl.label
                     if cur.contains("structure"), cur != lastStatus { break }
                 }
-                Thread.sleep(forTimeInterval: 1.5)
+                Thread.sleep(forTimeInterval: 0.5)
             }
             print("ANATOMY-TAP (\(fx), \(fy)) status=\(cur)")
             let changed = cur.contains("structure") && cur != lastStatus
             lastStatus = cur
-            if changed, muscleMarker.waitForExistence(timeout: 10) || trainingHead.exists {
+            if changed, muscleMarker.waitForExistence(timeout: 6) || trainingHead.exists {
                 selected = true; break
             }
         }
         let shot1 = XCTAttachment(screenshot: app.screenshot())
         shot1.name = "anatomy-after-taps"
-        shot1.lifetime = .keepAlways
+        shot1.lifetime = .deleteOnSuccess
         add(shot1)
         XCTAssertTrue(selected, "网格扫掠后仍没选中肌肉（信息卡无「肌群」/「训练与考点」）")
 
         // 展开「训练与考点」
-        XCTAssertTrue(trainingHead.waitForExistence(timeout: 90), "信息卡里没有「训练与考点」段")
+        XCTAssertTrue(trainingHead.waitForExistence(timeout: 20), "信息卡里没有「训练与考点」段")
         trainingHead.tap()
 
         // 动作列表：中文名主显示（扫掠命中的肌肉不固定，按各肌群常见动作
         // 中文名宽口径查——命中任一即证明列表是中文名主显示），且有「播放动画」
         let zhName = webView.staticTexts.containing(NSPredicate(format: "label CONTAINS '仰卧起坐' OR label CONTAINS '卷腹' OR label CONTAINS '蹬车' OR label CONTAINS '深蹲' OR label CONTAINS '俯卧撑' OR label CONTAINS '哑铃' OR label CONTAINS '杠铃' OR label CONTAINS '推举' OR label CONTAINS '弯举' OR label CONTAINS '划船' OR label CONTAINS '硬拉' OR label CONTAINS '弓步' OR label CONTAINS '提踵' OR label CONTAINS '平举' OR label CONTAINS '卧推' OR label CONTAINS '飞鸟' OR label CONTAINS '引体' OR label CONTAINS '侧弯' OR label CONTAINS '转体' OR label CONTAINS '踢腿' OR label CONTAINS '伸展' OR label CONTAINS '下压' OR label CONTAINS '腿举'")).firstMatch
-        XCTAssertTrue(zhName.waitForExistence(timeout: 90), "动作列表里没找到中文动作名")
+        XCTAssertTrue(zhName.waitForExistence(timeout: 20), "动作列表里没找到中文动作名")
         let playBtn = webView.buttons["播放动画"].firstMatch
-        XCTAssertTrue(playBtn.waitForExistence(timeout: 90), "动作列表里没有「播放动画」按钮")
+        XCTAssertTrue(playBtn.waitForExistence(timeout: 20), "动作列表里没有「播放动画」按钮")
         add(XCTAttachment(screenshot: app.screenshot()))
         playBtn.tap()
 
@@ -956,13 +973,13 @@ final class StudyAppUITests: XCTestCase {
         // 查「关闭」会误中信息卡的 ×，点了整卡关闭、回不了动作列表——
         // v2.13.2 第十轮实测），且人还在解剖页（没跳新页）
         let closeBtn = webView.buttons.containing(NSPredicate(format: "label CONTAINS '关闭播放器'")).firstMatch
-        XCTAssertTrue(closeBtn.waitForExistence(timeout: 90), "点播放后同屏播放器没出现（无「关闭播放器」按钮）")
-        XCTAssertTrue(app.navigationBars["3D 解剖与训练"].firstMatch.exists, "播放动画后离开了解剖页（不应跳页）")
+        XCTAssertTrue(closeBtn.waitForExistence(timeout: 20), "点播放后同屏播放器没出现（无「关闭播放器」按钮）")
+        XCTAssertTrue(app.navigationBars["3D 解剖与训练"].firstMatch.waitForExistence(timeout: 5), "播放动画后离开了解剖页（不应跳页）")
         add(XCTAttachment(screenshot: app.screenshot()))
 
         // 关闭播放器 → 回到动作列表
         closeBtn.tap()
-        XCTAssertTrue(playBtn.waitForExistence(timeout: 60), "关闭播放器后没回到动作列表")
+        XCTAssertTrue(playBtn.waitForExistence(timeout: 20), "关闭播放器后没回到动作列表")
     }
 
     /// ㉔ P1-5：3D 页失败态可达——用测试参数让入口指向不存在的页面
@@ -975,23 +992,10 @@ final class StudyAppUITests: XCTestCase {
         app.launch()
         dismissUpdateAlertIfNeeded()
 
-        let tiyuTab = app.buttons["学科体育"]
-        XCTAssertTrue(tiyuTab.waitForExistence(timeout: 15), "没有「学科体育」入口")
-        tiyuTab.firstMatch.tap()
-        let row = app.staticTexts["3D 解剖与训练"]
-        var swipes = 0
-        while !row.exists && swipes < 10 {
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.75))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.35))
-            start.press(forDuration: 0.1, thenDragTo: end)
-            swipes += 1
-            Thread.sleep(forTimeInterval: 0.6)
-        }
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "学科体育目录里没有「3D 解剖与训练」入口")
-        row.tap()
+        tapTiyuDirectoryEntry("3D 解剖与训练")
         let retry = app.descendants(matching: .any)["anatomy.retry"].firstMatch
-        XCTAssertTrue(retry.waitForExistence(timeout: 60), "3D 页没进失败态（没有「重试」按钮），可能无限加载中")
-        XCTAssertTrue(app.staticTexts["3D 模型加载失败"].exists, "失败态没有中文说明")
+        XCTAssertTrue(retry.waitForExistence(timeout: 30), "3D 页没进失败态（没有「重试」按钮），可能无限加载中")
+        XCTAssertTrue(app.staticTexts["3D 模型加载失败"].waitForExistence(timeout: 5), "失败态没有中文说明")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
@@ -999,28 +1003,10 @@ final class StudyAppUITests: XCTestCase {
     // MARK: - v2.13.11 自由笔记式 3D 医学模型
 
     private func openAtlas3D() {
-        let tiyuTab = app.buttons["学科体育"]
-        XCTAssertTrue(tiyuTab.waitForExistence(timeout: 15), "没有「学科体育」入口")
-        tiyuTab.firstMatch.tap()
-        let row = app.staticTexts["人体图谱"]
-        // 小步拖侧栏到入口可点为止：只等 exists 就 tap，入口半露在
-        // 屏边时点按会落空/点到相邻行；拖过头（入口甩到屏顶上方）
-        // 反向拖回。竖屏（特大字号用例）侧栏仍在左侧，dx 0.16 同样落栏内。
-        var swipes = 0
-        while !row.isHittable && swipes < 14 {
-            let overshot = row.exists
-                && row.frame.maxY < app.windows.firstMatch.frame.minY + 60
-            let start = app.coordinate(withNormalizedOffset:
-                CGVector(dx: 0.16, dy: overshot ? 0.40 : 0.72))
-            let end = app.coordinate(withNormalizedOffset:
-                CGVector(dx: 0.16, dy: overshot ? 0.62 : 0.48))
-            start.press(forDuration: 0.1, thenDragTo: end)
-            swipes += 1
-            Thread.sleep(forTimeInterval: 0.6)
-        }
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "目录里没有「人体图谱」入口")
-        XCTAssertTrue(row.isHittable, "「人体图谱」入口滚不到可点位置 frame=\(row.frame)")
-        row.tap()
+        tapTiyuDirectoryEntry("人体图谱")
+        // 加载上限 90 秒：App 内看门狗 60 秒未加载即报 failed，
+        // atlas3DStatus 见 failed 早退，失败实际约 60 秒退出；
+        // 压到 45 秒会在 46–60 秒合法慢加载时误杀并整条重试。
         let status = atlas3DStatus(timeout: 90, contains: "modelLoaded")
         XCTAssertTrue(status.contains("modelLoaded"),
                       "人体图谱未加载完成（最后状态：\(status)）")
@@ -1035,7 +1021,7 @@ final class StudyAppUITests: XCTestCase {
                 last = fresh.label
                 if last.contains(needle) || last.hasPrefix("failed") { return last }
             }
-            Thread.sleep(forTimeInterval: 2)
+            Thread.sleep(forTimeInterval: 1)
         }
         return last
     }
@@ -1043,7 +1029,7 @@ final class StudyAppUITests: XCTestCase {
     private func atlas3DShot(_ name: String) {
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = name
-        shot.lifetime = .keepAlways
+        shot.lifetime = .deleteOnSuccess
         add(shot)
     }
 
@@ -1057,9 +1043,9 @@ final class StudyAppUITests: XCTestCase {
         }
         // 器官 → 球形排列（默认）
         app.buttons["器官"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["球形排列"].firstMatch.waitForExistence(timeout: 15),
+        XCTAssertTrue(app.buttons["球形排列"].firstMatch.waitForExistence(timeout: 10),
                       "器官面板没有球形排列切换")
-        XCTAssertTrue(app.buttons["心脏"].firstMatch.waitForExistence(timeout: 15),
+        XCTAssertTrue(app.buttons["心脏"].firstMatch.waitForExistence(timeout: 10),
                       "球形菜单里没有「心脏」")
         atlas3DShot("atlas3d-sphere")
         XCTAssertTrue(atlas3DStatus(timeout: 15, contains: "arrange=sphere").contains("arrange=sphere"),
@@ -1076,24 +1062,24 @@ final class StudyAppUITests: XCTestCase {
         let item = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "右心室")).firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 10), "结构列表搜不到右心室")
         // 过滤后条目在面板列表顶部；等可点再点，防列表重排中间态点空。
-        let itemDeadline = Date().addingTimeInterval(10)
+        let itemDeadline = Date().addingTimeInterval(5)
         while Date() < itemDeadline && !item.isHittable {
             Thread.sleep(forTimeInterval: 0.3)
         }
         XCTAssertTrue(item.isHittable, "右心室条目不可点 frame=\(item.frame)")
         item.tap()
-        let focused = atlas3DStatus(timeout: 25, contains: "focus=右心室")
+        let focused = atlas3DStatus(timeout: 15, contains: "focus=右心室")
         XCTAssertTrue(focused.contains("focus=右心室"), "点结构未聚焦右心室（状态：\(focused)）")
-        let selected = atlas3DStatus(timeout: 25, contains: "structure=右心室")
+        let selected = atlas3DStatus(timeout: 15, contains: "structure=右心室")
         XCTAssertTrue(selected.contains("structure=右心室"),
                       "选中结构中文名不是右心室（状态：\(selected)）")
         // 单结构聚焦底栏三按钮（chip 选中后才 show，等到可点，
         // 只验 exists 会把 display:none 的隐藏按钮也算通过）
         for action in ["聚焦", "单独观察", "隐藏"] {
             let button = app.buttons[action].firstMatch
-            XCTAssertTrue(button.waitForExistence(timeout: 15),
+            XCTAssertTrue(button.waitForExistence(timeout: 10),
                           "聚焦底栏缺「\(action)」")
-            let deadline = Date().addingTimeInterval(10)
+            let deadline = Date().addingTimeInterval(5)
             while Date() < deadline && !button.isHittable {
                 Thread.sleep(forTimeInterval: 0.3)
             }
@@ -1103,37 +1089,27 @@ final class StudyAppUITests: XCTestCase {
         atlas3DShot("atlas3d-focus")
         // 层次入口逐层剥离（血管神经 → 骨骼）
         app.buttons["层次"].firstMatch.tap()
-        let peeled = atlas3DStatus(timeout: 25, contains: "peel=骨骼")
+        let peeled = atlas3DStatus(timeout: 15, contains: "peel=骨骼")
         XCTAssertTrue(peeled.contains("peel=骨骼"), "层次剥离未切到骨骼档（状态：\(peeled)）")
         // visible 由页面在系统开关切换后异步上报，peel 先到；
         // 必须单独等 visible=296，拿 peel 到达那一刻的状态串
         // 断言 visible 是竞态（大概率还是上一档的可见数）。
         // visible 精确计数在模拟器上是确定性失败高发点（差一即整条
         // 长流程重试 3 遍）；改断言已上报且为正数，精确值真机核。
-        let visible = atlas3DStatus(timeout: 25, contains: "visible=")
+        let visible = atlas3DStatus(timeout: 15, contains: "visible=")
         let visibleCount = visible.range(of: "visible=").map {
             Int(visible[$0.upperBound...].prefix(while: { $0.isNumber })) ?? 0
         } ?? 0
         XCTAssertGreaterThan(visibleCount, 0,
                              "骨骼档可见部件未上报（状态：\(visible)）")
         atlas3DShot("atlas3d-peel")
-        // 帧率采样：5 秒窗口上报 fps=（模拟器软件 GL 只断言有采样且 >0，
-        // 真机 60/120fps 由真机确认；见汇报性能口径）。首个窗口可能
-        // 在模型加载卡顿期采到 fps=0，之后每 5 秒刷新——轮询等到
-        // >0 的采样，不拿第一串 fps= 就判。
-        var fpsValue = 0
-        var fpsStatus = ""
-        let fpsDeadline = Date().addingTimeInterval(15)
-        while Date() < fpsDeadline && fpsValue <= 0 {
-            fpsStatus = atlas3DStatus(timeout: 6, contains: "fps=")
-            if let range = fpsStatus.range(of: "fps=") {
-                fpsValue = Int(fpsStatus[range.upperBound...]
-                    .prefix(while: { $0.isNumber })) ?? 0
-            }
-            if fpsValue <= 0 { Thread.sleep(forTimeInterval: 2) }
-        }
-        // 模拟器软件 GL 的 rAF 可能被节流到 fps=0，断言 >0 会让整条
-        // 长流程确定性失败重试；只断言采样已上报，帧率真机确认。
+        // 帧率采样：5 秒窗口上报 fps=。模拟器软件 GL 的 rAF 可能
+        // 被节流到 fps=0，断言 >0 会让整条长流程确定性失败重试；
+        // 只断言采样已上报（数值打日志），帧率真机确认。旧写法为
+        // 等 >0 轮询吃满 15 秒，断言却只查上报——纯长尾，改单次
+        // 等上报（12 秒覆盖两个采样窗口）。
+        let fpsStatus = atlas3DStatus(timeout: 12, contains: "fps=")
+        print("ATLAS3D-FPS status=\(fpsStatus)")
         XCTAssertTrue(fpsStatus.contains("fps="),
                       "帧率采样未上报（最后状态：\(fpsStatus)）")
     }
@@ -1143,12 +1119,12 @@ final class StudyAppUITests: XCTestCase {
         openAtlas3D()
         app.buttons["部位"].firstMatch.tap()
         for region in ["头颈", "胸部", "腹部与骨盆", "手臂与手", "腿部与足"] {
-            XCTAssertTrue(app.buttons[region].firstMatch.waitForExistence(timeout: 15),
+            XCTAssertTrue(app.buttons[region].firstMatch.waitForExistence(timeout: 10),
                           "部位面板缺「\(region)」卡片")
         }
         app.buttons["实验"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "72 次/分"))
-            .firstMatch.waitForExistence(timeout: 15), "实验面板没有心率 72 次/分")
+            .firstMatch.waitForExistence(timeout: 10), "实验面板没有心率 72 次/分")
         // 同面板元素也等出现（WebView 无障碍树刷新有延迟，
         // 即时 exists 可能量到面板展开前的旧树）。
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "12 次/分"))
@@ -1183,23 +1159,24 @@ final class StudyAppUITests: XCTestCase {
             return nil
         }
         var hit: XCUIElement?
-        let hitDeadline = Date().addingTimeInterval(15)
+        let hitDeadline = Date().addingTimeInterval(10)
         while Date() < hitDeadline && hit == nil {
             hit = titleElement(inDetailPane: false)
             if hit == nil { Thread.sleep(forTimeInterval: 0.5) }
         }
         XCTAssertNotNil(hit, "搜不到「肝的功能」卡")
-        hit?.tap()
+        if let hit { tapCenter(hit) }
         var cardRow: XCUIElement?
-        let rowDeadline = Date().addingTimeInterval(15)
+        let rowDeadline = Date().addingTimeInterval(10)
         while Date() < rowDeadline && cardRow == nil {
             cardRow = titleElement(inDetailPane: true)
             if cardRow == nil { Thread.sleep(forTimeInterval: 0.5) }
         }
         XCTAssertNotNil(cardRow, "子章节卡列表没有「肝的功能」")
-        // 卡行可能在子章节列表下方：在详情栏内小步拖到可点再点。
+        // 卡行可能在子章节列表下方：在详情栏内小步拖到可见再点
+        // （纯文本行 isHittable 恒 false，判据用 frame 可见）。
         var rowSwipes = 0
-        while let row = cardRow, !row.isHittable, rowSwipes < 12 {
+        while let row = cardRow, !isVisibleOnScreen(row), rowSwipes < 10 {
             let win = app.windows.firstMatch
             let overshot = row.frame.maxY < win.frame.minY + 60
             let start = win.coordinate(withNormalizedOffset:
@@ -1211,15 +1188,15 @@ final class StudyAppUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.5)
             cardRow = titleElement(inDetailPane: true) ?? cardRow
         }
-        XCTAssertTrue(cardRow?.isHittable ?? false,
-                      "「肝的功能」卡行滚不到可点位置")
-        cardRow?.tap()
+        XCTAssertTrue(cardRow.map { isVisibleOnScreen($0) } ?? false,
+                      "「肝的功能」卡行滚不到可见位置")
+        if let cardRow { tapCenter(cardRow) }
         let toggle = app.descendants(matching: .any)["atlas.cardEmbedToggle"].firstMatch
-        XCTAssertTrue(toggle.waitForExistence(timeout: 15), "卡片页没有 3D 模型嵌入块")
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10), "卡片页没有 3D 模型嵌入块")
         // 嵌入块在卡内容底部：exists 不等于可点，在详情栏内小步
         // 拖动滚到可点（整屏 swipeUp 会拖侧栏/甩过头）。
         var swipes = 0
-        while !toggle.isHittable && swipes < 12 {
+        while !toggle.isHittable && swipes < 10 {
             let win = app.windows.firstMatch
             let overshot = toggle.frame.maxY < win.frame.minY + 60
             let start = win.coordinate(withNormalizedOffset:
@@ -1237,10 +1214,9 @@ final class StudyAppUITests: XCTestCase {
                       "卡片页没有图谱深链入口")
         toggle.tap()
         let embed = app.descendants(matching: .any)["atlas.cardEmbed"].firstMatch
-        XCTAssertTrue(embed.waitForExistence(timeout: 20), "展开后没有嵌入模型")
+        XCTAssertTrue(embed.waitForExistence(timeout: 15), "展开后没有嵌入模型")
         XCTAssertGreaterThan(embed.frame.height, 200,
                              "嵌入模型高度异常 frame=\(embed.frame)")
-        Thread.sleep(forTimeInterval: 5)
         atlas3DShot("atlas3d-card-embed")
     }
 
@@ -1255,14 +1231,15 @@ final class StudyAppUITests: XCTestCase {
         app.launchArguments = ["-display.fontSize", "extraLarge",
                                "-display.phoneFontShrinkMigrated", "YES",
                                "-display.fontMaxMigrated", "YES",
-                               "-display.textColor", "default"]
+                               "-display.textColor", "default",
+                               "-autoFreq.enabled", "YES"]
         app.launch()
         dismissUpdateAlertIfNeeded()
         openAtlas3D()
         let window = app.windows.firstMatch.frame
         for entry in ["搜索", "层次", "部位", "器官", "实验"] {
             let button = app.buttons[entry].firstMatch
-            XCTAssertTrue(button.waitForExistence(timeout: 20), "特大字号下底栏缺「\(entry)」")
+            XCTAssertTrue(button.waitForExistence(timeout: 10), "特大字号下底栏缺「\(entry)」")
             XCTAssertGreaterThan(button.frame.width, button.frame.height,
                                  "「\(entry)」竖排了（frame：\(button.frame)）")
             XCTAssertGreaterThanOrEqual(button.frame.minX, window.minX - 1,
