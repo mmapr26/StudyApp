@@ -31,7 +31,7 @@ final class QuizJumpUITests: XCTestCase {
     }
 
     private func launch(seed: String) {
-        app.launchArguments = [seed, "-display.fontSize", "standard", "-display.textColor", "default",
+        app.launchArguments = ["-uitest-disable-update-check", seed, "-display.fontSize", "standard", "-display.textColor", "default",
                                "-uitest-clear-compare-basket"]
         app.launch()
         let alert = app.alerts.firstMatch

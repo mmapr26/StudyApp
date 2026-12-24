@@ -11,7 +11,7 @@ final class QuizUITests: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
-        app.launchArguments = ["-uitest-quiz-reset", "-display.fontSize", "standard", "-display.textColor", "default",
+        app.launchArguments = ["-uitest-disable-update-check", "-uitest-quiz-reset", "-display.fontSize", "standard", "-display.textColor", "default",
                                "-autoFreq.enabled", "YES", "-uitest-clear-compare-basket"]
         app.launch()
         dismissUpdateAlertIfNeeded()
@@ -102,7 +102,7 @@ final class QuizUITests: XCTestCase {
         XCTAssertTrue(examMode.waitForExistence(timeout: 5), "没有提交模式")
         examMode.tap()
 
-        let optionA = app.buttons["quiz.option.A"].firstMatch
+        let optionA = hittableButton("quiz.option.A")
         XCTAssertTrue(optionA.waitForExistence(timeout: 5), "提交模式没有 A 选项")
         optionA.tap()
 
@@ -141,7 +141,7 @@ final class QuizUITests: XCTestCase {
         XCTAssertFalse(previous.isEnabled, "第 1 题时上一题应禁用")
         XCTAssertTrue(next.isEnabled, "第 1 题时下一题应可用")
 
-        let optionA = app.buttons["quiz.option.A"].firstMatch
+        let optionA = hittableButton("quiz.option.A")
         XCTAssertTrue(optionA.waitForExistence(timeout: 5), "提交模式没有 A 选项")
         optionA.tap()
 
@@ -432,7 +432,7 @@ final class QuizUITests: XCTestCase {
         XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 10), "专项练没有打开答题页")
         XCTAssertTrue(staticText(containing: "第 1 / 4 题").waitForExistence(timeout: 5),
                       "专项练题量不对")
-        let optionA = app.buttons["quiz.option.A"].firstMatch
+        let optionA = hittableButton("quiz.option.A")
         XCTAssertTrue(optionA.waitForExistence(timeout: 5), "专项练没有 A 选项")
         optionA.tap()
         let confirm = app.buttons["quiz.confirm"].firstMatch
@@ -468,7 +468,7 @@ final class QuizUITests: XCTestCase {
                       "模考跳过后没有去下一题")
 
         // 第 2 题选 A（多选题不自动切），答题卡跳到第 4 题选 A
-        let optionA = app.buttons["quiz.option.A"].firstMatch
+        let optionA = hittableButton("quiz.option.A")
         XCTAssertTrue(optionA.waitForExistence(timeout: 5), "模考没有 A 选项")
         optionA.tap()
         let answerCard = app.buttons["quiz.answerCardButton"].firstMatch
@@ -697,7 +697,7 @@ final class QuizUITests: XCTestCase {
             .waitForExistence(timeout: 5), "成绩页没有明示错题已进错题本")
         scrollUntilExists(staticText(containing: "按题型归类"), "按题型归类")
         scrollUntilExists(staticText(containing: "按知识点归类"), "按知识点归类")
-        scrollUntilExists(staticText(containing: "错题分析"), "错题分析区")
+        scrollUntilExists(staticText(containing: "错题分析（"), "错题分析区")
         scrollUntilExists(staticText(containing: "我的答案："), "错题的我的答案")
         scrollUntilExists(staticText(containing: "正确答案："), "错题的正确答案")
         scrollUntilExists(staticText(containing: "解析："), "错题解析")
@@ -745,7 +745,7 @@ final class QuizUITests: XCTestCase {
 
         // 重启不清数据：记录与错题本都应还在。
         app.terminate()
-        app.launchArguments = ["-display.fontSize", "standard", "-display.textColor", "default",
+        app.launchArguments = ["-uitest-disable-update-check", "-display.fontSize", "standard", "-display.textColor", "default",
                                "-autoFreq.enabled", "YES", "-uitest-clear-compare-basket"]
         app.launch()
         dismissUpdateAlertIfNeeded()
@@ -780,7 +780,7 @@ final class QuizUITests: XCTestCase {
         recordRow.tap()
         XCTAssertTrue(element("quiz.chapterRandom.report.score")
             .waitForExistence(timeout: 10), "回看记录没有成绩分数")
-        scrollUntilExists(staticText(containing: "错题分析"), "回看的错题分析区")
+        scrollUntilExists(staticText(containing: "错题分析（"), "回看的错题分析区")
         add(XCTAttachment(screenshot: app.screenshot()))
     }
 
@@ -800,7 +800,7 @@ final class QuizUITests: XCTestCase {
         // 字号改写（iPhone 强制标准 / 存量特大降标准），不带标记时
         // -display.fontSize extraLarge 可能被迁移吃掉、特大没真生效，
         // 布局断言就测了个寂寞（且结果随用例执行顺序漂移）。
-        app.launchArguments = ["-uitest-quiz-reset", "-display.fontSize", "extraLarge",
+        app.launchArguments = ["-uitest-disable-update-check", "-uitest-quiz-reset", "-display.fontSize", "extraLarge",
                                "-display.phoneFontShrinkMigrated", "YES",
                                "-display.fontMaxMigrated", "YES",
                                "-display.textColor", "default",

@@ -7,6 +7,16 @@ import SwiftUI
 /// v2.3.0：自测删除；详情页加文字编辑 + iPad Pencil 标注（本机覆盖层，不同步网页）。
 @main
 struct StudyAppApp: App {
+    init() {
+        // UI 测试隔离：目录展开态是 @AppStorage，参数域钉同键会覆盖 App 内写入
+        // 导致展开子行永不渲染；改为启动时清持久化值，之后正常读写。
+        if ProcessInfo.processInfo.arguments.contains("-uitest-directory-reset") {
+            for key in ["beisong.expandedChapters", "tiyu.expandedSubjects",
+                        "beisong.sidebarCollapsed", "tiyu.sidebarCollapsed"] {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
+    }
     @StateObject private var contentStore = ContentStore()
     @StateObject private var progressStore = ProgressStore()
     @StateObject private var avatarStore = AvatarStore()
@@ -28,8 +38,10 @@ struct StudyAppApp: App {
                 .environmentObject(compareBasket)
                 .environmentObject(savedCompares)
                 .task {
-                    // 启动时自动检查一次新版安装包（有新版且本版本没弹过，才弹轻提示）
-                    await updateChecker.checkOnLaunch()
+                    // UI 测试禁用更新检查：弹窗时序不可控且每条用例白等
+                    if !ProcessInfo.processInfo.arguments.contains("-uitest-disable-update-check") {
+                        await updateChecker.checkOnLaunch()
+                    }
                     // 启动时静默查一次内容更新（有新版只在「我的」页提示，不打扰）
                     await contentStore.checkForUpdate()
                 }

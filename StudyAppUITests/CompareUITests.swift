@@ -18,7 +18,7 @@ final class CompareUITests: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait // 横屏窗口化下侧栏底部入口 tap 不生效（CI 实测），竖屏跑
         app = XCUIApplication()
-        app.launchArguments = ["-display.fontSize", "standard", "-display.textColor", "default",
+        app.launchArguments = ["-uitest-disable-update-check", "-display.fontSize", "standard", "-display.textColor", "default",
                                "-autoFreq.enabled", "YES", "-uitest-open-figures"]
         app.launch()
         dismissUpdateAlertIfNeeded()

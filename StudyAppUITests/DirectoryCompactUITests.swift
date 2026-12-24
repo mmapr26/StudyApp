@@ -28,11 +28,11 @@ final class DirectoryCompactUITests: XCTestCase {
         XCUIDevice.shared.orientation = isPad ? .landscapeLeft : .portrait
         app = XCUIApplication()
         // 展开态持久化：残留展开时盲切换会把展开点成收起、重试救不回；
-        // 参数域钉回未展开，断言保留。
+        // 用 reset 参数清持久化（参数域钉 @AppStorage 同键会覆盖 App 内写入）。
         app.launchArguments = ["-display.fontSize", "standard", "-display.textColor", "default",
                                "-autoFreq.enabled", "YES",
-                               "-beisong.expandedChapters", "[]",
-                               "-tiyu.expandedSubjects", "[]"]
+                               "-uitest-directory-reset", "-uitest-clear-compare-basket",
+                               "-uitest-disable-update-check"]
         app.launch()
         dismissUpdateAlertIfNeeded()
     }
@@ -361,14 +361,14 @@ final class DirectoryCompactUITests: XCTestCase {
     /// 部分时的章行，间隙都只剩行内边距量级。
     func testSearchAndFilterDirectoryIsContinuous() {
         // 筛选态：只看心理学
-        let chip = app.buttons["心理学"].firstMatch
+        let chip = app.buttons["beisong.partChip.psy"].firstMatch
         XCTAssertTrue(chip.waitForExistence(timeout: 15), "筛选 chip「心理学」没出现")
         chip.tap()
         let psyFirst = element("beisong.chapter.ch-psy-1")
         XCTAssertTrue(psyFirst.waitForExistence(timeout: 10), "筛选后心理学第一章没出现")
         shot(isPad ? "directory-filter-beisong-ipad" : "directory-filter-beisong-iphone")
         assertGaps(visibleRows(prefix: "beisong.chapter."), medianMax: 8, maxMax: 40, "教基筛选态")
-        app.buttons["全部"].firstMatch.tap()
+        app.buttons["beisong.partChip.全部"].firstMatch.tap()
 
         // 搜索态
         if isPad {

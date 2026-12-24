@@ -27,7 +27,7 @@ final class SubjectiveUITests: XCTestCase {
         // 迁移标记必须带：全新安装首启时 DisplaySettings.init 会把
         // 字号改写（iPhone 强制标准 / 存量特大降标准），不带标记时
         // -display.fontSize extraLarge 可能被迁移吃掉、特大没真生效。
-        var arguments = ["-display.fontSize", fontSize,
+        var arguments = ["-uitest-disable-update-check", "-display.fontSize", fontSize,
                          "-display.textColor", "default",
                          "-autoFreq.enabled", "YES",
                          "-display.phoneFontShrinkMigrated", "YES",
