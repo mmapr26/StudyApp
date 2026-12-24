@@ -32,8 +32,10 @@ final class CompareUITests: XCTestCase {
     // MARK: 工具
 
     private func dismissUpdateAlertIfNeeded() {
+        // 每次启动都带 -uitest-disable-update-check（test04 已补齐），
+        // 弹窗不可能出现；即时检查即可，不再每条用例/每次重启白等 2 秒。
         let alert = app.alerts.firstMatch
-        if alert.waitForExistence(timeout: 2), alert.buttons["稍后"].exists {
+        if alert.exists, alert.buttons["稍后"].exists {
             alert.buttons["稍后"].tap()
         }
     }
@@ -52,7 +54,7 @@ final class CompareUITests: XCTestCase {
     private func scrollUntilExists(_ el: XCUIElement, dragX: CGFloat = 0.5, attempts: Int = 12) -> Bool {
         for _ in 0..<attempts where !el.exists {
             drag(dragX: dragX, up: true)
-            _ = el.waitForExistence(timeout: 0.5)
+            _ = el.waitForExistence(timeout: 0.25)
         }
         return el.exists
     }
@@ -100,7 +102,7 @@ final class CompareUITests: XCTestCase {
     /// 进人物总表（教基目录附录入口）。iPad 在侧栏（x≈0.14 处滚动），
     /// iPhone 在章节列表底部（全宽滚动）。
     private func openFigures() {
-        if element("figures.view").waitForExistence(timeout: 10) { return }
+        if element("figures.view").waitForExistence(timeout: 6) { return }
         let entry = app.buttons["人物总表 · 200 位"].firstMatch
         // 滚到可点为止：只 exists 时入口可能只露一条边（诊断截图实锤），tap 点不中
         // 用列表元素 swipeUp（肖像用例同款已验证）：坐标拖拽在横屏窗口下
@@ -110,10 +112,10 @@ final class CompareUITests: XCTestCase {
         // 上限 30 轮（肖像用例 25 轮同入口已验证够用）：旧 60 轮
         // ×（swipe + 1 秒等待）失败时单次 openFigures 吃满约 2 分钟，
         // 本类多条用例各调数次、重试再乘 3，是长尾大头。
-        for _ in 0..<30 {
+        for _ in 0..<16 {
             if entry.exists && entry.isHittable { hittable = true; break }
             if list.exists { list.swipeUp() } else { drag(dragX: isPad ? 0.14 : 0.5, up: true) }
-            _ = entry.waitForExistence(timeout: 0.5)
+            _ = entry.waitForExistence(timeout: 0.3)
         }
         XCTAssertTrue(hittable, isPad ? "侧栏里找不到人物总表入口" : "章节列表里找不到人物总表入口")
         shot("diag-openFigures-beforeTap")
@@ -142,7 +144,7 @@ final class CompareUITests: XCTestCase {
     private func openCompareFromBasket() {
         let start = element("compare.start")
         if !start.waitForExistence(timeout: 10) { shot("diag-noCompareStart") }
-        XCTAssertTrue(start.waitForExistence(timeout: 5), "对比篮「开始对比」没出现")
+        XCTAssertTrue(start.exists, "对比篮「开始对比」没出现")
         XCTAssertTrue(start.isEnabled, "选够 2 张后「开始对比」应可点")
         start.tap()
         XCTAssertTrue(element("compare.close").waitForExistence(timeout: 10), "对比页没打开")
@@ -315,7 +317,13 @@ final class CompareUITests: XCTestCase {
         // 重试不自愈。本用例单独以参数域钉回分栏（不放 setUp，
         // 免得参数域覆盖 test01/test03 的网格切换）。
         app.terminate()
-        app.launchArguments = ["-display.fontSize", "standard",
+        // 注意：重写 launchArguments 必须带回 setUp 的确定性参数。
+        // 此前漏了 -uitest-disable-update-check：更新检查联网、弹窗时序
+        // 不可控，迟到弹窗会挡住后续点按（且 relaunch 沿用这组参数）。
+        app.launchArguments = ["-uitest-disable-update-check",
+                               "-display.fontSize", "standard",
+                               "-display.textColor", "default",
+                               "-autoFreq.enabled", "YES",
                                "-uitest-open-figures",
                                "-compare.layoutMode", "columns"]
         app.launch()

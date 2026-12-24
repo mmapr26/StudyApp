@@ -75,3 +75,13 @@ final class AppLogBuffer {
         return lines
     }
 }
+
+/// UI 测试模式判定：任一启动参数以 `-uitest-` 开头即视为自动化测试。
+/// 正式包不会带这类参数。用途：关掉与被测功能无关的联网/预热副作用
+/// （云端 overlay 拉取、content.json 更新检查、3D WebView 预热），
+/// 否则测试结果取决于真实云端内容与网络时序，且每条用例启动都白等。
+enum UITestMode {
+    static var isActive: Bool {
+        ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-uitest-") }
+    }
+}

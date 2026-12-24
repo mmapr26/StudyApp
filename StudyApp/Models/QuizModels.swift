@@ -715,6 +715,9 @@ saveMockRecords()
 saveActiveMock()
 saveAnswerEvents()
 saveSequenceProgress()
+// 同步删本机题库缓存：否则无 reset 的重启（如作答记录持久化用例）
+// 会选到先前用例/同步留下的 active-bank，题单与样例假设对不上。
+try? fileManager.removeItem(at: activeBankURL)
 return
 }
 // 题库选择（QuizBankSelector 纯逻辑，单测钉死）：私人包内置
@@ -816,6 +819,7 @@ saveAnswerEvents()
 // 结果确定（只清内存不落盘，种子参数只在 UI 测试出现）。
 if QuizJumpSeedArgs.isActive || QuizBundledBankSeed.isActive {
 records = [:]
+favoriteIds = []
 session = nil
 mockRecords = []
 activeMockSession = nil

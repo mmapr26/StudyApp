@@ -42,8 +42,12 @@ struct StudyAppApp: App {
                     if !ProcessInfo.processInfo.arguments.contains("-uitest-disable-update-check") {
                         await updateChecker.checkOnLaunch()
                     }
-                    // 启动时静默查一次内容更新（有新版只在「我的」页提示，不打扰）
-                    await contentStore.checkForUpdate()
+                    // 启动时静默查一次内容更新（有新版只在「我的」页提示，不打扰）。
+                    // UI 测试跳过：每次启动全量拉 content.json（5.3MB）比 revision，
+                    // 网络时序与远端内容都不该影响用例确定性。
+                    if !UITestMode.isActive {
+                        await contentStore.checkForUpdate()
+                    }
                 }
         }
     }

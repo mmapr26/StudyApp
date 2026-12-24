@@ -34,10 +34,17 @@ final class QuizJumpUITests: XCTestCase {
         app.launchArguments = ["-uitest-disable-update-check", seed, "-display.fontSize", "standard", "-display.textColor", "default",
                                "-uitest-clear-compare-basket"]
         app.launch()
+        // 启动参数已禁用更新检查，弹窗不可能出现；即时检查即可，不白等 2 秒。
         let alert = app.alerts.firstMatch
-        if alert.waitForExistence(timeout: 2), alert.buttons["稍后"].exists {
+        if alert.exists, alert.buttons["稍后"].exists {
             alert.buttons["稍后"].tap()
         }
+    }
+
+    private func shot() {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.lifetime = .deleteOnSuccess
+        add(attachment)
     }
 
     private func element(_ identifier: String) -> XCUIElement {
@@ -69,7 +76,7 @@ final class QuizJumpUITests: XCTestCase {
             start.press(forDuration: 0.01, thenDragTo: end,
                         withVelocity: XCUIGestureVelocity(rawValue: 600),
                         thenHoldForDuration: 0.01)
-            _ = element.waitForExistence(timeout: 0.5)
+            _ = element.waitForExistence(timeout: 0.25)
         }
         if !(element.exists && element.isHittable) {
             let att = XCTAttachment(screenshot: app.screenshot())
@@ -94,7 +101,7 @@ final class QuizJumpUITests: XCTestCase {
             start.press(forDuration: 0.01, thenDragTo: end,
                         withVelocity: XCUIGestureVelocity(rawValue: 600),
                         thenHoldForDuration: 0.01)
-            _ = element.waitForExistence(timeout: 0.5)
+            _ = element.waitForExistence(timeout: 0.25)
         }
         return element.exists && element.isHittable
     }
@@ -109,7 +116,7 @@ final class QuizJumpUITests: XCTestCase {
             att.lifetime = .deleteOnSuccess
             add(att)
         }
-        XCTAssertTrue(chapter1.waitForExistence(timeout: 5), "教基章列表没出现")
+        XCTAssertTrue(chapter1.exists, "教基章列表没出现")
         XCTAssertTrue(scrollUntilHittable(chapter1, dragX: 0.14), "第 1 章行不可点")
         // 不能点行中心：跳转种子下第 1 章行内有「高频章」徽标，
         // 行中心正落在徽标上，点中徽标会打开跳转 sheet 而不是进
@@ -159,6 +166,7 @@ final class QuizJumpUITests: XCTestCase {
         optionA.tap()
         let confirm = app.buttons["quizjump.confirm.uitest-jump-q1"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "跳转页没有确认答案按钮")
+        XCTAssertTrue(scrollUntilHittable(confirm), "确认答案按钮不可点")
         confirm.tap()
         XCTAssertTrue(element("quizjump.result.uitest-jump-q1").waitForExistence(timeout: 5),
                       "确认后没有判题结果")
@@ -188,7 +196,7 @@ final class QuizJumpUITests: XCTestCase {
                       "关闭跳转页后原卡片不在屏上")
         XCTAssertFalse(staticText(containing: "第 4 / 4 题").exists,
                        "关闭后跳转页应已消失")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
     }
 
     func testChapterBadgeJumpAndReturn() {
@@ -283,7 +291,7 @@ final class QuizJumpUITests: XCTestCase {
         app.buttons["quizjump.close"].firstMatch.tap()
         XCTAssertTrue(scrollBackUntilHittable(primaryBadge, dragX: 0.65),
                       "关闭跳转页后没有回到原章节卡片位置")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
     }
 
     /// 刷题页题目详情（解析区）同样反向列主/次考点并可跳回卡片。
@@ -302,7 +310,7 @@ final class QuizJumpUITests: XCTestCase {
         // 在首屏下方未渲染，app.swipeUp 找（小步 press-drag 实测不稳）。
         for _ in 0..<5 where !category.exists {
             app.swipeUp()
-            _ = category.waitForExistence(timeout: 1)
+            _ = category.waitForExistence(timeout: 0.5)
         }
         XCTAssertTrue(category.waitForExistence(timeout: 10), "刷题页没有教基第一章分类")
         XCTAssertTrue(scrollUntilHittable(category), "教基第一章分类不可点")
@@ -343,7 +351,7 @@ final class QuizJumpUITests: XCTestCase {
         closeCard.tap()
         XCTAssertTrue(element("quiz.result").waitForExistence(timeout: 10),
                       "关卡片后没有回到刷题题目")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
     }
 
     func testUncachedDownloadFailureRetry() {
@@ -378,6 +386,6 @@ final class QuizJumpUITests: XCTestCase {
         app.buttons["quizjump.close"].firstMatch.tap()
         XCTAssertTrue(badge.waitForExistence(timeout: 10),
                       "关闭跳转页后没有回到原章节卡片位置")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
     }
 }

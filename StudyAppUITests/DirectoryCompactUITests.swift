@@ -43,10 +43,28 @@ final class DirectoryCompactUITests: XCTestCase {
     }
 
     private func dismissUpdateAlertIfNeeded() {
+        // 启动参数已禁用更新检查，弹窗不可能出现；即时检查即可，不白等 2 秒。
         let alert = app.alerts.firstMatch
-        if alert.waitForExistence(timeout: 2), alert.buttons["稍后"].exists {
+        if alert.exists, alert.buttons["稍后"].exists {
             alert.buttons["稍后"].tap()
         }
+    }
+
+    /// 小步方向感知拖动把目标滚到可点：exists 不等于可点（可能只露一条边
+    /// 或被底栏压住），直接 tap 会点空/点错行；整屏 swipeUp 又会甩过头。
+    private func scrollToHittable(_ target: XCUIElement, _ name: String) {
+        let win = app.windows.firstMatch
+        for _ in 0..<10 where !(target.exists && target.isHittable) {
+            let overshot = target.exists && target.frame.midY < win.frame.minY + 120
+            let start = win.coordinate(withNormalizedOffset:
+                CGVector(dx: 0.5, dy: overshot ? 0.40 : 0.72))
+            let end = win.coordinate(withNormalizedOffset:
+                CGVector(dx: 0.5, dy: overshot ? 0.62 : 0.50))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            _ = target.waitForExistence(timeout: 0.25)
+        }
+        XCTAssertTrue(target.exists && target.isHittable,
+                      "\(name)滚不到可点位置 frame=\(target.frame)")
     }
 
     private func element(_ identifier: String) -> XCUIElement {
@@ -317,10 +335,11 @@ final class DirectoryCompactUITests: XCTestCase {
         // iPhone 首屏顶部区占大半，第一章可能在屏下，LazyVStack 未渲染时不在无障碍树
         // 板块数据随完整内容异步物化，展开开关可能晚几秒出现；边等边滚
         for _ in 0..<10 where !expand.exists {
-            _ = expand.waitForExistence(timeout: 0.5)
+            _ = expand.waitForExistence(timeout: 0.25)
             if !expand.exists { app.swipeUp() }
         }
         XCTAssertTrue(expand.waitForExistence(timeout: 15), "教基第一章展开开关没出现")
+        scrollToHittable(expand, "教基第一章展开开关")
         expand.tap()
         var beisongExpanded = true
         defer { if beisongExpanded, expand.isHittable { expand.tap() } }
@@ -343,9 +362,10 @@ final class DirectoryCompactUITests: XCTestCase {
         let subjectExpand = element("tiyu.subjectExpand.运动解剖学")
         for _ in 0..<5 where !subjectExpand.exists {
             app.swipeUp()
-            _ = subjectExpand.waitForExistence(timeout: 0.5)
+            _ = subjectExpand.waitForExistence(timeout: 0.25)
         }
         XCTAssertTrue(subjectExpand.waitForExistence(timeout: 15), "体育第一学科展开开关没出现")
+        scrollToHittable(subjectExpand, "体育第一学科展开开关")
         subjectExpand.tap()
         var subjectExpanded = true
         defer { if subjectExpanded, subjectExpand.isHittable { subjectExpand.tap() } }
@@ -428,7 +448,7 @@ final class DirectoryCompactUITests: XCTestCase {
         }
         for _ in 0..<10 where !entryVisible() {
             subjectList.swipeUp()
-            _ = anatomyEntry.waitForExistence(timeout: 0.5)
+            _ = anatomyEntry.waitForExistence(timeout: 0.25)
         }
         XCTAssertTrue(entryVisible(), "3D 解剖入口滚不到可见位置 frame=\(anatomyEntry.frame)")
         XCTAssertTrue(anatomyEntry.waitForExistence(timeout: 5), "滚到底也没找到 3D 解剖入口")

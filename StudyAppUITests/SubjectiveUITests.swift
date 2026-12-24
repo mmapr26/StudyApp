@@ -41,10 +41,17 @@ final class SubjectiveUITests: XCTestCase {
     }
 
     private func dismissUpdateAlertIfNeeded() {
+        // 启动参数已禁用更新检查，弹窗不可能出现；即时检查即可，不白等 2 秒。
         let alert = app.alerts.firstMatch
-        if alert.waitForExistence(timeout: 2), alert.buttons["稍后"].exists {
+        if alert.exists, alert.buttons["稍后"].exists {
             alert.buttons["稍后"].tap()
         }
+    }
+
+    private func shot() {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.lifetime = .deleteOnSuccess
+        add(attachment)
     }
 
     private func element(_ identifier: String) -> XCUIElement {
@@ -72,7 +79,7 @@ final class SubjectiveUITests: XCTestCase {
             let end = win.coordinate(withNormalizedOffset:
                 CGVector(dx: 0.5, dy: overshot ? 0.62 : 0.50))
             start.press(forDuration: 0.05, thenDragTo: end)
-            _ = target.waitForExistence(timeout: 0.5)
+            _ = target.waitForExistence(timeout: 0.25)
         }
     }
 
@@ -88,7 +95,7 @@ final class SubjectiveUITests: XCTestCase {
         XCTAssertTrue(entry.waitForExistence(timeout: 5),
                       "刷题页没有主观题入口")
         XCTAssertTrue(entry.isHittable, "主观题入口不可点")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
         entry.tap()
     }
 
@@ -110,7 +117,7 @@ final class SubjectiveUITests: XCTestCase {
                       "没有学校体育学章节行")
         XCTAssertTrue(staticText(containing: "已背 0/4").waitForExistence(timeout: 5),
                       "学校体育学已背进度应为 0/4")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
 
         // 进章节 → 题型筛选（填空）→ 只剩填空题。
         scrollToHittable(schoolGroup)
@@ -125,7 +132,7 @@ final class SubjectiveUITests: XCTestCase {
                       "填空筛选后没有种子填空题")
         XCTAssertFalse(element("subjective.question.subj-seed-002").exists,
                        "填空筛选后不应有名词题")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
 
         // 详情：答案默认遮挡，看不到答案文字；点「看答案」展开。
         scrollToHittable(fillQuestion)
@@ -139,9 +146,12 @@ final class SubjectiveUITests: XCTestCase {
                       "答案应默认遮挡")
         XCTAssertFalse(staticText(containing: "增强学生体质").exists,
                        "遮挡状态下不应露出答案")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
 
-        element("subjective.revealAnswer").tap()
+        let reveal = element("subjective.revealAnswer")
+        XCTAssertTrue(reveal.waitForExistence(timeout: 5), "没有看答案按钮")
+        scrollToHittable(reveal)
+        reveal.tap()
         XCTAssertTrue(element("subjective.answer").waitForExistence(timeout: 5),
                       "点看答案后没有展开答案卡")
         XCTAssertTrue(staticText(containing: "增强学生体质").waitForExistence(timeout: 5),
@@ -150,7 +160,7 @@ final class SubjectiveUITests: XCTestCase {
                       "展开后没有第二空答案（填空按段对应）")
         XCTAssertTrue(element("subjective.source").waitForExistence(timeout: 5),
                       "展开后没有来源标注")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
 
         // 自评已背 + 收藏（答案展开后自评行可能在首屏下方，先滚到可点）。
         let memorizedButton = element("subjective.rate.memorized")
@@ -165,17 +175,22 @@ final class SubjectiveUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(element("subjective.list").waitForExistence(timeout: 10),
                       "返回后不在题目列表")
-        element("subjective.statusFilter.1").tap()
+        let statusFilter1 = element("subjective.statusFilter.1")
+        XCTAssertTrue(statusFilter1.waitForExistence(timeout: 5), "没有状态筛选")
+        scrollToHittable(statusFilter1)
+        statusFilter1.tap()
         XCTAssertFalse(element("subjective.question.subj-seed-001")
                         .waitForExistence(timeout: 2),
                        "只看未背·模糊时已背题应被过滤")
-        element("subjective.statusFilter.0").tap()
+        let statusFilter0 = element("subjective.statusFilter.0")
+        scrollToHittable(statusFilter0)
+        statusFilter0.tap()
         XCTAssertTrue(element("subjective.question.subj-seed-001")
                         .waitForExistence(timeout: 5),
                       "切回全部后已背题应回来")
         XCTAssertTrue(staticText(containing: "已背").waitForExistence(timeout: 5),
                       "列表行没有已背标记")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
 
         // 重启（不清自评）：已背标记仍在，证明本地持久化。
         app.terminate()
@@ -185,7 +200,7 @@ final class SubjectiveUITests: XCTestCase {
                       "重启后主观题首页没有头部统计")
         XCTAssertTrue(staticText(containing: "已背 1").waitForExistence(timeout: 5),
                       "重启后已背计数应仍为 1（自评持久化）")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
     }
 
     func testSubjectiveEmptyStateWithoutBundledData() {
@@ -196,7 +211,7 @@ final class SubjectiveUITests: XCTestCase {
                       "无数据时应显示主观题空状态")
         XCTAssertTrue(staticText(containing: "暂无主观题").waitForExistence(timeout: 5),
                       "空状态文案不对")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
     }
 
     /// 主观题详情页特大字号布局：题干不被导航栏盖、自评三档与
@@ -231,7 +246,7 @@ final class SubjectiveUITests: XCTestCase {
         var lastStemFrame = stem.frame
         let stemDeadline = Date().addingTimeInterval(3)
         while Date() < stemDeadline {
-            Thread.sleep(forTimeInterval: 0.3)
+            Thread.sleep(forTimeInterval: 0.15)
             let current = stem.frame
             if current == lastStemFrame { break }
             lastStemFrame = current

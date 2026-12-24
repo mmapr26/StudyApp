@@ -88,6 +88,9 @@ final class ContentStore: ObservableObject {
             .store(in: &cancellables)
         loadLocal()
         // 后台静默拉一次云端增量（有网才更新，没网用本地 overlay，不阻塞启动）。
+        // UI 测试跳过：28 个 Firestore 文档串行拉取 + overlay 中途重算会让
+        // 目录/卡片内容随真实云端状态变化，断言不再确定（见 UITestMode）。
+        guard !UITestMode.isActive else { return }
         Task { [weak self] in
             guard let self else { return }
             await self.cloudSync.refreshFromCloud(baseContent: self.baseContent)

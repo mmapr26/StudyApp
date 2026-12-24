@@ -324,7 +324,7 @@ final class AnatomySession: ObservableObject {
         // UI 测试以 -uitest-finger-draw 启动（既有约定）：此时不预热，
         // 避免预热实例干扰既有断言（如 v2.9.0 移除验证断言 App 内无 WebView）；
         // 正式打开 3D 页时仍按需创建实例，不受影响。
-        guard !ProcessInfo.processInfo.arguments.contains("-uitest-finger-draw") else { return }
+        guard !UITestMode.isActive else { return }
         guard webView == nil, prewarmTask == nil else { return }
         prewarmTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 1_200_000_000)

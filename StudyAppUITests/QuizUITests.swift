@@ -23,10 +23,19 @@ final class QuizUITests: XCTestCase {
     }
 
     private func dismissUpdateAlertIfNeeded() {
+        // 本文件每次启动都带 -uitest-disable-update-check，更新弹窗不可能出现；
+        // 只做即时检查，不再每条用例白等 2 秒（18 条 × 重试 3 次 = 108 秒）。
         let alert = app.alerts.firstMatch
-        if alert.waitForExistence(timeout: 2), alert.buttons["稍后"].exists {
+        if alert.exists, alert.buttons["稍后"].exists {
             alert.buttons["稍后"].tap()
         }
+    }
+
+    /// 截图附件成功即删（失败保留）：不删的话 xcresult 随用例数膨胀、上传变慢。
+    private func shot() {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.lifetime = .deleteOnSuccess
+        add(attachment)
     }
 
     private func element(_ identifier: String) -> XCUIElement {
@@ -68,7 +77,7 @@ final class QuizUITests: XCTestCase {
     func testQuizPracticeWrongAnswerShowsExplanationAndAnswerCard() {
         openQuizFirstChapter()
 
-        let optionB = app.buttons["quiz.option.B"].firstMatch
+        let optionB = hittableButton("quiz.option.B")
         XCTAssertTrue(optionB.waitForExistence(timeout: 5), "没有 B 选项")
         optionB.tap()
 
@@ -92,7 +101,7 @@ final class QuizUITests: XCTestCase {
         second.tap()
 
         XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 5), "答题卡跳题后没有题干")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
     }
 
     func testQuizExamModeSubmitShowsResult() {
@@ -154,12 +163,14 @@ final class QuizUITests: XCTestCase {
         XCTAssertFalse(next.isEnabled, "提交模式选完没有自动切到下一题（下一题仍可用）")
         XCTAssertTrue(staticText(containing: "第 2 / 2 题").waitForExistence(timeout: 5), "自动切题后题号没有变成第 2 题")
 
-        // 最后一题点选不切：状态保持在第 2 题
-        optionA.tap()
+        // 最后一题点选不切：状态保持在第 2 题。
+        // 必须重新取当前页可点实例：optionA 是第 1 页的 A，切题后已离屏，
+        // 对离屏元素 tap 会触发滚回可见/点错页，长等甚至直接失败。
+        hittableButton("quiz.option.A").tap()
         Thread.sleep(forTimeInterval: 0.8)
         XCTAssertTrue(previous.isEnabled, "最后一题点选后不应再切题")
         XCTAssertFalse(next.isEnabled, "最后一题点选后不应再切题")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
     }
 
     /// v2.8.5：练习模式点选选项后绝不自动切题（解析要留给用户看），
@@ -172,7 +183,7 @@ final class QuizUITests: XCTestCase {
         XCTAssertTrue(previous.waitForExistence(timeout: 5), "没有上一题按钮")
         XCTAssertFalse(previous.isEnabled, "第 1 题时上一题应禁用")
 
-        let optionB = app.buttons["quiz.option.B"].firstMatch
+        let optionB = hittableButton("quiz.option.B")
         XCTAssertTrue(optionB.waitForExistence(timeout: 5), "没有 B 选项")
         optionB.tap()
 
@@ -184,7 +195,7 @@ final class QuizUITests: XCTestCase {
         let confirm = app.buttons["quiz.confirm"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "练习模式没有确认按钮")
         XCTAssertTrue(confirm.isEnabled, "选了选项后确认按钮仍不可用")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
     }
 
     /// v2.8.4：答题页横滑切题——左滑下一题、右滑上一题（样例第一章共 2 题）。
@@ -198,9 +209,15 @@ final class QuizUITests: XCTestCase {
         let pager = element("quiz.questionArea")
         XCTAssertTrue(pager.waitForExistence(timeout: 5), "答题页没有分页区")
 
-        // 左滑 → 第 2 题
+        // 左滑 → 第 2 题（题号文本相邻页也有，另用上一题可用性钉真实页）
         pager.swipeLeft()
         XCTAssertTrue(staticText(containing: "第 2 / 2 题").waitForExistence(timeout: 5), "左滑后没有切到第 2 题")
+        let previous = app.buttons["quiz.previous"].firstMatch
+        let prevDeadline = Date().addingTimeInterval(5)
+        while Date() < prevDeadline && !previous.isEnabled {
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        XCTAssertTrue(previous.isEnabled, "左滑后仍停在第 1 题（上一题仍禁用）")
         XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 5), "切题后没有题干")
 
         // 最后一题继续左滑不能越界：仍停在第 2 题
@@ -211,7 +228,12 @@ final class QuizUITests: XCTestCase {
         // 右滑 → 回到第 1 题
         pager.swipeRight()
         XCTAssertTrue(staticText(containing: "第 1 / 2 题").waitForExistence(timeout: 5), "右滑后没有回到第 1 题")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        let backDeadline = Date().addingTimeInterval(5)
+        while Date() < backDeadline && previous.isEnabled {
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        XCTAssertFalse(previous.isEnabled, "右滑后仍停在第 2 题（上一题仍可用）")
+        shot()
     }
 
     // MARK: - v2.9.0 错题本 / 收藏
@@ -275,7 +297,7 @@ final class QuizUITests: XCTestCase {
         openQuizFirstChapter()
 
         // 第 1 题（单选，答案 A）选 B 答错
-        let optionB = app.buttons["quiz.option.B"].firstMatch
+        let optionB = hittableButton("quiz.option.B")
         XCTAssertTrue(optionB.waitForExistence(timeout: 5), "没有 B 选项")
         optionB.tap()
         let confirm = app.buttons["quiz.confirm"].firstMatch
@@ -310,7 +332,7 @@ final class QuizUITests: XCTestCase {
         goBackFromSession()
         XCTAssertTrue(element("quiz.wrongBook.empty").waitForExistence(timeout: 15), "连对 2 次后错题没有移出错题本")
         XCTAssertFalse(element("quiz.wrongBook.row.sample-beisong-001").exists, "已掌握的题还留在错题本里")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
     }
 
     /// v2.9.0 收藏：答题页星标收藏 → 首页收藏计数 → 收藏列表可见、
@@ -346,7 +368,7 @@ final class QuizUITests: XCTestCase {
         remove.tap()
         XCTAssertTrue(element("quiz.favorites.empty").waitForExistence(timeout: 15), "取消收藏后没有显示空状态")
         XCTAssertFalse(element("quiz.favorites.row.sample-beisong-001").exists, "取消收藏后题目还留在列表里")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
     }
 
     // MARK: - v2.13.6 做题模式（顺序 / 随机 / 专项 / 模考 / 统计 / 导出）
@@ -376,7 +398,7 @@ final class QuizUITests: XCTestCase {
         next.tap()
         XCTAssertTrue(staticText(containing: "第 2 / 4 题").waitForExistence(timeout: 5),
                       "顺序练没有切到第 2 题")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
 
         goBackFromSession()
         tapModeEntry("quiz.mode.sequence", "顺序练")
@@ -408,7 +430,7 @@ final class QuizUITests: XCTestCase {
         skip.tap()
         XCTAssertTrue(staticText(containing: "第 2 /").waitForExistence(timeout: 5),
                       "跳过后没有去下一题")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
     }
 
     /// 专项练：单选筛选（样例单选共 4 道）进答题页并逐题判分。
@@ -420,14 +442,13 @@ final class QuizUITests: XCTestCase {
         typePicker.buttons["单选"].firstMatch.tap()
         let matchedButton = app.buttons.matching(
             NSPredicate(format: "label CONTAINS %@", "符合 4 道")).firstMatch
-        for _ in 0..<4 where !matchedButton.exists {
-            app.swipeUp()
-            _ = matchedButton.waitForExistence(timeout: 0.5)
-        }
+        // 整屏 swipeUp 带惯性会把目标甩过屏顶且越滚越远；小步方向感知滚动。
+        scrollUntilExists(matchedButton, "符合 4 道")
         XCTAssertTrue(matchedButton.waitForExistence(timeout: 5),
                       "单选筛选数量不对（样例单选应为 4 道）")
         let start = app.buttons["quiz.special.start"].firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 5), "专项练没有开始按钮")
+        scrollUntilHittable(start, "专项练开始按钮")
         start.tap()
         XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 10), "专项练没有打开答题页")
         XCTAssertTrue(staticText(containing: "第 1 / 4 题").waitForExistence(timeout: 5),
@@ -440,7 +461,7 @@ final class QuizUITests: XCTestCase {
         confirm.tap()
         XCTAssertTrue(element("quiz.result").waitForExistence(timeout: 5),
                       "专项练确认后没有判题结果")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
     }
 
     /// 计时模考全流程：组卷（教基样例 4 题）→ 标记/跳过/答题卡 →
@@ -476,11 +497,12 @@ final class QuizUITests: XCTestCase {
         answerCard.tap()
         let fourth = app.buttons["quiz.answerCard.4"].firstMatch
         XCTAssertTrue(fourth.waitForExistence(timeout: 5), "答题卡没有第 4 题")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
         fourth.tap()
         XCTAssertTrue(staticText(containing: "第 4 / 4 题").waitForExistence(timeout: 5),
                       "答题卡没有跳到第 4 题")
-        optionA.tap()
+        // 重新取第 4 题可点实例：optionA 是第 2 题的 A，已离屏（同上）。
+        hittableButton("quiz.option.A").tap()
 
         // 交卷（有未答题先确认）
         let submit = app.buttons["quiz.submit"].firstMatch
@@ -496,19 +518,16 @@ final class QuizUITests: XCTestCase {
                       "交卷后没有成绩单分数")
         XCTAssertTrue(staticText(containing: "按章节对错分布").waitForExistence(timeout: 5),
                       "成绩单没有章节分布")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
         let review = app.buttons["quiz.mock.report.review"].firstMatch
-        for _ in 0..<4 where !review.exists {
-            app.swipeUp()
-            _ = review.waitForExistence(timeout: 0.5)
-        }
+        scrollUntilHittable(review, "逐题回顾")
         XCTAssertTrue(review.waitForExistence(timeout: 5), "成绩单没有逐题回顾")
         review.tap()
         XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 10),
                       "逐题回顾没有打开")
         XCTAssertTrue(element("quiz.result").waitForExistence(timeout: 5),
                       "逐题回顾没有判题结果")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
     }
 
     /// 学习统计页可打开（总览/趋势/薄弱章节分区都在）。
@@ -518,19 +537,16 @@ final class QuizUITests: XCTestCase {
         XCTAssertTrue(staticText(containing: "近 14 天趋势").waitForExistence(timeout: 10),
                       "统计页没有趋势区")
         let weak = staticText(containing: "薄弱章节")
-        for _ in 0..<5 where !weak.exists {
-            app.swipeUp()
-            _ = weak.waitForExistence(timeout: 0.5)
-        }
+        scrollUntilExists(weak, "薄弱章节")
         XCTAssertTrue(weak.waitForExistence(timeout: 5),
                       "统计页没有薄弱章节区")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
     }
 
     /// 错题本导出入口：答错一题后错题本工具栏出现导出菜单。
     func testQuizWrongBookExportEntry() {
         openQuizFirstChapter()
-        let optionB = app.buttons["quiz.option.B"].firstMatch
+        let optionB = hittableButton("quiz.option.B")
         XCTAssertTrue(optionB.waitForExistence(timeout: 5), "没有 B 选项")
         optionB.tap()
         let confirm = app.buttons["quiz.confirm"].firstMatch
@@ -542,7 +558,7 @@ final class QuizUITests: XCTestCase {
         tapHomeEntry("quiz.wrongBookEntry", "错题本")
         let export = element("quiz.wrongBook.export")
         XCTAssertTrue(export.waitForExistence(timeout: 10), "错题本没有导出入口")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
     }
 
     // MARK: - v2.13.10 章节随机刷题（抽 20/30 · 提交后错题分析）
@@ -575,13 +591,13 @@ final class QuizUITests: XCTestCase {
         for _ in 0..<10 where !target.isHittable {
             let frame = target.exists ? target.frame : .zero
             // 目标已在屏顶上方：反向小步拖回；其余情况向下找。
-            let overshot = target.exists && frame.maxY < win.frame.minY + 60
+            let overshot = target.exists && frame.midY < win.frame.minY + 120
             let start = win.coordinate(withNormalizedOffset:
                 CGVector(dx: 0.5, dy: overshot ? 0.40 : 0.72))
             let end = win.coordinate(withNormalizedOffset:
                 CGVector(dx: 0.5, dy: overshot ? 0.62 : 0.50))
             start.press(forDuration: 0.05, thenDragTo: end)
-            _ = target.waitForExistence(timeout: 0.5)
+            _ = target.waitForExistence(timeout: 0.25)
         }
         XCTAssertTrue(target.waitForExistence(timeout: 5), "滚不到\(name)")
         XCTAssertTrue(target.isHittable, "\(name)滚不到可点位置 frame=\(target.frame)")
@@ -607,7 +623,7 @@ final class QuizUITests: XCTestCase {
             let end = win.coordinate(withNormalizedOffset:
                 CGVector(dx: 0.5, dy: overshot ? 0.62 : 0.50))
             start.press(forDuration: 0.05, thenDragTo: end)
-            _ = target.waitForExistence(timeout: 0.5)
+            _ = target.waitForExistence(timeout: 0.25)
         }
         XCTAssertTrue(target.waitForExistence(timeout: 5), "滚不到\(name)")
         XCTAssertTrue(visible(), "\(name)滚不到可见位置 frame=\(target.frame)")
@@ -701,11 +717,11 @@ final class QuizUITests: XCTestCase {
         scrollUntilExists(staticText(containing: "我的答案："), "错题的我的答案")
         scrollUntilExists(staticText(containing: "正确答案："), "错题的正确答案")
         scrollUntilExists(staticText(containing: "解析："), "错题解析")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
 
         // 一键重练错题：进错题重练会话，逐题确认判分。
         let retry = app.buttons["quiz.chapterRandom.retryWrong"].firstMatch
-        scrollUntilExists(retry, "一键重练错题按钮")
+        scrollUntilHittable(retry, "一键重练错题按钮")
         retry.tap()
         XCTAssertTrue(element("quiz.stem").waitForExistence(timeout: 10),
                       "重练错题没有打开答题页")
@@ -721,7 +737,7 @@ final class QuizUITests: XCTestCase {
         confirm.tap()
         XCTAssertTrue(element("quiz.result").waitForExistence(timeout: 5),
                       "重练确认后没有判题结果")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
     }
 
     /// 记录回看 + 错题进错题本：提交后重启 App（不清数据），
@@ -781,7 +797,7 @@ final class QuizUITests: XCTestCase {
         XCTAssertTrue(element("quiz.chapterRandom.report.score")
             .waitForExistence(timeout: 10), "回看记录没有成绩分数")
         scrollUntilExists(staticText(containing: "错题分析（"), "回看的错题分析区")
-        add(XCTAttachment(screenshot: app.screenshot()))
+        shot()
     }
 
     // MARK: - iPhone 布局（特大字号下底栏不竖排、题干/选项不被盖）
@@ -832,7 +848,7 @@ final class QuizUITests: XCTestCase {
         var last = element.frame
         let deadline = Date().addingTimeInterval(3)
         while Date() < deadline {
-            Thread.sleep(forTimeInterval: 0.3)
+            Thread.sleep(forTimeInterval: 0.15)
             let current = element.frame
             if current == last { return }
             last = current

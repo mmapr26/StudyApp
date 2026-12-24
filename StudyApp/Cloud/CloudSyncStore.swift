@@ -97,12 +97,17 @@ final class CloudSyncStore: ObservableObject {
     // MARK: Overlay 落盘 / 读盘
 
     private func loadOverlayFromDisk() {
+        // UI 测试不读历史 overlay：同一模拟器里先前用例/真机同步落盘的增量
+        // 会改目录结构与卡片归属，污染按内置 content.json 写的断言。
+        guard !UITestMode.isActive else { return }
         guard let data = try? Data(contentsOf: overlayURL),
               let decoded = try? JSONDecoder().decode(CloudOverlay.self, from: data) else { return }
         overlay = decoded
     }
 
     private func saveOverlayToDisk() {
+        // UI 测试不落盘 overlay，避免污染同模拟器后续启动。
+        guard !UITestMode.isActive else { return }
         overlay.updatedAt = Date()
         guard let data = try? JSONEncoder().encode(overlay) else { return }
         try? data.write(to: overlayURL, options: .atomic)
